@@ -1,13 +1,9 @@
 # Nest Panel
 
-Open **Nest Panel** in the Home Assistant sidebar, then **Indstillinger** to choose entities. Enable the sidebar entry on the app's Info page if needed. Configuration is saved in the app's own data directory and does not change any Home Assistant dashboards or entities. Existing entity choices from app options are used until updated here.
+Åbn **Nest Panel** i Home Assistants sidepanel, og vælg **Indstillinger → Panelbygger**. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
 
-The first panel is intended for the bedroom. Pick the actual bedroom entities by name. Light and fan on/off controls are limited to selected entities and require the existing control key (at least 16 characters, configured privately in app options). It is not sent by the server to the browser. The Supervisor token remains server-side.
+Opret et nyt panel til en vilkårlig skærm eller et rum. Vælg tema og felter, navngiv dem, og fordel dem på faner. Gem, og vælg **Åbn visning** for at se resultatet. Panelet gemmes i appens egne data; det ændrer ingen Home Assistant-dashboards eller entiteter.
 
-The HTTP service accepts only the Supervisor ingress proxy; the direct LAN port is removed. Do not expose the app directly or configure a port forward. Multiple read-only display profiles can be created from the panel builder. Experimental browser casting requires a separately hosted, registered receiver; see [Cast setup](https://github.com/Bib007/HA-Nest-Panel/blob/beta/live-cast/CAST.md). Physical-screen brightness and automatic casting are not implemented.
+Lokal skærmvisning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/dashcast-lan/CAST.md) for valg af port og brug af skærmlinks uden Google-registrering. Appens administration kan kun nås via Ingress.
 
-To run the checks: `python -m unittest discover -s tests -v`. The GitHub workflow builds the app for amd64 and ARM64; a successful image build does not verify HAOS Ingress or a physical Nest Hub.
-
-## Several screens
-
-Open **Panelbygger** under **Indstillinger**. Create a panel, choose a theme, add cards, give them names and move them into tabs. Changes go live only when saved. **Åbn visning** opens the selected panel in read-only mode. These profiles are separate from the original panel and never change Home Assistant's device settings. All views still require supervisor Ingress.
+Den oprindelige visning under Indstillinger kan stadig bruges. Dens lys- og ventilatorknapper kræver en separat betjeningsnøgle på mindst 16 tegn. Ingen styring er tilgængelig fra lokale skærmlinks.

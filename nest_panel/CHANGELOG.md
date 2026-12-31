@@ -1,3 +1,10 @@
+# 0.6.0 · testkandidat
+
+- Tilføj frivillige, skrivebeskyttede LAN-skærmlinks til gemte paneler, uafhængigt af panelbyggerens fane.
+- Vis kvittering ved faktisk visning og tillad, at links lukkes med det samme.
+- Brug eksisterende DashCast til lokal visning uden registrering af egen Google-modtager.
+- Beskriv generel opsætning til forskellige rum og skærme. Ingen ændring af eksisterende paneler.
+
 # 0.5.0 · testkandidat
 
 - Tilføj godkendt logo og app-ikon til Home Assistant.

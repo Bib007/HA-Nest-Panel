@@ -104,3 +104,74 @@ try {
   saved = new Set(profiles.map(p => p.id)); active = profiles[0]?.id;
   catalogView(); render(); message(profiles.length ? "" : "Tryk Nyt panel for at komme i gang.");
 } catch { message("Forbindelsen til Home Assistant kunne ikke oprettes."); }
+
+let lanOn = false, watching = null, screenBusy = false;
+const out = get("lan-link"), status = get("lan-status");
+const lanAction = (action, panel) => api("api/lan", {
+  method:"POST", headers:{"Content-Type":"application/json","X-Panel-CSRF":token},
+  body:JSON.stringify({panel,action})
+});
+function refreshLanControls() {
+  get("make-link").disabled = get("stop-link").disabled = !lanOn || !saved.has(active) || screenBusy;
+}
+function clearLink() {
+  watching = null;
+  get("lan-output").hidden = true; out.value = ""; status.textContent = "";
+}
+async function watchScreen(panel, watch) {
+  if (watching !== watch) return;
+  try {
+    const {rendered} = await lanAction("status", panel);
+    if (watching !== watch) return;
+    status.textContent = rendered ? "En skærm har bekræftet visningen." : "Linket er klar. Venter på skærmen.";
+  } catch { if (watching === watch) status.textContent = "Skærmens status kunne ikke hentes."; }
+  if (watching === watch) setTimeout(() => watchScreen(panel, watch), 3000);
+}
+get("lan-address").oninput = () => get("lan-address").setCustomValidity("");
+get("lan-form").onsubmit = async event => {
+  event.preventDefault();
+  const address = get("lan-address"), value = address.value.trim();
+  const match = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(value);
+  let privateIP = false;
+  if (match) {
+    const [a,b,...rest] = match[1].split(".").map(Number);
+    privateIP = [a,b,...rest].every(n => n <= 255) && (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168));
+  }
+  if (!privateIP || Number(match[2]) > 65535) {
+    address.setCustomValidity("Indtast en lokal IPv4-adresse og port, f.eks. 192.168.1.10:8100.");
+    address.reportValidity(); return;
+  }
+  const panel = active;
+  screenBusy = true; clearLink(); refreshLanControls();
+  try {
+    const {key} = await lanAction("start", panel);
+    if (active !== panel) return;
+    out.value = "http://" + value + "/display.html#screen=" + key;
+    get("lan-output").hidden = false;
+    watching = {};
+    watchScreen(panel, watching);
+  } catch { if (active === panel) status.textContent = "Skærmlinket kunne ikke oprettes."; }
+  finally {screenBusy = false; refreshLanControls();}
+};
+get("stop-link").onclick = async () => {
+  const panel = active;
+  screenBusy = true; refreshLanControls();
+  try {
+    await lanAction("stop", panel);
+    if (active === panel) {clearLink(); status.textContent = "Skærmlinket er lukket.";}
+  } catch { if (active === panel) status.textContent = "Skærmlinket kunne ikke lukkes."; }
+  finally {screenBusy = false; refreshLanControls();}
+};
+get("profiles").addEventListener("change", () => {clearLink(); refreshLanControls();});
+get("new").addEventListener("click", () => {clearLink(); refreshLanControls();});
+get("remove").addEventListener("click", () => {clearLink(); refreshLanControls();});
+get("save").addEventListener("click", () => {
+  const waitSave = () => {if (busy) setTimeout(waitSave,100); else refreshLanControls();};
+  waitSave();
+});
+api("api/lan/status").then(({enabled}) => {
+  lanOn = enabled;
+  get("lan-form").hidden = !enabled;
+  if (!enabled) get("lan-help").textContent = "Slå lokal skærmvisning til i appens konfiguration for at oprette et link.";
+  refreshLanControls();
+}).catch(() => {get("lan-help").textContent = "Kunne ikke hente indstillingerne for lokale skærmlinks.";});

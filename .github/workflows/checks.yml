@@ -15,12 +15,12 @@ jobs:
           for f in nest_panel/*.js cast_receiver/*.js; do
             node --input-type=module --check < "$f"
           done
-          cmp nest_panel/display.js cast_receiver/display.js
           cmp nest_panel/panel.css cast_receiver/panel.css
           node --test tests/test_cast.mjs
       - name: Browser test with fictional data
         run: |
           npm install --prefix "$RUNNER_TEMP/nest-tests" --no-audit --no-fund playwright-core@1.58.2
+          export NEST_FIXTURE_STATE="$RUNNER_TEMP/nest-tests/fictional-state"
           python tests/panel_browser_fixture.py &
           fixture_pid=$!
           trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT

@@ -1,4 +1,4 @@
-"""Ingress-only HA-Nest-Panel service."""
+"""HA-Nest-Panel administration and opt-in LAN screen listener."""
 import hashlib
 import hmac
 import json
@@ -9,8 +9,10 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from threading import Lock
+from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
+
+from lan_screen import ScreenHandler, ScreenSessions
 
 from panel_profiles import PANEL_ID, clean_panels, display_payload
 
@@ -23,6 +25,18 @@ INGRESS_IP = "172.30.32.2"
 CSRF = secrets.token_urlsafe(32)
 ENTITY = re.compile(r"(sensor|binary_sensor|light|fan|climate|cover|media_player|weather)\.[a-z0-9_]+")
 CONTROL = {"light", "fan"}
+SCREENS = ScreenSessions()
+SCREEN_PORT = 8100
+
+def lan_enabled():
+    return read_json(OPTIONS).get("lan_display") is True
+
+def display_for(panel_id):
+    panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
+    return display_payload(panel, available(), screen_label) if panel else None
+
+def screen_label(row, _entity):
+    return str((row.get("attributes") or {}).get("friendly_name") or "Felt")[:120]
 
 def read_json(path):
     try:
@@ -115,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path = url.path
         static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
-                  "/display.html", "/display.js", "/panel.css", "/cast-link.js"}
+                  "/display.html", "/display.js", "/panel.css"}
         if path in static:
             target = "index.html" if path == "/" else path.lstrip("/")
             kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")
@@ -123,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
+            if path == "/api/lan/status":
+                return self.reply(200, {"enabled": lan_enabled()})
             if path == "/api/panels":
                 panels = stored_panels()
                 return self.reply(200, {"panels": panels, "revision": panel_revision(panels), "csrf": CSRF})
@@ -158,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control", "/api/panels"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
@@ -171,6 +187,25 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError("Invalid request")
+            if self.path == "/api/lan":
+                if data.keys() != {"panel", "action"} or not isinstance(data["panel"], str) or not PANEL_ID.fullmatch(data["panel"]):
+                    raise ValueError("Invalid panel")
+                panel = data["panel"]
+                if data["action"] == "stop":
+                    with PROFILE_LOCK:
+                        SCREENS.stop(panel)
+                    return self.reply(200, {"ok": True})
+                if data["action"] == "status":
+                    return self.reply(200, {"rendered": lan_enabled() and SCREENS.rendered(panel)})
+                if data["action"] != "start":
+                    raise ValueError("Invalid action")
+                if not lan_enabled():
+                    return self.reply(403, {"error": "LAN screens disabled"})
+                with PROFILE_LOCK:
+                    if not any(p["id"] == panel for p in stored_panels()):
+                        return self.reply(404, {"error": "Panel not found"})
+                    key = SCREENS.start(panel)
+                return self.reply(200, {"key": key})
             if self.path == "/api/panels":
                 if data.keys() != {"panels", "revision"}:
                     raise ValueError("Invalid panels")
@@ -185,6 +220,10 @@ class Handler(BaseHTTPRequestHandler):
                            for panel in panels for t in panel["tiles"]):
                         raise ValueError("Unknown entity")
                     persist_json(PROFILES, {"panels": panels})
+                    current_profiles = {p["id"]: p for p in panels}
+                    for old_panel in previous:
+                        if current_profiles.get(old_panel["id"]) != old_panel:
+                            SCREENS.stop(old_panel["id"])
                 return self.reply(200, {"revision": panel_revision(panels)})
             if self.path == "/api/config":
                 if data.keys() != {"entities"}:
@@ -213,4 +252,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, {"error": "Home Assistant unavailable"})
 
 if __name__ == "__main__":
+    if lan_enabled():
+        screen = ThreadingHTTPServer(("0.0.0.0", SCREEN_PORT), ScreenHandler)
+        screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
+        screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
+        Thread(target=screen.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()

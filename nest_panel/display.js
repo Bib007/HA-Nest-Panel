@@ -37,15 +37,36 @@ export function render(payload) {
   get("status").textContent = cards.length ? "" : "Ingen felter på panelet endnu.";
   return true;
 }
+const key = new URLSearchParams(location.hash.slice(1)).get("screen");
+const local = /^[A-Za-z0-9_-]{43}$/.test(key || "");
 const slug = new URLSearchParams(location.search).get("panel");
-if (slug && /^[a-z0-9][a-z0-9-]{0,31}$/.test(slug)) {
+const headers = local ? {"X-Nest-Screen":key} : {};
+function clearScreen(message) {
+  last = null;
+  get("title").textContent = "Nest Panel";
+  get("tabs").replaceChildren();
+  get("cards").replaceChildren();
+  get("status").textContent = message;
+}
+if (local || (slug && /^[a-z0-9][a-z0-9-]{0,31}$/.test(slug))) {
   const refresh = async () => {
+    let repeat = true;
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 4000);
     try {
-      const response = await fetch("api/display?panel=" + encodeURIComponent(slug), {cache:"no-store"});
+      const response = await fetch(local ? "api/screen" : "api/display?panel=" + encodeURIComponent(slug),
+        {cache:"no-store", headers, signal:abort.signal, redirect:"error"});
+      if (local && [403,404].includes(response.status)) {
+        clearScreen("Skærmlinket er lukket eller udløbet."); repeat = false; return;
+      }
       if (!response.ok || !render(await response.json())) throw new Error();
+      if (local) requestAnimationFrame(() => requestAnimationFrame(() =>
+        fetch("api/screen/rendered", {method:"POST", headers, cache:"no-store", redirect:"error", keepalive:true}).catch(() => {})));
     } catch {
-      get("status").textContent = last ? "Forbindelsen er afbrudt. Viser seneste data." : "Panelet kunne ikke hentes.";
-    } finally {setTimeout(refresh, 15000);}
+      const message = "Forbindelsen er afbrudt.";
+      if (local) clearScreen(message);
+      else get("status").textContent = last ? message + " Viser seneste data." : "Panelet kunne ikke hentes.";
+    } finally {clearTimeout(timeout); if (repeat) setTimeout(refresh, local ? 5000 : 15000);}
   };
   refresh();
 } else get("status").textContent = "Åbn et gemt panel fra panelbyggeren.";

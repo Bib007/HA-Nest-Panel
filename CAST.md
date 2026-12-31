@@ -1,14 +1,13 @@
-# Cast fra et gemt panel · eksperimentel v0.5.0
+# Skærmvisning på lokalnettet
 
-Appens **Panelbygger → Cast et gemt panel** kobler et valgt panel til en separat HTTPS-afsender. Administratorfladen forbliver bag Home Assistant Ingress; Cast-komponenterne åbner ingen ny port på HAOS.
+Denne kandidat bruger DashCast til at åbne skærmlink på Nest Hub. Du skal ikke registrere din egen modtager hos Google. Nest Panel starter endnu ikke cast selv.
 
-## Engangsopsætning for en test
+1. Åbn **Nest Panel → Konfiguration** i Home Assistant. Slå **lan_display** til og tildel **8100/tcp** en værtsport under **Netværk**. Gem og genstart appen.
+2. Gem et panel i **Panelbygger**. Brug kun felter, der må ses på en fælles skærm.
+3. Under **Lokalt skærmlink**, indtast Home Assistants private IPv4-adresse og den tildelte værtsport. Vælg **Opret skærmlink**.
+4. Afprøv linket først på en enhed på samme netværk. For Nest Hub kan en eksisterende [DashCast-integration](https://github.com/AlexxIT/DashCast) åbne linket via `dash_cast.load_url` på den valgte, ledige skærm. Start med `force: false`. Appen kvitterer først, når en klient har vist indholdet. En kvittering identificerer ikke den fysiske skærm.
+5. Fanen med panelbyggeren må nu lukkes. Vælg **Luk skærmlink** for at trække adgangen tilbage. Skærmen fjerner indholdet ved næste opdatering; stop selve cast-sessionen separat i Google Home. Linket udløber efter 24 timer eller ved genstart, sletning eller ændring af panelet. Et nyt link til samme panel erstatter det gamle.
 
-1. Host kun mappen `cast_receiver/` som statiske HTTPS-filer på en vært, du stoler på. Der er ikke noget Home Assistant-API eller nogen husdata i mappen.
-2. Registrér `cast.html` som **Custom Receiver** i [Google Cast Developer Console](https://developers.google.com/cast/docs/registration) og registrér din testskærm. Gem Receiver ID'et. Test først med fiktive data. Denne kode har ikke en forhåndsregistreret Receiver ID og er ikke afprøvet på en fysisk skærm endnu.
-3. Åbn `sender.html` direkte for at afprøve en demo med fiktive data; brug Cast i en understøttet desktopbrowser. Vælg kun den skærm, du faktisk vil afbryde.
-4. For live visning: gem et panel, indtast HTTPS-adressen til din `sender.html` i Panelbygger, og åbn afsenderen. Indtast Receiver ID og vælg skærmen der. Hold begge faner åbne. Stop i appen eller ved at lukke forbindelsen i browserens Cast-menu.
+Skærmlink er skrivebeskyttede og deler kun det valgte panels visningsdata. HTTP er ikke krypteret. Brug ikke følsomme værdier, gæstenet, port forwarding eller en offentlig proxy. Administration og HA-nøgler forbliver bag Ingress. Visningen opdaterer selv cirka hvert femte sekund.
 
-Browseren udveksler kun det valgte panels visningsdata med den betroede afsender efter skærmvalg. Den sender ikke HA-inlogning, tokens, stier fra Ingress eller entitets-ID'er. Viser værdierne følsomme oplysninger, så opret et særskilt panel uden dem. Der er ingen styring af enheder fra Cast, ingen automatisk genstart og ingen offentliggørelse af display-API'et.
-
-Receiveren kvitterer for hver visning og fjerner indholdet ved afbrydelse eller efter 45 sekunder uden en gyldig opdatering. Senderen starter aldrig cast automatisk. Til produktion mangler en registreret standardreceiver og fysisk afprøvning, herunder tabte forbindelser og skærme, der er optaget af anden afspilning.
+En fiktiv lokal testside er tidligere vist på en fysisk Nest Hub. Det gemte panels samlede HAOS- og hardwareforløb er endnu ikke verificeret.

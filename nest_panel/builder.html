@@ -10,10 +10,12 @@
 <div class="bar"><label for="find">Find en entitet <input type="search" id="find"></label><label for="entities">Tilføj felt <select id="entities"></select></label><button id="add">Tilføj</button></div>
 <div class="bar"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
 <p id="status" role="status">Indlæser…</p>
-</section><section class="preview" id="preview" aria-label="Forhåndsvisning"><small>FORHÅNDSVISNING</small><h2 id="preview-title">Nyt panel</h2><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p>Skærmvisningen er skrivebeskyttet. Casting kræver en separat modtager.</p></section></div><section class="box" style="margin-top:18px"><h2>Cast et gemt panel</h2>
-<p>Brug en sender, du stoler på. Når du vælger en skærm, deles kun dette panels navne og værdier. Home Assistant forbliver privat.</p>
-<form id="cast-link"><label for="cast-url">HTTPS-adresse til sender.html
-<input id="cast-url" required type="url" placeholder="https://dit-cast-site/sender.html"></label>
-<div class="bar"><button type="submit">Åbn Cast-afsender</button><button type="button" id="stop-cast-link" disabled>Stop live-opdateringer</button></div></form>
-<p id="cast-status" role="status"></p></section></main>
-<script type="module" src="builder.js"></script><script type="module" src="cast-link.js"></script></html>
+</section><section class="preview" id="preview" aria-label="Forhåndsvisning"><small>FORHÅNDSVISNING</small><h2 id="preview-title">Nyt panel</h2><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p>Skærmvisningen er skrivebeskyttet.</p></section></div>
+<section class="box" style="margin-top:18px"><h2>Lokalt skærmlink</h2>
+<p id="lan-help">Brug kun skærmlinks på et netværk, du stoler på. Værdierne sendes uden kryptering.</p>
+<form id="lan-form" hidden><label for="lan-address">Home Assistants lokale IP og skærmport
+<input id="lan-address" required inputmode="url" placeholder="192.168.1.10:8100"></label>
+<div class="bar"><button id="make-link" type="submit" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div></form>
+<label id="lan-output" hidden>Skærmlink til DashCast<input id="lan-link" readonly></label>
+<p id="lan-status" role="status"></p></section></main>
+<script type="module" src="builder.js"></script></html>

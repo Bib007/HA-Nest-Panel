@@ -1,7 +1,7 @@
 name: Nest Panel
-version: '0.5.0'
+version: '0.6.0'
 slug: nest_panel
-description: Lightweight bedroom dashboard
+description: Build lightweight Home Assistant panels for local screens
 arch:
   - amd64
   - aarch64
@@ -12,12 +12,18 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:monitor-dashboard
 panel_admin: true
+ports:
+  8100/tcp: null
+ports_description:
+  8100/tcp: Optional read-only screen links (trusted LAN only)
 
 homeassistant_api: true
 options:
   entities: []
   control_key: ''
+  lan_display: false
 schema:
   entities:
     - str
   control_key: str
+  lan_display: bool
