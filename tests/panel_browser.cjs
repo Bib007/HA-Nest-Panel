@@ -72,6 +72,10 @@ const assert=require('node:assert/strict');
    }, sent.href);
    await screen.frameLocator('iframe').getByText('23.4 °C').waitFor();
    await admin.getByText('En skærm har bekræftet visningen.').waitFor();
+   await screen.goto(url.href);
+   await screen.getByText('Skærmlinket er lukket eller udløbet.').waitFor();
+   await screen.goto(sent.href);
+   await screen.getByText('23.4 °C').waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, and cast with a simulated receiver.');
  } finally {await browser.close();}

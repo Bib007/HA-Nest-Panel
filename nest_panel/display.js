@@ -37,6 +37,8 @@ export function render(payload) {
   get("status").textContent = cards.length ? "" : "Ingen felter på panelet endnu.";
   return true;
 }
+// Reopening a renewed link may only change the fragment in the current document.
+window.addEventListener("hashchange", () => location.reload());
 const key = new URLSearchParams(location.hash.slice(1)).get("screen");
 const local = /^[A-Za-z0-9_-]{43}$/.test(key || "");
 const slug = new URLSearchParams(location.search).get("panel");
