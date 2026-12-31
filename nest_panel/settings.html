@@ -3,25 +3,23 @@
 <title>Nest Panel Beta · Indstillinger</title><link rel="stylesheet" href="panel.css">
 <main class="settings"><nav class="app-nav"><a href="builder.html">Panelbygger</a><a href="settings.html" aria-current="page">Indstillinger</a></nav>
 <p class="beta-strip"><strong>Nest Panel Beta</strong><span>Testudgave · adskilt fra stabil</span></p><h1>Indstillinger</h1><p>Her styrer du skærm og casting. Felterne i panelet vælger du i panelbyggeren.</p>
-<section class="box" style="margin-top:18px"><h2>1. Lokal skærmadresse</h2>
+<section class="box settings-stage" id="cast-setup"><h2>1. Lokal forbindelse</h2>
 <p id="lan-help">Angiv Home Assistants IP og den værtsport, du har sat til 8100/tcp i appens netværksindstillinger. Brug et betroet lokalnet; visningen bruger HTTP.</p>
 <form id="lan-form" hidden><label for="lan-address">Home Assistants lokale IP og skærmport
 <input id="lan-address" required inputmode="url" placeholder="192.168.1.10:8100"></label>
 <label class="inline"><input type="checkbox" id="direct-mode"> Åbn siden direkte på skærmen (prøv dette, hvis Hubben ikke reagerer på tryk, eller kun DashCast-logoet vises)</label>
 <div class="bar"><button id="save-cast" type="submit">Gem Cast-indstillinger</button><a id="probe" target="_blank" rel="noopener noreferrer" hidden>Test skærmport i ny fane</a></div></form>
 <p id="settings-status" role="status"></p></section>
-<section class="box" id="screen-actions" hidden><h2>2. Vælg et gemt panel</h2>
+<section class="box settings-stage" id="screen-actions" hidden><h2>2. Vælg et gemt panel</h2>
 <label for="cast-panel">Panel</label><select id="cast-panel"></select>
-<label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
-<div class="bar"><button id="make-link" type="button" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div>
-<div id="lan-output" hidden><label>Skærmlink til DashCast<input id="lan-link" readonly></label><a id="open-link" target="_blank" rel="noopener noreferrer">Åbn panelet i ny fane</a></div>
-<div id="cast-controls" hidden>
+<section id="cast-controls" class="cast-method" aria-label="Cast til Nest Hub" hidden>
+<h3>Cast til Nest Hub</h3><button id="refresh-screens" type="button">Find skærme</button>
 <label for="cast-device">Cast-skærm
 <select id="cast-device" disabled><option value="">Find skærme først</option></select></label>
 <label class="inline"><input type="checkbox" id="allow-controls" disabled> Tillad betjening fra denne skærm</label>
 <label id="replace-row" class="inline" hidden><input type="checkbox" id="replace-dashcast"> Luk den eksisterende DashCast-visning, og start dette panel</label>
 <p id="control-note">Vælg en skærm først. Valget huskes i denne browser for dette panel og denne skærm.</p>
-<div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
+<div class="bar"><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
 <p id="cast-help" role="status"></p>
 <label class="inline"><input type="checkbox" id="quiet-sound"> Dæmp lyden, mens panelet åbner</label>
 <small>Gælder den valgte skærm, også ved automatisk genforbindelse. Virker kun, hvis skærmen svarer med sin lydstyrke. Nest Panel slår ikke lydløs fra.</small>
@@ -34,7 +32,11 @@
 <div class="bar"><button id="check-watch" type="button">Tjek genforbindelse</button></div><p id="watch-status" role="status"></p>
 <label for="quiet-start">Ingen genforbindelse fra <input id="quiet-start" type="time" value="22:00"></label>
 <label for="quiet-end">Ingen genforbindelse til <input id="quiet-end" type="time" value="07:00"></label>
-<p id="watch-zone"></p></details></div>
+<p id="watch-zone"></p></details></section>
+<section class="cast-method" aria-label="Skærmlink i browseren"><h3>Åbn via skærmlink</h3><p>Brug dette på en lokal browser eller en anden skærm.</p><label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
+<div class="bar"><button id="make-link" type="button" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div>
+<div id="lan-output" hidden><label>Skærmlink til DashCast<input id="lan-link" readonly></label><a id="open-link" target="_blank" rel="noopener noreferrer">Åbn panelet i ny fane</a></div>
+</section>
 <p id="lan-status" role="status"></p></section>
 <details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
 <script type="module" src="settings.js"></script></html>

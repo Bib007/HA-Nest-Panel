@@ -9,6 +9,7 @@
 - Placér Sluk alt og Godnat som kort på valgfri faner uden at ændre deres bekræftelse.
 - Konfigurér Godnat i panelbyggeren med egne lamper, kontakttjek, besked og et tema frem til næste planlagte skift.
 - Markér Home Assistant-lysgrupper i entitetsvalg og lampelister, og tilføj et filter til at finde dem hurtigt.
+- Organisér panelbyggeren i design, kort og handlinger og adskil Nest-casting fra almindelige skærmlinks i indstillingerne.
 
 # 0.11.0-beta.10
 

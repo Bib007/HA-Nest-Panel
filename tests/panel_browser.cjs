@@ -76,6 +76,8 @@ const assert=require('node:assert/strict');
    const admin = await browser.newPage({viewport:{width:1280,height:1100}});
    await admin.goto('http://127.0.0.1:17843/settings.html');
    await admin.getByText('Nest Panel Beta',{exact:true}).waitFor();
+   await admin.getByRole('region',{name:'Cast til Nest Hub'}).getByRole('button',{name:'Find skærme'}).waitFor();
+   await admin.getByRole('region',{name:'Skærmlink i browseren'}).getByRole('button',{name:'Opret skærmlink'}).waitFor();
    await admin.getByLabel('Panel',{exact:true}).selectOption({label:'Testværelse'});
    assert.equal(await admin.getByLabel('Home Assistants lokale IP og skærmport').inputValue(),'192.168.1.10:17844');
    await admin.getByRole('button',{name:'Luk skærmlink'}).click();

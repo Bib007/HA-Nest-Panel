@@ -62,3 +62,8 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 @media(prefers-reduced-motion:reduce){.light-action[data-icon=fan][data-lit=true] svg{animation:none}}
 
 .tile .level-button{display:block;width:max-content;max-width:100%;margin-top:.45rem}.level-dialog input[type=range]{width:100%;accent-color:var(--accent)}.level-dialog output{display:block;text-align:center;font-size:1.35rem;margin:10px}
+
+.section-shortcuts{gap:7px;margin:12px 0 18px}.section-shortcuts a{display:inline-block;background:var(--card);border:1px solid #6f5c46;border-radius:20px;padding:7px 12px;text-decoration:none}
+.panel-builder .editor-section{display:grid;gap:8px;align-content:start;border:1px solid #6a5948;border-radius:13px;padding:14px;scroll-margin-top:12px}
+.editor-section h2,.settings-stage h2,.cast-method h3{margin:0}.editor-section p,.cast-method p{margin:.25rem 0}.editor-section details,.cast-method details{padding:10px;border:1px solid #574c43;border-radius:10px;background:var(--bg)}.editor-section summary,.cast-method summary{font-weight:650;cursor:pointer}
+.editor-save{padding:8px 0}.settings-stage{margin-top:16px}.cast-method{display:grid;align-content:start;gap:9px;padding:13px;border:1px solid #685644;border-radius:12px}.cast-method #refresh-screens{justify-self:start}

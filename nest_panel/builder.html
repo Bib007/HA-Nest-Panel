@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nest Panel Beta · Panelbygger</title><link rel="stylesheet" href="panel.css">
-<main><nav class="app-nav"><a href="builder.html" aria-current="page">Panelbygger</a><a href="settings.html">Indstillinger</a></nav><p class="beta-strip"><strong>Nest Panel Beta</strong><span>Testudgave · adskilt fra stabil</span></p><h1>Byg dit panel</h1><p>Lav ét panel pr. skærm eller rum. Nye paneler er tomme, indtil du vælger felter.</p>
-<div class="split"><section class="box" aria-label="Rediger panel">
+<main class="panel-builder"><nav class="app-nav"><a href="builder.html" aria-current="page">Panelbygger</a><a href="settings.html">Indstillinger</a></nav><p class="beta-strip"><strong>Nest Panel Beta</strong><span>Testudgave · adskilt fra stabil</span></p><h1>Byg dit panel</h1><p>Lav ét panel pr. skærm eller rum. Nye paneler er tomme, indtil du vælger felter.</p>
+<nav class="section-shortcuts" aria-label="Genveje i panelbyggeren">
+<a href="#edit-panel">Panel</a><a href="#add-cards">Tilføj kort</a><a href="#edit-cards">Redigér kort</a><a href="#panel-actions">Handlinger</a>
+</nav><div class="split"><section class="box" aria-label="Rediger panel">
+<section class="editor-section" id="edit-panel" aria-label="Panel og design"><h2>Panel og design</h2>
 <div class="bar"><label for="profiles">Gemt panel <select id="profiles"></select></label><button id="new" disabled>Nyt panel</button><button id="copy" type="button" disabled>Kopiér panel</button><button id="remove" disabled>Fjern panel fra kladden</button></div>
 <label for="name">Panelnavn <input id="name" maxlength="40" placeholder="F.eks. Køkken"></label>
 <label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option><option value="day">Dagslys</option><option value="forest">Skov</option><option value="dim">Dæmpet</option><option value="ocean">Hav</option><option value="paper">Papir</option><option value="plum">Blomme</option></select></label>
@@ -26,16 +29,19 @@
 <details><summary>Faner og rækkefølge</summary>
 <p>Navngiv, tilføj og flyt faner. Flyt først kortene fra faner, du vil fjerne.</p>
 <div id="section-rows"></div><button id="add-section" type="button" disabled>Tilføj fane</button></details>
-<div class="field-picker"><h2>1. Tilføj felter</h2><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button> <button id="add-openings" type="button" disabled>Tilføj vindues- og døroversigt</button>
+</section>
+<section class="editor-section field-picker" id="add-cards"><h2>Tilføj kort</h2>
+<p>Vælg først fanen. Søg efter en enhed, eller vælg en oversigt eller handling.</p><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button> <button id="add-openings" type="button" disabled>Tilføj vindues- og døroversigt</button>
 <button id="add-lights-off-card" type="button" disabled>Placér Sluk alt</button>
 <button id="add-night-card" type="button" disabled>Placér Godnat</button>
 <label for="catalog-section">Tilføj kort på <select id="catalog-section"></select></label>
 <label for="find">Søg efter navn eller entitet <input type="search" id="find" placeholder="F.eks. temperatur, køkken eller lys"></label>
 <label class="inline"><input type="checkbox" id="ha-groups-only"> Vis kun lysgrupper fra Home Assistant</label>
-<p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></div>
-<div><h2>2. Tilpas felter og faner</h2><p>Træk i håndtaget for at flytte et kort, eller brug pilene inden for samme fane.</p><div id="items"></div></div>
-<div class="bar"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
+<p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></section>
+<section class="editor-section" id="edit-cards"><h2>Redigér kort</h2><p>Træk kortene i forhåndsvisningen, eller brug pilene i listen.</p><div id="items"></div></section>
+<div class="bar editor-save"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
 <p id="status" role="status">Indlæser…</p>
+<section class="editor-section" id="panel-actions"><h2>Handlinger og overførsel</h2><p>Godnat og Sluk alt gemmes hver for sig.</p>
 <details><summary>Godnat på dette panel</summary>
 <p>Vælg en Godnat-handling og eventuelt en besked, et tema og hvilke vinduer og døre, der skal tjekkes.</p>
 <label for="night-mode">Når du trykker Godnat</label><select id="night-mode"><option value="off">Ingen Godnat-knap</option><option value="notice">Vis kun Godnat</option><option value="lights">Sluk lamperne valgt under Sluk alt</option><option value="custom">Sluk særskilt valgte lamper</option><option value="automation">Kør en eksisterende automation</option></select>
@@ -56,5 +62,5 @@
 <details><summary>Sluk alt</summary><fieldset id="lights-off-settings" aria-label="Lamper til Sluk alt"><p>Vælg de lamper, knappen skal slukke på dette panel. Uden valgte lamper vises knappen ikke. Skærmen beder altid om bekræftelse.</p><p id="off-help"></p>
 <label for="off-find">Søg efter lamper til Sluk alt</label><input id="off-find" type="search" placeholder="F.eks. stue"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
 <div class="bar"><button id="save-lights-off" type="button" disabled>Gem valg for Sluk alt</button></div><p id="off-status" role="status"></p></fieldset></details>
-</section><section class="preview" id="preview" aria-label="Forhåndsvisning"><div class="preview-bar"><strong>Forhåndsvisning</strong><small>Nest-format: 1024 × 600</small></div><div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div></section></div>
+</section></section><section class="preview" id="preview" aria-label="Forhåndsvisning"><div class="preview-bar"><strong>Forhåndsvisning</strong><small>Nest-format: 1024 × 600</small></div><div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div></section></div>
 </main><script type="module" src="builder.js"></script></html>
