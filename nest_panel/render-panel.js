@@ -1,5 +1,20 @@
 export const sections = ["Hjem","Lys","Klima","Energi","Musik","Mere"];
 const svgNS = "http://www.w3.org/2000/svg";
+function bulb(lit) {
+  const icon = document.createElementNS(svgNS,"svg");
+  icon.setAttribute("viewBox","0 0 32 32");
+  icon.setAttribute("aria-hidden","true");
+  icon.setAttribute("focusable","false");
+  icon.classList.add("bulb-icon");
+  function path(name,d) {
+    const p = document.createElementNS(svgNS,"path");
+    p.classList.add(name); p.setAttribute("d",d); icon.append(p);
+  }
+  path("bulb-glass","M12 22c0-2-2.5-3.1-2.5-7a6.5 6.5 0 1 1 13 0c0 3.9-2.5 5-2.5 7z");
+  path("bulb-base","M12 25h8m-6 3h4");
+  if (lit) path("bulb-rays","M16 2v3M5 6l2 2m18 0 2-2M2 15h3m22 0h3");
+  return icon;
+}
 function graph(points) {
   const box = document.createElement("figure");
   box.className = "spark";
@@ -29,6 +44,7 @@ function valid(payload) {
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
         tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
+      (tile.icon === undefined || (tile.icon === "bulb" && tile.control === "toggle")) &&
       (tile.control === undefined || ["toggle","press"].includes(tile.control)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
@@ -56,8 +72,15 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       card.className = "tile";
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
-      card.append(tile.label);
-      if (tile.control !== "press") card.append(number);
+      const isBulb = tile.icon === "bulb";
+      const info = isBulb ? document.createElement("div") : card;
+      if (isBulb) {
+        card.classList.add("light-tile");
+        info.className = "light-info";
+        card.append(info);
+      }
+      info.append(tile.label);
+      if (tile.control !== "press") info.append(number);
       if (tile.control) {
         const button = document.createElement("button");
         button.className = "tile-action";
@@ -65,6 +88,11 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
         if (isToggle) button.setAttribute("aria-pressed", String(isOn));
         button.textContent = isToggle ? (isOn ? "Sluk" : "Tænd") : "Tryk";
         button.setAttribute("aria-label",button.textContent+" "+tile.label);
+        if (isBulb) {
+          button.classList.add("light-action");
+          button.dataset.lit = String(isOn);
+          button.replaceChildren(bulb(isOn));
+        }
         const stateOk = isToggle ? ["on","off"].includes(tile.value) : tile.value !== "unavailable";
         button.disabled = !perform || tile.slot === undefined || !stateOk || pending.has(tile.slot);
         button.onclick = async () => {
@@ -75,6 +103,12 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
           finally { pending.delete(tile.slot); if (shown) render(shown); }
         };
         card.append(button);
+        if (!stateOk && tile.slot !== undefined) {
+          const unavailable=document.createElement("small");
+          unavailable.className = "control-hint";
+          unavailable.textContent = "Enheden svarer ikke i Home Assistant.";
+          info.append(unavailable);
+        }
       }
       if (tile.lights) {
         card.classList.add("lights-card");
@@ -95,7 +129,11 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       if (tile.graph) card.append(graph(tile.graph));
       return card;
     }));
-    status.textContent = cards.children.length ? "" : "Ingen felter på panelet endnu.";
+    const controls = payload.tiles.filter(t=>t.control);
+    status.textContent = !cards.children.length ? "Ingen felter på panelet endnu." :
+      controls.length && !controls.some(t=>t.slot !== undefined) ?
+      (perform ? "Kun visning. Start en ny Cast-session med «Tillad betjening fra denne skærm»." :
+        "Forhåndsvisning. Knapper virker først på en skærm med betjening slået til.") : "";
     return true;
   }
   render.clear = () => { shown = null; active = undefined; };

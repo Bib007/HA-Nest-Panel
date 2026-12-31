@@ -1,3 +1,9 @@
+# 0.10.1 · testkandidat
+
+- Vis lysknapper som runde pæreikoner: neutral kontur, når lyset er slukket, og varm gul pære med stråler, når det er tændt.
+- Forklar, når et panel kun kan vises, og vis, hvor betjening slås til.
+- Behold status som tekst og understøt tastatur og touch med et tydeligt trykfelt.
+
 # 0.10.0 · testkandidat
 
 - Tilføj en lysoversigt med op til 48 valgte lamper, antal tændte, navne og særskilt status for lys, der ikke svarer.

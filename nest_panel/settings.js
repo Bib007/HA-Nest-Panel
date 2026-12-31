@@ -28,6 +28,11 @@ function controls() {
   const hasControls = savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
   if (!hasControls) allow.checked = false;
   allow.disabled = busy || !hasControls;
+  const note = get("control-note");
+  note.classList.toggle("control-reminder",Boolean(hasControls && !allow.checked));
+  note.textContent = !hasControls ? "Gem mindst ét Tænd/sluk-felt eller én trykknap i panelet for at slå betjening til." :
+    allow.checked ? "Betjening er tilladt på den næste Cast-session eller det næste skærmlink. Brug kun et betroet lokalnet." :
+    "Vil du bruge knapperne? Markér feltet, inden du caster eller laver et nyt link. Ellers er de grå.";
   get("make-link").disabled = !enabled || busy || !panels.value || !value;
   get("stop-link").disabled = !enabled || busy || !panels.value;
   device.disabled = !screensLoaded || busy;
@@ -59,7 +64,7 @@ function watchPanel(panel) {
   }
   check();
 }
-address.oninput = controls; device.onchange = controls; panels.onchange = () => {allow.checked=false;clear();controls();};
+address.oninput = controls; device.onchange = controls; allow.onchange = controls; panels.onchange = () => {allow.checked=false;clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
