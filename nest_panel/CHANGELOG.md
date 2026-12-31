@@ -1,3 +1,7 @@
+# 0.11.0-beta.5
+
+- Tilføj frivillig automatisk genforbindelse til en ledig Cast-skærm med valgfri stilleperiode. Den ændrer ikke lydstyrken.
+
 # 0.11.0-beta.4
 
 - Flyt Sluk alt til panelbyggeren. Gem lampevalget for hvert panel; tidligere valg og bekræftelsen på skærmen bevares.

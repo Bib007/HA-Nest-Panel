@@ -21,7 +21,13 @@
 <label class="inline"><input type="checkbox" id="allow-controls" disabled> Tillad betjening fra denne skærm</label>
 <p id="control-note">Vælg en skærm først. Valget huskes i denne browser for dette panel og denne skærm.</p>
 <div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
-<p id="cast-help" role="status"></p></div>
+<p id="cast-help" role="status"></p>
+<details><summary>Automatisk genforbindelse</summary>
+<label class="inline"><input type="checkbox" id="watch-cast"> Genforbind automatisk, hvis panelet forsvinder</label>
+<p>Gælder denne Cast-session. Nest Panel forsøger kun igen på en ledig skærm, der allerede har bekræftet panelet. Luk skærmlinket her for at stoppe genforbindelsen.</p>
+<label for="quiet-start">Ingen genforbindelse fra <input id="quiet-start" type="time" value="22:00"></label>
+<label for="quiet-end">Ingen genforbindelse til <input id="quiet-end" type="time" value="07:00"></label>
+<p id="watch-zone"></p></details></div>
 <p id="lan-status" role="status"></p></section>
 <section class="box" id="night-settings" hidden><h2>3. Godnat på dette panel</h2>
 <p>Vælg en enkel handling, eller brug en eksisterende Home Assistant-automation. Dens betingelser bliver stadig kontrolleret.</p>

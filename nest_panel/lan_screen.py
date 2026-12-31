@@ -91,6 +91,13 @@ class ScreenSessions:
                     session.stage = "page"
                     return
 
+    def cast_watch(self, panel, attempt):
+        with self.lock:
+            session = self.sessions.get(panel)
+            if session and session.expiry > self.clock() and session.attempt == attempt:
+                return session.key, session.rendered
+            return None
+
     def status(self, panel):
         with self.lock:
             session = self.sessions.get(panel)

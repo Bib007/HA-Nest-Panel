@@ -8,7 +8,7 @@ import re
 import secrets
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from time import monotonic
+from time import monotonic, sleep
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -16,6 +16,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from lan_screen import ScreenHandler, ScreenSessions
+from cast_watchdog import QuietHours, Watch
 
 from ipaddress import IPv4Address, IPv4Network
 
@@ -39,6 +40,7 @@ CONTROL = {"light", "fan"}
 SCREENS = ScreenSessions()
 SCREEN_PORT = 8100
 CAST_LOCK = Lock()
+CAST_WATCHES = {}
 PRIVATE_LAN = tuple(IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 CAST_ENTITIES = "{{ integration_entities('cast') | list | to_json }}"
 CAST_PLAYER = re.compile(r"media_player\.[a-z0-9_]+")
@@ -72,6 +74,50 @@ def cast_devices():
         devices[entity] = {"id": entity, "name": label(row, entity), "ready": row.get("state") in ("idle", "off")}
     return devices
 
+
+def send_cast(device, address, force, key, attempt):
+    ha("services/dash_cast/load_url", {"entity_id": device, "force": force,
+        "url": f"http://{address}/display.html?attempt={attempt}#screen={key}"})
+
+def watch_casts_once(now):
+    if not CAST_LOCK.acquire(blocking=False):
+        return
+    try:
+        if not lan_enabled():
+            CAST_WATCHES.clear()
+            return
+        devices = None
+        for device, watch in list(CAST_WATCHES.items()):
+            state = SCREENS.cast_watch(watch.panel, watch.attempt)
+            if state is None:
+                del CAST_WATCHES[device]
+                continue
+            if not watch.can_recast(state[1], SCREENS.clock(), now):
+                continue
+            if devices is None:
+                devices = cast_devices() or {}
+            if not devices.get(device, {}).get("ready"):
+                continue
+            with PROFILE_LOCK:
+                # A stop, panel edit or a new receipt may have arrived during the HA lookup.
+                state = SCREENS.cast_watch(watch.panel, watch.attempt)
+                if state is not None and watch.can_recast(state[1], SCREENS.clock(), datetime.now(timezone.utc)):
+                    # One attempt per interruption, including uncertain service results.
+                    watch.recovered_after = SCREENS.clock()
+                    try:
+                        send_cast(device, watch.address, watch.force, state[0], watch.attempt)
+                    except (OSError, ValueError, RuntimeError):
+                        pass
+    finally:
+        CAST_LOCK.release()
+
+def watch_casts():
+    while True:
+        sleep(15)
+        try:
+            watch_casts_once(datetime.now(timezone.utc))
+        except (OSError, ValueError, RuntimeError):
+            pass
 
 def lan_enabled():
     return read_json(OPTIONS).get("lan_display") is True
@@ -425,13 +471,14 @@ class Handler(BaseHTTPRequestHandler):
                 persist_json(CAST_SETTINGS, settings)
                 return self.reply(200, settings)
             if self.path == "/api/lan/cast":
-                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls"} or not isinstance(data.get("force", False), bool) or not isinstance(data.get("controls", False), bool):
+                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog"} or not isinstance(data.get("force", False), bool) or not isinstance(data.get("controls", False), bool):
                     raise ValueError("Invalid cast request")
                 panel = data["panel"]
                 device = data["device"]
                 if not isinstance(panel, str) or not PANEL_ID.fullmatch(panel) or not isinstance(device, str) or not CAST_PLAYER.fullmatch(device):
                     raise ValueError("Invalid cast target")
                 address = screen_address(data["address"])
+                quiet = QuietHours.parse(data["watchdog"]) if "watchdog" in data else None
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
                 if not CAST_LOCK.acquire(blocking=False):
@@ -449,11 +496,13 @@ class Handler(BaseHTTPRequestHandler):
                         key, attempt = SCREENS.start(panel, cast=True,
                             controls=data.get("controls", False) and panel_can_control(profile))
                     try:
-                        ha("services/dash_cast/load_url", {"entity_id": device, "force": data.get("force", False),
-                            "url": f"http://{address}/display.html?attempt={attempt}#screen={key}"})
+                        send_cast(device, address, data.get("force", False), key, attempt)
                     except (OSError, RuntimeError, ValueError):
                         SCREENS.revoke(key)
                         return self.reply(503, {"error": "Cast request not confirmed"})
+                    CAST_WATCHES.pop(device, None)
+                    if quiet:
+                        CAST_WATCHES[device] = Watch(panel, device, attempt, address, data.get("force", False), quiet)
                     return self.reply(202, {"sent": True})
                 finally:
                     CAST_LOCK.release()
@@ -530,4 +579,5 @@ if __name__ == "__main__":
         screen.perform_action, screen.read_toggle = perform_action, read_toggle
         screen.perform_lights_off, screen.perform_night = perform_lights_off, perform_night
         Thread(target=screen.serve_forever, daemon=True).start()
+        Thread(target=watch_casts, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()

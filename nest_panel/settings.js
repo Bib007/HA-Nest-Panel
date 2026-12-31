@@ -2,6 +2,9 @@ const get = id=>document.getElementById(id);
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
+const watchdog = get("watch-cast"), quietStart = get("quiet-start"), quietEnd = get("quiet-end");
+const watchZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+get("watch-zone").textContent = watchZone ? "Tiderne følger din browsers tidszone: "+watchZone : "Tidszonen kunne ikke findes.";
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
 let offSaved = {}, nightPlans = {}, nightBusy = false;
 const allow = get("allow-controls"), allowLink = get("allow-link-controls");
@@ -152,9 +155,13 @@ get("send-cast").onclick = async () => {
   const panel = panels.value, target = device.value, value = currentAddress();
   if (!panel || !target || !value || !screensLoaded || busy) return;
   const castControls = allow.checked;
+  if (watchdog.checked && (!watchZone || !quietStart.value || !quietEnd.value || quietStart.value===quietEnd.value)) {
+    status.textContent = "Vælg to forskellige klokkeslæt for stilleperioden."; return;
+  }
+  const recovery = watchdog.checked ? {watchdog:{start:quietStart.value,end:quietEnd.value,zone:watchZone}} : {};
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
-    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls});
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,...recovery});
     if (panels.value !== panel) return;
     if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
     if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
