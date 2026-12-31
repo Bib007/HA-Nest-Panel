@@ -1,3 +1,4 @@
+import {t} from "./i18n.js";
 // Connect the ingress UI to a separately hosted, trusted HTTPS sender.
 const by = id => document.getElementById(id);
 const form = by("cast-link"), status = by("cast-status"), stop = by("stop-cast-link");
@@ -20,7 +21,7 @@ function closeLink(note) {
 }
 async function refresh(peer) {
   if (bridge !== peer || !peer.ready || peer.loading) return;
-  if (peer.window.closed) return closeLink("Cast-afsenderen er lukket.");
+  if (peer.window.closed) return closeLink(t("Cast-afsenderen er lukket.","The Cast sender was closed."));
   peer.loading = true;
   try {
     const response = await fetch("api/display?panel=" + encodeURIComponent(peer.panel),
@@ -32,7 +33,7 @@ async function refresh(peer) {
       peer.window.postMessage({channel:peer.channel,type:"panel",panel},peer.origin);
     }
   } catch {
-    if (bridge === peer) status.textContent = "Visningen kunne ikke hentes. Afsenderen kan ikke opdatere skærmen.";
+    if (bridge === peer) status.textContent = t("Visningen kunne ikke hentes. Afsenderen kan ikke opdatere skærmen.","Could not load the display. The sender cannot update the screen.");
   } finally {peer.loading = false;}
 }
 if (form) {
@@ -41,11 +42,11 @@ if (form) {
     if (!accepts(event,peer)) return;
     if (event.data.type === "ready") {
       peer.ready = true;
-      status.textContent = "Forbundet til afsenderen. Venter på skærmens kvittering.";
+      status.textContent = t("Forbundet til afsenderen. Venter på skærmens kvittering.","Connected to the sender. Waiting for confirmation from the screen.");
       void refresh(peer);
     } else if (event.data.type === "rendered" && peer.ready) {
-      status.textContent = "Skærmen har bekræftet visningen.";
-    } else if (event.data.type === "ended") closeLink("Cast-forbindelsen er afsluttet.");
+      status.textContent = t("Skærmen har bekræftet visningen.","The screen confirmed that it displayed the panel.");
+    } else if (event.data.type === "ended") closeLink(t("Cast-forbindelsen er afsluttet.","The Cast connection ended."));
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -55,25 +56,25 @@ if (form) {
       url = senderURL(by("cast-url").value);
       if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(panel) || by("open").hidden) throw new Error();
       if (!window.isSecureContext || location.protocol !== "https:") throw new Error();
-    } catch { status.textContent = "Gem panelet, og brug HTTPS til både Home Assistant og sender.html."; return; }
+    } catch { status.textContent = t("Gem panelet, og brug HTTPS til både Home Assistant og sender.html.","Save the panel and use HTTPS for both Home Assistant and sender.html."); return; }
     closeLink("");
     const channel = crypto.randomUUID();
     url.hash = new URLSearchParams({origin:location.origin, channel}).toString();
     const popup = window.open(url.toString(), "_blank");
-    if (!popup) {status.textContent = "Browseren blokerede vinduet. Tillad pop op-vinduer og prøv igen."; return;}
+    if (!popup) {status.textContent = t("Browseren blokerede vinduet. Tillad pop op-vinduer og prøv igen.","The browser blocked the window. Allow pop-ups and try again."); return;}
     const peer = {window:popup, origin:url.origin, channel, panel, ready:false, loading:false, abort:new AbortController()};
     bridge = peer;
     peer.timer = setInterval(() => {
-      if (popup.closed) return closeLink("Cast-afsenderen er lukket.");
+      if (popup.closed) return closeLink(t("Cast-afsenderen er lukket.","The Cast sender was closed."));
       void refresh(peer);
     }, 12000);
     stop.disabled = false;
-    status.textContent = "Vælg en skærm i det nye vindue. Hold begge faner åbne under casting.";
+    status.textContent = t("Vælg en skærm i det nye vindue. Hold begge faner åbne under casting.","Choose a screen in the new window. Keep both tabs open while casting.");
   });
   stop.addEventListener("click", () => {
     if (bridge && !bridge.window.closed)
       bridge.window.postMessage({channel:bridge.channel,type:"ended"},bridge.origin);
-    closeLink("Live-opdateringer stoppet.");
+    closeLink(t("Live-opdateringer stoppet.","Live updates stopped."));
   });
   window.addEventListener("pagehide", () => {
     if (bridge && !bridge.window.closed)

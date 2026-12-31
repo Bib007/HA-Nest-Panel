@@ -23,6 +23,8 @@ from ipaddress import IPv4Address, IPv4Network
 
 from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status, level_for, dimmable_group_members, THEMES, clean_text
 
+from ui_locale import LANGUAGES, html_asset
+
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
 SETTINGS = Path("/data/panel.json")
@@ -30,6 +32,7 @@ PROFILES = Path("/data/panels.json")
 CAST_SETTINGS = Path("/data/cast-settings.json")
 OFF_LIGHTS = Path("/data/lights-off.json")
 NIGHT_SETTINGS = Path("/data/godnat.json")
+LANGUAGE_SETTINGS = Path("/data/language.json")
 AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 HISTORY_CACHE = {}
 HISTORY_LOCK = Lock()
@@ -190,7 +193,7 @@ def watch_casts_once(now):
                             sound = send_with_sound_option(watch.panel, device, watch.address,
                                                            watch.force, state[0], watch.attempt, True)
                             if sound == "unconfirmed":
-                                print("Cast: lydstyrken kunne ikke bekræftes efter genforbindelse", flush=True)
+                                print("Cast: could not confirm volume after reconnecting", flush=True)
                         else:
                             send_cast(device, watch.address, watch.force, state[0], watch.attempt)
                     except (OSError, ValueError, RuntimeError):
@@ -442,10 +445,11 @@ def render_profile(panel, friendly_name, *, controls=False, current=None):
     if current is None:
         current = available()
     history, until = graphs_for(panel)
-    return display_payload(panel, current, friendly_name, history, controls=controls, history_until=until)
+    lang = app_language()
+    return {**display_payload(panel, current, friendly_name, history, controls=controls, history_until=until, lang=lang), "lang":lang}
 
 def screen_label(row, _entity):
-    return str((row.get("attributes") or {}).get("friendly_name") or "Felt")[:120]
+    return str((row.get("attributes") or {}).get("friendly_name") or ("Felt" if app_language()=="da" else "Card"))[:120]
 
 def read_json(path):
     try:
@@ -459,6 +463,10 @@ def normalize(values):
             or any(not isinstance(item, str) or not ENTITY.fullmatch(item) for item in values)):
         raise ValueError("Invalid entities")
     return list(dict.fromkeys(values))
+
+def app_language():
+    return "da" if read_json(LANGUAGE_SETTINGS).get("language") == "da" else "en"
+
 
 def configured():
     options = read_json(OPTIONS)
@@ -538,11 +546,12 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path = url.path
         static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
-                  "/display.html", "/display.js", "/render-panel.js", "/panel.css", "/settings.html", "/settings.js", "/legacy.html"}
+                  "/display.html", "/display.js", "/render-panel.js", "/panel.css", "/settings.html", "/settings.js", "/legacy.html",
+                  "/i18n.js", "/cast-link.js"}
         if path in static:
             target = "builder.html" if path in ("/", "/index.html") else path.lstrip("/")
             kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")
-            return self.send_data(200, (ROOT / target).read_bytes(), kind + "; charset=utf-8")
+            return self.send_data(200, html_asset(ROOT,target,app_language()) if kind=="text/html" else (ROOT / target).read_bytes(), kind + "; charset=utf-8")
         try:
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
@@ -596,7 +605,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/panels/import", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off", "/api/lan/night"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/panels/import", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off", "/api/lan/night", "/api/language"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
@@ -609,6 +618,11 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError("Invalid request")
+            if self.path == "/api/language":
+                if data.keys() != {"language"} or data["language"] not in LANGUAGES:
+                    raise ValueError("Invalid language")
+                persist_json(LANGUAGE_SETTINGS, {"language":data["language"]})
+                return self.reply(200, {"language":data["language"]})
             if self.path == "/api/preview":
                 if data.keys() != {"panel"}:
                     raise ValueError("Invalid preview")
@@ -836,6 +850,7 @@ if __name__ == "__main__":
         screen = ThreadingHTTPServer(("0.0.0.0", SCREEN_PORT), ScreenHandler)
         screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
         screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
+        screen.language = app_language
         screen.perform_action, screen.read_toggle = perform_action, read_toggle
         screen.perform_level = perform_level
         screen.perform_lights_off, screen.perform_night = perform_lights_off, perform_night

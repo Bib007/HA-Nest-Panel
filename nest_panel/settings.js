@@ -1,3 +1,4 @@
+import {t} from "./i18n.js";
 const get = id=>document.getElementById(id);
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
@@ -13,18 +14,18 @@ function restoreRestartChoice(){
 const watchdog = get("watch-cast"), watchReplace = get("watch-replace"), watchStatus = get("watch-status");
 const quietStart = get("quiet-start"), quietEnd = get("quiet-end");
 const watchNotes = {
-  "waiting-for-first-display":"Genforbindelse venter på den første bekræftede visning.",
-  active:"Genforbindelse er aktiv. Skærmen har vist panelet.",
-  quiet:"Genforbindelse venter til stilleperioden er slut.",
-  busy:"Genforbindelse venter på en ledig skærm.",
-  waiting:"Genforbindelse afventer et nyt livstegn fra skærmen.",
-  retrying:"Genforbindelse er forsøgt. Venter på svar fra skærmen.",
-  "retry-failed":"Genforbindelse kunne ikke bekræftes. Start Cast igen.",
-  disabled:"Der er ingen aktiv genforbindelse for det valgte panel."
+  "waiting-for-first-display":t("Genforbindelse venter på den første bekræftede visning.","Automatic reconnection is waiting for the screen’s first confirmation."),
+  active:t("Genforbindelse er aktiv. Skærmen har vist panelet.","Automatic reconnection is active. The screen has displayed the panel."),
+  quiet:t("Genforbindelse venter til stilleperioden er slut.","Automatic reconnection is paused until quiet hours end."),
+  busy:t("Genforbindelse venter på en ledig skærm.","Automatic reconnection is waiting for an available screen."),
+  waiting:t("Genforbindelse afventer et nyt livstegn fra skærmen.","Automatic reconnection is waiting for a fresh signal from the screen."),
+  retrying:t("Genforbindelse er forsøgt. Venter på svar fra skærmen.","Reconnection attempted. Waiting for the screen to respond."),
+  "retry-failed":t("Genforbindelse kunne ikke bekræftes. Start Cast igen.","Reconnection could not be confirmed. Start casting again."),
+  disabled:t("Der er ingen aktiv genforbindelse for det valgte panel.","There is no active reconnection for the selected panel.")
 };
 const showWatch = state=>{watchStatus.textContent=watchNotes[state]||"";};
 const watchZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-get("watch-zone").textContent = watchZone ? "Tiderne følger din browsers tidszone: "+watchZone : "Tidszonen kunne ikke findes.";
+get("watch-zone").textContent = watchZone ? t(`Tiderne følger din browsers tidszone: ${watchZone}`, `Times follow your browser’s time zone: ${watchZone}`) : t("Tidszonen kunne ikke findes.","The time zone could not be detected.");
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
 let offSaved = {}, nightPlans = {};
 const allow = get("allow-controls"), allowLink = get("allow-link-controls");
@@ -58,10 +59,10 @@ function currentAddress() {
   return ip.join(".")+":"+match[2];
 }
 function noteForControls(hasControls) {
-  if (!hasControls) return "Gem et tænd/sluk-felt, en trykknap eller en lysgruppe for at slå betjening til.";
-  if (!device.value) return "Vælg en Cast-skærm først. Valget huskes kun for dette panel og denne skærm.";
-  return allow.checked ? "Næste Cast til denne skærm får betjening. Valget huskes i denne browser." :
-    "Vil du bruge knapperne? Markér betjening før Cast. Den markering gælder ikke skærmlinks.";
+  if (!hasControls) return t("Gem et tænd/sluk-felt, en trykknap eller en lysgruppe for at slå betjening til.","Save a toggle, button or light group to enable controls.");
+  if (!device.value) return t("Vælg en Cast-skærm først. Valget huskes kun for dette panel og denne skærm.","Choose a Cast screen first. This setting is remembered only for this panel and screen.");
+  return allow.checked ? t("Næste Cast til denne skærm får betjening. Valget huskes i denne browser.","The next Cast session on this screen will allow controls. This setting is remembered in this browser.") :
+    t("Vil du bruge knapperne? Markér betjening før Cast. Den markering gælder ikke skærmlinks.","To use the buttons, enable controls before casting. This setting does not affect screen links.");
 }
 function controls() {
   const value = currentAddress();
@@ -106,13 +107,13 @@ function watchPanel(panel) {
       if (watch !== id) return;
       if (result.watchdog) showWatch(result.watchdog);
       const elapsed = Date.now()-started > 16000;
-      if (result.rendered) status.textContent = "En skærm har bekræftet visningen.";
+      if (result.rendered) status.textContent = t("En skærm har bekræftet visningen.","A screen confirmed that it displayed the panel.");
       else if (result.stage === "idle") {
-        status.textContent = "Skærmlinket er lukket eller udløbet."; return;
-      } else if (result.stage === "data") status.textContent = "Paneldata er hentet; afventer visning på skærmen.";
-      else if (result.stage === "page") status.textContent = "Skærmen åbnede siden, men har ikke hentet paneldata endnu.";
-      else status.textContent = elapsed ? "Ingen skærm har åbnet siden. Test skærmporten. Hvis linket åbner i browseren, så prøv direkte visning på Nest Hub." : "Venter på kvittering fra skærmen.";
-    } catch { if (watch === id) status.textContent = "Kunne ikke hente skærmens status."; }
+        status.textContent = t("Skærmlinket er lukket eller udløbet.","The screen link was closed or has expired."); return;
+      } else if (result.stage === "data") status.textContent = t("Paneldata er hentet; afventer visning på skærmen.","Panel data loaded. Waiting for the screen to display it.");
+      else if (result.stage === "page") status.textContent = t("Skærmen åbnede siden, men har ikke hentet paneldata endnu.","The screen opened the page but has not loaded the panel data yet.");
+      else status.textContent = elapsed ? t("Ingen skærm har åbnet siden. Test skærmporten. Hvis linket åbner i browseren, så prøv direkte visning på Nest Hub.","No screen opened the page. Test the screen port. If the link opens in your browser, try opening it directly on the Nest Hub.") : t("Venter på kvittering fra skærmen.","Waiting for confirmation from the screen.");
+    } catch { if (watch === id) status.textContent = t("Kunne ikke hente skærmens status.","Could not retrieve the screen status."); }
     if (watch === id) setTimeout(check,3000);
   }
   check();
@@ -124,7 +125,7 @@ get("check-watch").onclick=async()=>{
   try {
     const result=await action(panel,"status");
     if (panels.value===panel) showWatch(result.watchdog||"disabled");
-  } catch {if(panels.value===panel)watchStatus.textContent="Kunne ikke hente status for genforbindelse.";}
+  } catch {if(panels.value===panel)watchStatus.textContent=t("Kunne ikke hente status for genforbindelse.","Could not retrieve the reconnection status.");}
 };
 replaceCast.onchange = controls;
 device.onchange = () => {
@@ -141,8 +142,8 @@ allow.onchange = () => {
 panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();restoreRestartChoice();clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
-  try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
-  catch {get("settings-status").textContent = "Kunne ikke gemme indstillingerne.";}
+  try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = t("Cast-indstillingerne er gemt.","Cast settings saved.");}
+  catch {get("settings-status").textContent = t("Kunne ikke gemme indstillingerne.","Could not save the settings.");}
 };
 get("make-link").onclick = async () => {
   const panel = panels.value, value = currentAddress();
@@ -157,14 +158,14 @@ get("make-link").onclick = async () => {
     get("open-link").href = out.value;
     get("lan-output").hidden = false;
     watchPanel(panel);
-  } catch {status.textContent = "Kunne ikke oprette skærmlinket.";}
+  } catch {status.textContent = t("Kunne ikke oprette skærmlinket.","Could not create the screen link.");}
   finally {busy = false; controls();}
 };
 get("stop-link").onclick = async () => {
   const panel = panels.value;
   busy = true; controls();
-  try {await action(panel,"stop");clear();status.textContent = "Skærmlinket er lukket.";}
-  catch {status.textContent = "Kunne ikke lukke skærmlinket.";}
+  try {await action(panel,"stop");clear();status.textContent = t("Skærmlinket er lukket.","Screen link closed.");}
+  catch {status.textContent = t("Kunne ikke lukke skærmlinket.","Could not close the screen link.");}
   finally {busy = false; controls();}
 };
 get("refresh-screens").onclick = async () => {
@@ -172,25 +173,25 @@ get("refresh-screens").onclick = async () => {
   const previous = device.value || readPreference("last-screen:"+requestedPanel);
   screensLoaded = false;
   replaceCast.checked = false;
-  device.replaceChildren(new Option("Indlæser skærme…","")); controls();
+  device.replaceChildren(new Option(t("Indlæser skærme…","Loading screens…"),"")); controls();
   get("refresh-screens").disabled = true;
   try {
     const result = await api("api/lan/devices");
-    if (!result.available) { help.textContent = "Cast kræver DashCast-integrationen. Du kan stadig oprette et skærmlink."; return; }
-    device.replaceChildren(new Option("Vælg en ledig skærm",""));
+    if (!result.available) { help.textContent = t("Cast kræver DashCast-integrationen. Du kan stadig oprette et skærmlink.","Casting requires the DashCast integration. You can still create a screen link."); return; }
+    device.replaceChildren(new Option(t("Vælg en ledig skærm","Choose an available screen"),""));
     screensLoaded = result.devices.some(screen=>screen.ready||screen.replaceable);
     for (const screen of result.devices) {
-      const row = new Option(screen.name+(screen.replaceable?" (viser DashCast)":screen.ready?"":" (optaget eller offline)"),screen.id);
+      const row = new Option(screen.name+(screen.replaceable?t(" (viser DashCast)"," (showing DashCast)"):screen.ready?"":t(" (optaget eller offline)"," (busy or offline)")),screen.id);
       row.disabled = !screen.ready && !screen.replaceable;
       if (screen.replaceable) row.dataset.replaceable="true";
       device.append(row);
     }
     if (panels.value === requestedPanel && previous && [...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
     restoreScreenChoice();restoreRestartChoice();
-    help.textContent = result.devices.length ? "Vælg en ledig skærm." : "Der blev ikke fundet nogen Cast-skærme.";
-  } catch { help.textContent = "Kunne ikke finde skærme i Home Assistant."; }
+    help.textContent = result.devices.length ? t("Vælg en ledig skærm.","Choose an available screen.") : t("Der blev ikke fundet nogen Cast-skærme.","No Cast screens were found.");
+  } catch { help.textContent = t("Kunne ikke finde skærme i Home Assistant.","Could not find screens in Home Assistant."); }
   finally {
-    if (!device.value && !screensLoaded) device.options[0].textContent = "Ingen ledige skærme";
+    if (!device.value && !screensLoaded) device.options[0].textContent = t("Ingen ledige skærme","No available screens");
     get("refresh-screens").disabled = false; controls();
   }
 };
@@ -198,10 +199,10 @@ get("find-restart-buttons").onclick=async()=>{
   const button=get("find-restart-buttons");button.disabled=true;
   try{
     const result=await api("api/lan/restart-buttons");
-    restartButton.replaceChildren(new Option("Ingen knap",""),...result.buttons.map(row=>new Option(row.name,row.id)));
+    restartButton.replaceChildren(new Option(t("Ingen knap","No button"),""),...result.buttons.map(row=>new Option(row.name,row.id)));
     restartButtonsLoaded=true;restoreRestartChoice();
-    restartStatus.textContent=result.buttons.length?"Vælg en knaphjælper og start Cast.":"Der er ingen knaphjælpere i Home Assistant endnu.";
-  }catch{restartStatus.textContent="Kunne ikke hente knaphjælpere.";}
+    restartStatus.textContent=result.buttons.length?t("Vælg en knaphjælper og start Cast.","Choose a button helper and start casting."):t("Der er ingen knaphjælpere i Home Assistant endnu.","There are no button helpers in Home Assistant yet.");
+  }catch{restartStatus.textContent=t("Kunne ikke hente knaphjælpere.","Could not retrieve button helpers.");}
   finally{controls();}
 };
 restartButton.onchange=()=>{const key=restartKey();if(key)writePreference(key,restartButton.value);};
@@ -211,29 +212,29 @@ get("send-cast").onclick = async () => {
   const castControls = allow.checked;
   const replace = device.selectedOptions[0]?.dataset.replaceable==="true" && replaceCast.checked;
   if (watchdog.checked && (!watchZone || !quietStart.value || !quietEnd.value || quietStart.value===quietEnd.value)) {
-    status.textContent = "Vælg to forskellige klokkeslæt for stilleperioden."; return;
+    status.textContent = t("Vælg to forskellige klokkeslæt for stilleperioden.","Choose different start and end times for quiet hours."); return;
   }
   const recovery = watchdog.checked ? {watchdog:{start:quietStart.value,end:quietEnd.value,zone:watchZone,replace_stalled:watchReplace.checked}} : {};
-  busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
+  busy = true; clear(); controls(); status.textContent = t("Sender til skærmen…","Sending to the screen…");
   try {
     soundStatus.textContent="";
     const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,quiet_sound:quietSound.checked,replace_dashcast:replace,...recovery,...(restartButton.value?{restart_button:restartButton.value}:{})});
     if (panels.value !== panel) return;
-    if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
-    if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
+    if (response.status === 409) {status.textContent = t("Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen.","The screen is busy or offline. If needed, stop the previous Cast session and search for screens again."); return;}
+    if (response.status === 424) {status.textContent = t("DashCast er ikke tilgængelig i Home Assistant.","DashCast is not available in Home Assistant."); return;}
     if (!response.ok) throw new Error();
     replaceCast.checked=false;
     const result = await response.json();
-    restartStatus.textContent=result.restart_button?"Knaphjælperen er knyttet til denne Cast-session.":"";
+    restartStatus.textContent=result.restart_button?t("Knaphjælperen er knyttet til denne Cast-session.","The button helper is linked to this Cast session."):"";
     const soundNotes = {
-      restored:"Lydstyrken blev sænket før Cast og gendannet bagefter.",
-      "not-dimmed":"Skærmen bekræftede ikke, at lydstyrken blev sænket før Cast.",
-      "volume-changed":"Lydstyrken ændrede sig under Cast. Det nye niveau blev bevaret.",
-      unconfirmed:"Gendannelsen kunne ikke bekræftes. Tjek lydstyrken på skærmen."
+      restored:t("Lydstyrken blev sænket før Cast og gendannet bagefter.","The volume was lowered before casting and restored afterwards."),
+      "not-dimmed":t("Skærmen bekræftede ikke, at lydstyrken blev sænket før Cast.","The screen did not confirm that the volume was lowered before casting."),
+      "volume-changed":t("Lydstyrken ændrede sig under Cast. Det nye niveau blev bevaret.","The volume changed during casting. The new level was kept."),
+      unconfirmed:t("Gendannelsen kunne ikke bekræftes. Tjek lydstyrken på skærmen.","The volume restoration could not be confirmed. Check the screen’s volume.")
     };
     if (quietSound.checked) soundStatus.textContent=soundNotes[result.sound]||"";
     watchPanel(panel);
-  } catch {status.textContent = "Kunne ikke sende panelet til skærmen.";}
+  } catch {status.textContent = t("Kunne ikke sende panelet til skærmen.","Could not send the panel to the screen.");}
   finally {busy = false; controls();}
 };
 
@@ -246,7 +247,7 @@ try {
   const selected = new URLSearchParams(location.search).get("panel");
   if (saved.panels.some(p=>p.id===selected)) panels.value = selected;
   get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = !enabled;
-  if (!enabled) get("lan-help").textContent = "Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.";
-  else if (!panels.value) status.textContent = "Gem et panel i panelbyggeren først.";
+  if (!enabled) get("lan-help").textContent = t("Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.","Enable lan_display and choose a host port in the Home Assistant app configuration. Save, then restart the app.");
+  else if (!panels.value) status.textContent = t("Gem et panel i panelbyggeren først.","Save a panel in the panel builder first.");
   controls();
-} catch {status.textContent = "Kunne ikke hente indstillingerne.";}
+} catch {status.textContent = t("Kunne ikke hente indstillingerne.","Could not load the settings.");}

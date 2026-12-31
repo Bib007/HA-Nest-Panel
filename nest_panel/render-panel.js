@@ -1,3 +1,4 @@
+import {t, locale} from "./i18n.js";
 const CLOCK_STYLES = ["digital","seconds","analog"];
 const CLOCK_SIZES = ["small","normal","large"];
 const CLOCK_TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
@@ -8,7 +9,7 @@ export function nightClockActive(night, now) {
 }
 export function updatePanelClock(el, now, style="digital", size="normal") {
   const format={hour:"2-digit",minute:"2-digit",...(style==="seconds"?{second:"2-digit"}:{})};
-  const text=now.toLocaleTimeString("da-DK",format);
+  const text=now.toLocaleTimeString(locale(),format);
   if(style!=="analog"){
     if(el.textContent!==text||el.dataset.style!==style)el.textContent=text;
     el.dataset.style=style;
@@ -27,7 +28,11 @@ export function updatePanelClock(el, now, style="digital", size="normal") {
   el.style.setProperty("--minute-turn",now.getMinutes()*6+"deg");
 }
 export const sections = ["Hjem","Lys","Klima","Energi","Musik","Mere"];
-export const themes = {warm:"Varmt mørkt",night:"Nat",day:"Dagslys",forest:"Skov",dim:"Dæmpet",ocean:"Hav",paper:"Papir",plum:"Blomme"};
+const sectionLabels = {Hjem:"Home",Lys:"Lights",Klima:"Climate",Energi:"Energy",Musik:"Music",Mere:"More"};
+export function sectionText(section,isDefault = true) {
+  return isDefault && Object.prototype.hasOwnProperty.call(sectionLabels,section) ? t(section,sectionLabels[section]) : section;
+}
+export const themes = {warm:t("Varmt mørkt","Warm dark"),night:t("Nat","Night"),day:t("Dagslys","Daylight"),forest:t("Skov","Forest"),dim:t("Dæmpet","Dimmed"),ocean:t("Hav","Ocean"),paper:t("Papir","Paper"),plum:t("Blomme","Plum")};
 const knownTheme = name => Object.prototype.hasOwnProperty.call(themes,name);
 const minutesOf = at => Number(at.slice(0,2))*60+Number(at.slice(3,5));
 export function themeAt(payload, minutes) {
@@ -86,13 +91,13 @@ function graph(points, unit) {
   const box = document.createElement("figure");
   box.className = "spark";
   const caption = document.createElement("figcaption");
-  caption.textContent = points.length > 1 ? "Seneste 6 timer" : "Ikke nok historik endnu";
+  caption.textContent = points.length > 1 ? t("Seneste 6 timer","Last 6 hours") : t("Ikke nok historik endnu","Not enough history yet");
   if (points.length > 1) {
     const svg = document.createElementNS(svgNS,"svg");
     svg.setAttribute("viewBox","0 0 160 50");
     svg.setAttribute("preserveAspectRatio","none");
     svg.setAttribute("role","img");
-    svg.setAttribute("aria-label","Målinger de seneste 6 timer");
+    svg.setAttribute("aria-label",t("Målinger de seneste 6 timer","Measurements over the last 6 hours"));
     const path = document.createElementNS(svgNS,"polyline");
     const values = points.map(p=>p[1]), low = Math.min(...values), high = Math.max(...values);
     path.setAttribute("points",points.map(([x,y])=>[3+x*154,high===low?25:46-42*(y-low)/(high-low)].join(",")).join(" "));
@@ -106,7 +111,7 @@ function graph(points, unit) {
     path.setAttribute("vector-effect","non-scaling-stroke");
     svg.append(path);
     box.append(svg);
-    const format=new Intl.NumberFormat("da-DK",{maximumSignificantDigits:5});
+    const format=new Intl.NumberFormat(locale(),{maximumSignificantDigits:5});
     caption.textContent+=" · "+format.format(low)+(high===low?"":"–"+format.format(high))+(unit?" "+unit:"");
   }
   box.append(caption);
@@ -120,13 +125,13 @@ function expandGraph(tile, opener, theme) {
   heading.id="expanded-sensor-title";heading.textContent=tile.label;
   box.setAttribute("aria-labelledby",heading.id);
   summary.textContent=[tile.value,tile.unit].filter(Boolean).join(" ");
-  close.type="button";close.textContent="Luk graf";close.className="close-graph";
+  close.type="button";close.textContent=t("Luk graf","Close chart");close.className="close-graph";
   const header=document.createElement("header");header.append(heading,close);
   const xStart=74,xEnd=605,yStart=28,yEnd=240;
   const svg=document.createElementNS(svgNS,"svg");
   svg.setAttribute("viewBox","0 0 640 290");
   svg.setAttribute("role","img");
-  svg.setAttribute("aria-label","Sensorgraf med tidsskala og værdiskala");
+  svg.setAttribute("aria-label",t("Sensorgraf med tidsskala og værdiskala","Sensor chart with time and value axes"));
   function node(tag,attrs={},text) {
     const n=document.createElementNS(svgNS,tag);
     for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
@@ -139,20 +144,20 @@ function expandGraph(tile, opener, theme) {
   const bottom=low-pad, top=high+pad;
   const y=v=>yEnd-(v-bottom)/(top-bottom)*(yEnd-yStart);
   const x=ratio=>xStart+(xEnd-xStart)*ratio;
-  const format=new Intl.NumberFormat("da-DK",{maximumSignificantDigits:5});
+  const format=new Intl.NumberFormat(locale(),{maximumSignificantDigits:5});
   const end=Number.isFinite(tile.graphUntil)?tile.graphUntil*1000:null;
   for(let i=0;i<4;i++){
     const ratio=i/3, value=bottom+(top-bottom)*ratio;
     node("line",{x1:xStart,x2:xEnd,y1:y(value),y2:y(value),class:"graph-grid"});
     node("text",{x:xStart-9,y:y(value)+4,"text-anchor":"end",class:"graph-tick"},format.format(value));
-    const label=end===null?(i===3?"Nu":"−"+(6-i*2)+" t"):
-      new Date(end-(1-ratio)*21600000).toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"});
+    const label=end===null?(i===3?t("Nu","Now"):"−"+(6-i*2)+t(" t"," h")):
+      new Date(end-(1-ratio)*21600000).toLocaleTimeString(locale(),{hour:"2-digit",minute:"2-digit"});
     node("text",{x:x(ratio),y:yEnd+23,"text-anchor":"middle",class:"graph-tick"},label);
   }
   node("line",{x1:xStart,x2:xStart,y1:yStart,y2:yEnd,class:"graph-axis"});
   node("line",{x1:xStart,x2:xEnd,y1:yEnd,y2:yEnd,class:"graph-axis"});
-  node("text",{x:xStart,y:18,class:"graph-tick"},tile.unit||"Værdi");
-  node("text",{x:xEnd,y:yEnd+43,"text-anchor":"end",class:"graph-tick"},"Tid");
+  node("text",{x:xStart,y:18,class:"graph-tick"},tile.unit||t("Værdi","Value"));
+  node("text",{x:xEnd,y:yEnd+43,"text-anchor":"end",class:"graph-tick"},t("Tid","Time"));
   node("polyline",{points:tile.graph.map(([u,v])=>x(u)+","+y(v)).join(" "),class:"graph-line"});
   box.append(header,summary,svg);
   function cleanup(){box.remove();if(opener.isConnected)opener.focus();}
@@ -214,8 +219,8 @@ function valid(payload) {
 function showOverview(tile) {
   const box=document.createElement("dialog"), heading=document.createElement("h2");
   const grid=document.createElement("div"), close=document.createElement("button");
-  const labels=tile.overview.kind==="openings"?{on:"Åben",off:"Lukket",unknown:"Intet svar"}:
-    {on:"Tændt",off:"Slukket",unknown:"Intet svar"};
+  const labels=tile.overview.kind==="openings"?{on:t("Åben","Open"),off:t("Lukket","Closed"),unknown:t("Intet svar","Unavailable")}:
+    {on:t("Tændt","On"),off:t("Slukket","Off"),unknown:t("Intet svar","Unavailable")};
   box.className="sensor-dialog";heading.textContent=tile.label;
   box.setAttribute("aria-label",tile.label);grid.className="overview-detail-grid";
   for(const item of tile.overview.items){
@@ -223,7 +228,7 @@ function showOverview(tile) {
     card.dataset.state=item.state;name.textContent=item.name;badge.textContent=labels[item.state];
     card.append(name,badge);grid.append(card);
   }
-  close.textContent="Luk oversigt";close.onclick=()=>box.close();
+  close.textContent=t("Luk oversigt","Close overview");close.onclick=()=>box.close();
   box.addEventListener("close",()=>box.remove(),{once:true});
   box.append(heading,grid,close);document.body.append(box);box.showModal();
 }
@@ -232,15 +237,15 @@ function editLevel(tile,apply) {
   const box=document.createElement("dialog"), heading=document.createElement("h2"), input=document.createElement("input");
   const field=document.createElement("label"), output=document.createElement("output"), buttons=document.createElement("div");
   const cancel=document.createElement("button"), save=document.createElement("button");
-  const label=tile.level.kind==="light"?"Lysstyrke":"Hastighed";
+  const label=tile.level.kind==="light"?t("Lysstyrke","Brightness"):t("Hastighed","Speed");
   box.className="sensor-dialog level-dialog";heading.textContent=label+" · "+tile.label;box.setAttribute("aria-label",heading.textContent);
   input.type="range";input.min="0";input.max="100";input.value=String(tile.level.value??50);
-  input.setAttribute("aria-label",label+" i procent");
+  input.setAttribute("aria-label",label+t(" i procent"," in percent"));
   const update=()=>{output.textContent=input.value+" %";};input.oninput=update;update();
   field.append(input,output);
   const scope=document.createElement("small");
-  scope.textContent="Kun lamper i gruppen, der kan dæmpes og svarer. Kontakter ændres ikke.";
-  cancel.type=save.type="button";cancel.textContent="Annullér";save.textContent="Anvend";
+  scope.textContent=t("Kun lamper i gruppen, der kan dæmpes og svarer. Kontakter ændres ikke.","Only available dimmable lights in the group are adjusted. Switches are not changed.");
+  cancel.type=save.type="button";cancel.textContent=t("Annullér","Cancel");save.textContent=t("Anvend","Apply");
   cancel.onclick=()=>box.close();
   save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,n);};
   buttons.className="bar";buttons.append(cancel,save);box.append(heading,field);
@@ -255,7 +260,7 @@ function setPreviewDragImage(transfer, card, label) {
   const ghost=document.createElement("div");
   const width=Math.min(180,Math.max(1,Math.round(card.getBoundingClientRect().width)));
   const colors=getComputedStyle(card);
-  ghost.className="preview-drag-image";ghost.textContent=label||"Kort";
+  ghost.className="preview-drag-image";ghost.textContent=label||t("Kort","Card");
   ghost.setAttribute("aria-hidden","true");ghost.style.width=width+"px";
   ghost.style.backgroundColor=colors.backgroundColor;ghost.style.color=colors.color;
   document.body.append(ghost);
@@ -288,13 +293,14 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
     if (!visible.includes(active)) active = visible[0];
     tabs.replaceChildren(...visible.map(section => {
       const b = document.createElement("button");
-      b.textContent = section;
+      const label=sectionText(section,!payload.sections);
+      b.textContent = label;
       const alerts=payload.tiles.filter(tile=>tile.section===section&&tile.tabAlert).length;
       if(alerts){
         const badge=document.createElement("small");
         badge.className="tab-alert";badge.textContent=String(alerts);badge.setAttribute("aria-hidden","true");
         b.append(badge);
-        b.setAttribute("aria-label",section+" · "+alerts+(alerts===1?" advarsel":" advarsler"));
+        b.setAttribute("aria-label",label+" · "+alerts+(alerts===1?t(" advarsel"," alert"):t(" advarsler"," alerts")));
       }
       b.setAttribute("aria-pressed", String(section === active));
       b.onclick = () => {active = section; render(payload);};
@@ -331,7 +337,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       }
       if (tile.size) card.dataset.size = tile.size;
       for(const [key,n] of Object.entries(tile.appearance||{}))card.style.setProperty("--tile-"+key,n+"px");
-      const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
+      const names = {unavailable:t("Ikke tilgængelig","Unavailable"),unknown:t("Ukendt","Unknown"),on:t("Tændt","On"),off:t("Slukket","Off")};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
       const hasIcon = !!tile.icon || tile.control==="light_group";
       const info = hasIcon ? document.createElement("div") : card;
@@ -343,7 +349,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       if(tile.panelAction){
         const button=document.createElement("button");
         const night=tile.panelAction==="night";
-        const label=tile.label.trim()||(night?"Godnat":"Sluk alt");
+        const label=tile.label.trim()||(night?t("Godnat","Goodnight"):t("Sluk alt","Turn off all"));
         const icon=document.createElement("span"), text=document.createElement("span");
         button.className="tile-action panel-action screen-action";
         button.title=label;
@@ -360,7 +366,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       if (tile.control !== "press") info.append(number);
       if (tile.control === "light_group") {
         const button=document.createElement("button"), isOn=tile.groupState==="on";
-        const action=isOn?"turn_off":"turn_on", label=isOn?"Sluk":"Tænd";
+        const action=isOn?"turn_off":"turn_on", label=isOn?t("Sluk","Turn off"):t("Tænd","Turn on");
         button.className="tile-action light-action";
         button.dataset.lit=String(isOn);
         button.dataset.mixed=String(tile.groupState==="mixed");
@@ -375,7 +381,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         }
         button.onclick=async()=>{
           if(button.disabled || pending.has(tile.slot))return;
-          pending.set(tile.slot,isOn?"Slukker…":"Tænder…");
+          pending.set(tile.slot,isOn?t("Slukker…","Turning off…"):t("Tænder…","Turning on…"));
           render(shown);
           try{ await perform(tile.slot,action,true); }
           finally{pending.delete(tile.slot);if(shown)render(shown);}
@@ -386,7 +392,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         button.className = "tile-action";
         const isOn = tile.value === "on", isToggle = tile.control === "toggle";
         if (isToggle) button.setAttribute("aria-pressed", String(isOn));
-        button.textContent = isToggle ? (isOn ? "Sluk" : "Tænd") : "Tryk";
+        button.textContent = isToggle ? (isOn ? t("Sluk","Turn off") : t("Tænd","Turn on")) : t("Tryk","Press");
         button.setAttribute("aria-label",button.textContent+" "+tile.label);
         if (hasIcon) {
           button.classList.add("light-action");
@@ -405,7 +411,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         }
         button.onclick = async () => {
           if (button.disabled || pending.has(tile.slot)) return;
-          pending.set(tile.slot, isToggle ? (isOn ? "Slukker…" : "Tænder…") : "Sender…");
+          pending.set(tile.slot, isToggle ? (isOn ? t("Slukker…","Turning off…") : t("Tænder…","Turning on…")) : t("Sender…","Sending…"));
           render(shown);
           try { await perform(tile.slot, isToggle ? (isOn ? "turn_off" : "turn_on") : "press"); }
           finally { pending.delete(tile.slot); if (shown) render(shown); }
@@ -414,7 +420,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         if (!stateOk && tile.slot !== undefined) {
           const unavailable=document.createElement("small");
           unavailable.className = "control-hint";
-          unavailable.textContent = "Enheden svarer ikke i Home Assistant.";
+          unavailable.textContent = t("Enheden svarer ikke i Home Assistant.","The device is not responding in Home Assistant.");
           info.append(unavailable);
         }
       }
@@ -422,7 +428,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         card.classList.add("lights-card");
         if (tile.lights.on.length) {
           const names=document.createElement("ul");
-          names.setAttribute("aria-label","Lys der er tændt");
+          names.setAttribute("aria-label",t("Lys der er tændt","Lights left on"));
           for (const name of tile.lights.on) {
             const row=document.createElement("li");row.textContent=name;names.append(row);
           }
@@ -430,24 +436,24 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         }
         if (tile.lights.unknown) {
           const warning=document.createElement("small");
-          warning.textContent=tile.lights.unknown+" uden forbindelse";
+          warning.textContent=tile.lights.unknown+t(" uden forbindelse"," unavailable");
           card.append(warning);
         }
       }
       if(tile.level){
         const button=document.createElement("button");
         button.className="tile-action level-button";
-        const label=tile.level.kind==="light"?"Lysstyrke":"Hastighed";
+        const label=tile.level.kind==="light"?t("Lysstyrke","Brightness"):t("Hastighed","Speed");
         button.textContent=tile.level.value===null?label:tile.level.value+" %";
-        button.setAttribute("aria-label","Indstil "+label.toLocaleLowerCase("da")+" for "+tile.label);
+        button.setAttribute("aria-label",t("Indstil ","Set ")+label.toLocaleLowerCase(locale())+" for "+tile.label);
         button.disabled=!performLevel||tile.slot===undefined;
         button.onclick=()=>editLevel(tile,performLevel);
         info.append(button);
       }
       if (tile.overview?.items.length) {
         const expand=document.createElement("button");
-        expand.className="tile-action overview-details";expand.textContent="Se detaljer";
-        expand.setAttribute("aria-label","Se detaljer for "+tile.label);
+        expand.className="tile-action overview-details";expand.textContent=t("Se detaljer","View details");
+        expand.setAttribute("aria-label",t("Se detaljer for ","View details for ")+tile.label);
         expand.onclick=()=>showOverview(tile);card.append(expand);
       }
       if (tile.graph) {
@@ -455,8 +461,8 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         card.append(graph(tile.graph,tile.unit));
         if (tile.graph.length > 1) {
           const expand=document.createElement("button");
-          expand.type="button";expand.className="expand-graph";expand.textContent="Forstør graf";
-          expand.setAttribute("aria-label","Forstør graf for "+tile.label);
+          expand.type="button";expand.className="expand-graph";expand.textContent=t("Forstør graf","Expand chart");
+          expand.setAttribute("aria-label",t("Forstør graf for ","Expand chart for ")+tile.label);
           expand.onclick=()=>expandGraph(tile,expand,frame.dataset.theme);
           card.append(expand);
         }
@@ -464,10 +470,10 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       return card;
     }));
     const controls = payload.tiles.filter(t=>t.control);
-    status.textContent = !cards.children.length ? "Ingen felter på panelet endnu." :
+    status.textContent = !cards.children.length ? t("Ingen felter på panelet endnu.","There are no cards on this panel yet.") :
       controls.length && !controls.some(t=>t.slot !== undefined) ?
-      (perform ? "Kun visning. Start en ny Cast-session med «Tillad betjening fra denne skærm»." :
-        "Forhåndsvisning. Knapper virker først på en skærm med betjening slået til.") : "";
+      (perform ? t("Kun visning. Start en ny Cast-session med «Tillad betjening fra denne skærm».","View only. Start a new Cast session with “Allow controls from this screen”.") :
+        t("Forhåndsvisning. Knapper virker først på en skærm med betjening slået til.","Preview only. Buttons work on a screen with controls enabled.")) : "";
     return true;
   }
   render.clear = () => { shown = null; active = undefined; };

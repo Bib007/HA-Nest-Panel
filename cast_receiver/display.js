@@ -1,8 +1,9 @@
 const get = id => document.getElementById(id);
-const clock = () => {get("clock").textContent = new Date().toLocaleTimeString("da-DK", {hour:"2-digit", minute:"2-digit"});};
+const clock = () => {get("clock").textContent = new Date().toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"});};
 clock(); setInterval(clock, 1000);
 
 const sections = ["Hjem","Lys","Klima","Energi","Musik","Mere"];
+const tabNames = {Hjem:"Home",Lys:"Lights",Klima:"Climate",Energi:"Energy",Musik:"Music",Mere:"More"};
 let active = null, last = null;
 export function isDisplay(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
@@ -21,7 +22,7 @@ export function render(payload) {
   if (!visible.includes(active)) active = visible[0];
   const buttons = visible.map(section => {
     const button = document.createElement("button");
-    button.textContent = section;
+    button.textContent = tabNames[section];
     button.setAttribute("aria-pressed", String(section === active));
     button.onclick = () => {active = section; render(last);};
     return button;
@@ -29,12 +30,12 @@ export function render(payload) {
   const cards = payload.tiles.filter(tile => tile.section === active).map(tile => {
     const card = document.createElement("article"), number = document.createElement("strong");
     card.className = "tile";
-    number.textContent = ({unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"})[tile.value] || [tile.value,tile.unit].filter(Boolean).join(" ");
+    number.textContent = ({unavailable:"Unavailable",unknown:"Unknown",on:"On",off:"Off"})[tile.value] || [tile.value,tile.unit].filter(Boolean).join(" ");
     card.append(tile.label, number);
     return card;
   });
   get("tabs").replaceChildren(...buttons); get("cards").replaceChildren(...cards);
-  get("status").textContent = cards.length ? "" : "Ingen felter på panelet endnu.";
+  get("status").textContent = cards.length ? "" : "This panel has no cards yet.";
   return true;
 }
 const slug = new URLSearchParams(location.search).get("panel");
@@ -44,8 +45,8 @@ if (slug && /^[a-z0-9][a-z0-9-]{0,31}$/.test(slug)) {
       const response = await fetch("api/display?panel=" + encodeURIComponent(slug), {cache:"no-store"});
       if (!response.ok || !render(await response.json())) throw new Error();
     } catch {
-      get("status").textContent = last ? "Forbindelsen er afbrudt. Viser seneste data." : "Panelet kunne ikke hentes.";
+      get("status").textContent = last ? "Disconnected. Showing the last received values." : "Could not load the panel.";
     } finally {setTimeout(refresh, 15000);}
   };
   refresh();
-} else get("status").textContent = "Åbn et gemt panel fra panelbyggeren.";
+} else get("status").textContent = "Open a saved panel from the panel builder.";

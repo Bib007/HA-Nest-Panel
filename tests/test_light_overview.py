@@ -52,6 +52,19 @@ class LightOverviewTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.render()
 
+    def test_english_payload_uses_english_defaults_but_not_for_custom_names(self):
+        current = {self.ids[0]:{"state":"on"}}
+        def label(_row,_entity):
+            return "Stue væg"
+        self.tile["label"] = "Aftenlys"
+        tile = display_payload(self.profile,current,label,lang="en")["tiles"][0]
+        self.assertEqual(tile["label"],"Aftenlys")
+        self.assertEqual(tile["value"],"1 light is still on")
+        self.assertEqual(tile["lights"]["on"],["Stue væg"])
+        self.tile["label"] = ""
+        tile = display_payload(self.profile,current,label,lang="en")["tiles"][0]
+        self.assertEqual(tile["label"],"Lights left on")
+
     def test_openings_keep_separate_status_and_no_control_slots(self):
         pattern=re.compile(r"(light|switch|binary_sensor)\.[a-z_0-9]+")
         self.profile["tiles"]=[{"kind":"openings","section":"Lys","label":"Vinduer","tab_alert":True,

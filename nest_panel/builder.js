@@ -1,4 +1,5 @@
-import {createPanelRenderer, sections, themes, themeAt, updatePanelClock} from "./render-panel.js";
+import {t, locale} from "./i18n.js";
+import {createPanelRenderer, sections, themes, themeAt, updatePanelClock, sectionText} from "./render-panel.js";
 const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
@@ -11,11 +12,12 @@ function addEditorTile(profile,tile){
   editSection(profile,tile.section);
 }
 function cardEditorName(tile){
-  return tile.label || (tile.kind==="lights"?"Lysoversigt":tile.kind==="openings"?"Vindues- og døroversigt":
-    tile.kind==="light_group"?"Lysgruppe":tile.kind==="panel_action"?(tile.action==="night"?"Godnat":"Sluk alt"):nameFor(tile.entity_id));
+  return tile.label || (tile.kind==="lights"?t("Lysoversigt","Light overview"):tile.kind==="openings"?t("Vindues- og døroversigt","Window and door overview"):
+    tile.kind==="light_group"?t("Lysgruppe","Light group"):tile.kind==="panel_action"?(tile.action==="night"?t("Godnat","Goodnight"):t("Sluk alt","Turn off all")):nameFor(tile.entity_id));
 }
 const current = ()=>profiles.find(p=>p.id===active);
 const sectionsOf = p=>p?.sections || sections;
+const displaySection = (p, section)=>sectionText(section,!p?.sections);
 const chosenSection = p=>sectionsOf(p).includes(get("catalog-section").value)?get("catalog-section").value:sectionsOf(p)[0];
 const editorSection = p=>{
   const list=sectionsOf(p), chosen=editorSections.get(p?.id);
@@ -26,9 +28,9 @@ function editSection(p,section){
 }
 const message = text=>{get("status").textContent=text;};
 const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
-const searchLabel = row=>row.name+" "+row.entity_id+(row.light_group?" lysgruppe home assistant":"");
-const optionLabel = row=>row.name+(row.light_group?" · HA-lysgruppe":"");
-const words = text=>text.toLocaleLowerCase("da").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_./-]+/g," ");
+const searchLabel = row=>row.name+" "+row.entity_id+(row.light_group?" lysgruppe home assistant light group":"");
+const optionLabel = row=>row.name+(row.light_group?t(" · HA-lysgruppe"," · HA light group"):"");
+const words = text=>text.toLocaleLowerCase(locale()).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_./-]+/g," ");
 let previewProfile, previewOrder=[];
 const preview = createPanelRenderer({frame:get("preview-frame"),title:get("preview-title"),tabs:get("preview-tabs"),
   cards:get("preview-cards"),status:get("preview-status"),move: (from,to,after)=>{
@@ -61,11 +63,11 @@ const offDrafts = new Map(), offFeedback = new Map(), offFind = get("off-find");
 function renderLightsOff() {
   const panel = active, enabled = saved.has(panel) && offReady, draft = offDrafts.get(panel) || offSaved[panel] || [];
   const locked = !enabled || busy || offBusy;
-  get("off-help").textContent = !offReady ? "Lampevalget er ikke indlæst." :
-    !enabled ? "Gem panelet først for at vælge lamper." : "";
+  get("off-help").textContent = !offReady ? t("Lampevalget er ikke indlæst.","The selected lights have not loaded.") :
+    !enabled ? t("Gem panelet først for at vælge lamper.","Save the panel before selecting lights.") : "";
   get("off-status").textContent = offFeedback.get(panel) || "";
   offFind.disabled = locked;
-  get("off-count").textContent = enabled ? draft.length+" valgt" : "";
+  get("off-count").textContent = enabled ? draft.length+t(" valgt"," selected") : "";
   get("save-lights-off").disabled = locked || JSON.stringify(draft) === JSON.stringify(offSaved[panel] || []);
   function update(ids) {
     offDrafts.set(panel,ids);
@@ -100,22 +102,22 @@ get("save-lights-off").onclick=async()=>{
     const result=await api("api/lan/lights-off",{panel,lights});
     offSaved[panel]=result.lights;
     offDrafts.delete(panel);
-    offFeedback.set(panel,"Gemt. Start Cast igen for at bruge det nye valg.");
-  } catch {offFeedback.set(panel,"Kunne ikke gemme valget.");}
+    offFeedback.set(panel,t("Gemt. Start Cast igen for at bruge det nye valg.","Saved. Cast again to apply the new selection."));
+  } catch {offFeedback.set(panel,t("Kunne ikke gemme valget.","Could not save the selection."));}
   finally {offBusy=false;renderLightsOff();nightUI();}
 };
 
 function renderPreview() {
   const p = current(), request = ++previewRequest;
   clearTimeout(timer);
-  if (!p) {preview({version:1,name:"Nyt panel",theme:"warm",tiles:[]}); return;}
+  if (!p) {preview({version:1,name:t("Nyt panel","New panel"),theme:"warm",tiles:[]}); return;}
   const time = get("theme-preview-time").value;
   const minute = time ? Number(time.slice(0,2))*60+Number(time.slice(3,5)) : undefined;
   get("preview-frame").dataset.theme = p.schedule?.every(row=>row.at) ? themeAt(p,minute) : p.theme;
-  get("preview-title").textContent = p.name || "Nyt panel";
+  get("preview-title").textContent = p.name || t("Nyt panel","New panel");
   timer = setTimeout(async () => {
     try {
-      const previewPanel={...p,name:p.name.trim() || "Nyt panel"};
+      const previewPanel={...p,name:p.name.trim() || t("Nyt panel","New panel")};
       if (previewPanel.schedule) {
         const times=new Set();
         previewPanel.schedule=previewPanel.schedule.filter(row=>row.at && !times.has(row.at) && times.add(row.at));
@@ -124,7 +126,7 @@ function renderPreview() {
       if (request === previewRequest) {
         previewProfile=p;previewOrder=p.tiles.slice();preview(result,minute);
       }
-    } catch { if (request===previewRequest) get("preview-status").textContent="Preview kunne ikke opdateres."; }
+    } catch { if (request===previewRequest) get("preview-status").textContent=t("Preview kunne ikke opdateres.","Could not update the preview."); }
   },180);
 }
 function catalogView() {
@@ -133,20 +135,20 @@ function catalogView() {
   const hits = catalog.filter(row=>(!get("ha-groups-only").checked||row.light_group)&&parts.every(word=>words(searchLabel(row)).includes(word)));
   if (term) hits.sort((a,b)=>Number(words(b.name).startsWith(term))-Number(words(a.name).startsWith(term)));
   const p = current();
-  get("search-summary").textContent = !p ? "Opret eller vælg et panel først." :
-    !hits.length ? "Ingen felter matcher søgningen." : hits.length>12 ? "Viser 12 af "+hits.length+". Søg for at indsnævre." : hits.length+" felter";
+  get("search-summary").textContent = !p ? t("Opret eller vælg et panel først.","Create or select a panel first.") :
+    !hits.length ? t("Ingen felter matcher søgningen.","No entities match your search.") : hits.length>12 ? t("Viser 12 af ","Showing 12 of ")+hits.length+t(". Søg for at indsnævre.",". Refine your search to see fewer results.") : hits.length+t(" felter"," entities");
   get("entities").replaceChildren(...(p ? hits.slice(0,12) : []).map(row=>{
     const li = document.createElement("li"), text = document.createElement("span"), id = document.createElement("small");
     const add = document.createElement("button");
     text.textContent = optionLabel(row); id.textContent = row.entity_id; text.append(id);
-    add.textContent = "+ Tilføj";
-    add.setAttribute("aria-label","Tilføj "+row.name);
+    add.textContent = t("+ Tilføj","+ Add");
+    add.setAttribute("aria-label",t("Tilføj ","Add ")+row.name);
     const exists = p.tiles.some(t=>t.entity_id===row.entity_id && t.section===target);
     add.disabled = exists || busy || p.tiles.length>=24;
-    if (exists) add.textContent = "Tilføjet";
+    if (exists) add.textContent = t("Tilføjet","Added");
     add.onclick = ()=>{
       addEditorTile(p,{entity_id:row.entity_id,section:target,label:""});
-      changed(true); message(row.name+" er tilføjet under "+target+".");
+      changed(true); message(row.name+t(" er tilføjet under "," was added to ")+displaySection(p,target)+".");
     };
     li.append(text,add); return li;
   }));
@@ -158,28 +160,28 @@ function changed(rebuild=false) {
 let moving;
 function selectSize(tile,name) {
   const size=document.createElement("select"), field=document.createElement("label");
-  size.setAttribute("aria-label","Størrelse for "+name);
-  size.replaceChildren(...[["normal","Normal"],["wide","Bred (2 felter)"],["full","Hel række"]].map(([value,label])=>new Option(label,value)));
+  size.setAttribute("aria-label",t("Størrelse for ","Size for ")+name);
+  size.replaceChildren(...[["normal","Normal"],["wide",t("Bred (2 felter)","Wide (2 columns)")],["full",t("Hel række","Full row")]].map(([value,label])=>new Option(label,value)));
   size.value=tile.size||"normal";size.disabled=busy;
   size.onchange=()=>{if(size.value==="normal")delete tile.size;else tile.size=size.value;changed();};
-  field.append("Størrelse",size);return field;
+  field.append(t("Størrelse","Size"),size);return field;
 }
 function appearanceEditor(tile,label) {
   const box=document.createElement("details"), summary=document.createElement("summary");
-  box.className="appearance-editor";summary.textContent="Størrelse og tekst";box.append(summary);
-  const fields=[["width","Kortbredde",120,1024],["height","Mindste korthøjde",52,600],
-                ["text","Tekststørrelse",12,40],["button","Knapstørrelse",44,100]];
-  if(tile.kind==="graph")fields.push(["graph","Grafhøjde",48,240]);
+  box.className="appearance-editor";summary.textContent=t("Størrelse og tekst","Size and text");box.append(summary);
+  const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),52,600],
+                ["text",t("Tekststørrelse","Text size"),12,40],["button",t("Knapstørrelse","Button size"),44,100]];
+  if(tile.kind==="graph")fields.push(["graph",t("Grafhøjde","Chart height"),48,240]);
   for(const [key,text,min,max] of fields){
     const wrapper=document.createElement("label"), input=document.createElement("input");
     input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";
     input.value=tile.appearance?.[key]??"";input.disabled=busy;
-    input.setAttribute("aria-label",text+" i px for "+label);
+    input.setAttribute("aria-label",text+t(" i px for "," in px for ")+label);
     input.onchange=()=>{
       const n=input.valueAsNumber, next={...tile.appearance};
       if(input.value==="")delete next[key];
       else if(Number.isInteger(n)&&n>=min&&n<=max)next[key]=n;
-      else{input.value=tile.appearance?.[key]??"";message("Brug "+min+"–"+max+" px for "+text.toLocaleLowerCase("da")+".");return;}
+      else{input.value=tile.appearance?.[key]??"";message(t("Brug ","Use ")+min+"–"+max+" px for "+text.toLocaleLowerCase(locale())+".");return;}
       if(Object.keys(next).length)tile.appearance=next;else delete tile.appearance;
       changed();
     };
@@ -197,7 +199,7 @@ function moveCard(profile,from,to,after=false) {
 function reorder(row,profile,index,name) {
   const handle=document.createElement("span");
   handle.className="drag-handle";handle.textContent="⠿";handle.draggable=!busy;
-  handle.title="Træk for at flytte "+name;handle.setAttribute("aria-label",handle.title);
+  handle.title=t("Træk for at flytte ","Drag to move ")+name;handle.setAttribute("aria-label",handle.title);
   row.dataset.tileIndex=String(index);
   const peer=(dir)=>{
     for(let i=index+dir;i>=0 && i<profile.tiles.length;i+=dir) {
@@ -236,19 +238,19 @@ function reorder(row,profile,index,name) {
     const from=moving.index,after=ev.currentTarget.classList.contains("drop-after");reset();
     moveCard(profile,from,index,after);
   };
-  return [handle,button(-1,"↑","Flyt op"),button(1,"↓","Flyt ned")];
+  return [handle,button(-1,"↑",t("Flyt op","Move up")),button(1,"↓",t("Flyt ned","Move down"))];
 }
 function lightsEditor(tile,index,profile) {
   const isGroup=tile.kind==="light_group", openings=tile.kind==="openings";
-  const type=openings?"vindues- og døroversigt":isGroup?"lysgruppe":"lysoversigt";
+  const type=openings?t("vindues- og døroversigt","window and door overview"):isGroup?t("lysgruppe","light group"):t("lysoversigt","light overview");
   const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select");
   block.className="lights-editor";
   function field(text,input){const label=document.createElement("label");label.append(text,input);return label;}
-  name.value=tile.label;name.maxLength=48;name.placeholder=openings?"F.eks. Vinduer og døre":isGroup?"F.eks. Køkkenlys":"Lys der mangler at blive slukket";
-  name.setAttribute("aria-label","Navn på "+type);
+  name.value=tile.label;name.maxLength=48;name.placeholder=openings?t("F.eks. Vinduer og døre","e.g. Windows and doors"):isGroup?t("F.eks. Køkkenlys","e.g. Kitchen lights"):t("Lys der mangler at blive slukket","Lights left on");
+  name.setAttribute("aria-label",t("Navn på ","Name of ")+type);
   name.oninput=()=>{tile.label=name.value;changed();};
-  section.replaceChildren(...sectionsOf(current()).map(s=>new Option(s,s)));section.value=tile.section;
-  section.setAttribute("aria-label","Fane for "+type);
+  section.replaceChildren(...sectionsOf(current()).map(s=>new Option(displaySection(current(),s),s)));section.value=tile.section;
+  section.setAttribute("aria-label",t("Fane for ","Tab for ")+type);
   section.onchange=()=>{tile.section=section.value;editSection(profile,tile.section);changed(true);};
   const limit=document.createElement("input"), hint=document.createElement("small");
   limit.type="number";limit.min="0";limit.max="48";limit.step="1";
@@ -259,18 +261,18 @@ function lightsEditor(tile,index,profile) {
     if(n===48)delete tile.name_limit;else tile.name_limit=n;
     changed();
   };
-  hint.textContent="Er flere lys tændt, vises kun antallet. Brug 0 for altid at skjule navnene.";
+  hint.textContent=t("Er flere lys tændt, vises kun antallet. Brug 0 for altid at skjule navnene.","Above this number, only the total is shown. Use 0 to always hide the names.");
   name.disabled=section.disabled=busy;
   const filter=document.createElement("input"), count=document.createElement("p"), list=document.createElement("div");
   const selections=document.createElement("div"), allSensors=document.createElement("input");
   allSensors.type="checkbox";allSensors.disabled=busy;
-  filter.type="search";filter.placeholder="F.eks. stue";filter.disabled=busy;
+  filter.type="search";filter.placeholder=t("F.eks. stue","e.g. living room");filter.disabled=busy;
   list.className="lights-options";selections.className="light-picks";
   const update=()=>{
-    count.textContent=tile.entity_ids.length+" valgt";
+    count.textContent=tile.entity_ids.length+t(" valgt"," selected");
     selections.replaceChildren(...tile.entity_ids.map(entity=>{
       const b=document.createElement("button");b.type="button";b.textContent=nameFor(entity)+" ×";
-      b.setAttribute("aria-label","Fjern "+nameFor(entity)+" fra "+type);
+      b.setAttribute("aria-label",t("Fjern ","Remove ")+nameFor(entity)+t(" fra "," from ")+type);
       b.disabled=busy;
       b.onclick=()=>{tile.entity_ids=tile.entity_ids.filter(e=>e!==entity);changed();update();filter.focus();};
       return b;
@@ -294,7 +296,7 @@ function lightsEditor(tile,index,profile) {
     }));
     if (!all.length || all.length>24) {
       const note=document.createElement("small");
-      note.textContent=all.length?"Viser 24 af "+all.length+". Søg for at indsnævre.":isGroup?"Ingen lys eller kontakter matcher søgningen.":openings?"Ingen døre eller vinduer matcher søgningen.":"Ingen lys matcher søgningen.";
+      note.textContent=all.length?t("Viser 24 af ","Showing 24 of ")+all.length+t(". Søg for at indsnævre.",". Refine your search to see fewer results."):isGroup?t("Ingen lys eller kontakter matcher søgningen.","No lights or switches match your search."):openings?t("Ingen døre eller vinduer matcher søgningen.","No doors or windows match your search."):t("Ingen lys matcher søgningen.","No lights match your search.");
       list.append(note);
     }
   };
@@ -302,10 +304,10 @@ function lightsEditor(tile,index,profile) {
   notice.type="checkbox";notice.checked=tile.tab_alert===true;notice.disabled=busy;
   notice.onchange=()=>{if(notice.checked)tile.tab_alert=true;else delete tile.tab_alert;changed();};
   filter.oninput=allSensors.onchange=update;update();
-  const heading=document.createElement("strong");heading.textContent=openings?"Vinduer og døre":isGroup?"Lysgruppe":"Lysoversigt";
-  const remove=document.createElement("button");remove.textContent="Fjern "+type;remove.disabled=busy;
+  const heading=document.createElement("strong");heading.textContent=openings?t("Vinduer og døre","Windows and doors"):isGroup?t("Lysgruppe","Light group"):t("Lysoversigt","Light overview");
+  const remove=document.createElement("button");remove.textContent=t("Fjern ","Remove ")+type;remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),appearanceEditor(tile,type),...(openings?[field("Vis alle binære sensorer",allSensors),field("Vis en advarsel i topmenuen, hvis noget er åbent eller ikke svarer",notice)]:isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint,field("Vis en advarsel i topmenuen, hvis lys er tændt eller ikke svarer",notice)]),field(openings?"Søg i vinduer og døre":isGroup?"Søg i lys og kontakter":"Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
+  block.append(heading,field(t("Visningsnavn","Display name"),name),field(t("Fane","Tab"),section),selectSize(tile,type),appearanceEditor(tile,type),...(openings?[field(t("Vis alle binære sensorer","Show all binary sensors"),allSensors),field(t("Vis en advarsel i topmenuen, hvis noget er åbent eller ikke svarer","Show a tab alert when something is open or unavailable"),notice)]:isGroup?[]:[field(t("Vis navne ved højst så mange tændte lys","Show names for up to this many lights left on"),limit),hint,field(t("Vis en advarsel i topmenuen, hvis lys er tændt eller ikke svarer","Show a tab alert when lights are on or unavailable"),notice)]),field(openings?t("Søg i vinduer og døre","Search windows and doors"):isGroup?t("Søg i lys og kontakter","Search lights and switches"):t("Søg i lamper","Search lights"),filter),count,selections,list,...reorder(block,profile,index,type),remove);
   return block;
 }
 function scheduleView(p) {
@@ -316,29 +318,29 @@ function scheduleView(p) {
     const row=document.createElement("div"), time=document.createElement("input"), theme=document.createElement("select"), remove=document.createElement("button");
     row.className="schedule-row";
     time.type="time";time.value=entry.at;time.disabled=busy;
-    time.setAttribute("aria-label","Starttid "+(i+1));time.oninput=()=>{entry.at=time.value;changed();};
+    time.setAttribute("aria-label",t("Starttid ","Start time ")+(i+1));time.oninput=()=>{entry.at=time.value;changed();};
     theme.replaceChildren(...Object.entries(themes).map(([v,n])=>new Option(n,v)));
-    theme.value=entry.theme;theme.disabled=busy;theme.setAttribute("aria-label","Design fra tidspunkt "+(i+1));
+    theme.value=entry.theme;theme.disabled=busy;theme.setAttribute("aria-label",t("Design fra tidspunkt ","Theme from start time ")+(i+1));
     theme.onchange=()=>{entry.theme=theme.value;changed();};
-    remove.type="button";remove.textContent="Fjern tidspunkt";remove.disabled=busy;
+    remove.type="button";remove.textContent=t("Fjern tidspunkt","Remove time");remove.disabled=busy;
     remove.onclick=()=>{rows.splice(i,1);if(!rows.length)delete p.schedule;changed(true);};
     row.append(time,theme,remove);return row;
   }));
 }
 function sectionEditor(p) {
   const list=sectionsOf(p), target=chosenSection(p), picker=get("catalog-section");
-  picker.replaceChildren(...list.map(s=>new Option(s,s)));picker.value=target;
+  picker.replaceChildren(...list.map(s=>new Option(displaySection(p,s),s)));picker.value=target;
   picker.disabled=!p||busy;
   get("add-section").disabled=!p||busy||list.length>=10;
   get("section-rows").replaceChildren(...(p?list:[]).map((section,index)=>{
     const row=document.createElement("div"), name=document.createElement("input");
     row.className="bar section-editor";
-    name.value=section;name.maxLength=24;name.disabled=busy;
-    name.setAttribute("aria-label","Navn på fane "+(index+1));
+    name.value=displaySection(p,section);name.maxLength=24;name.disabled=busy;
+    name.setAttribute("aria-label",t("Navn på fane ","Name of tab ")+(index+1));
     name.onchange=()=>{
       const next=name.value.trim();
-      if(!next||list.some((s,i)=>i!==index&&s.toLocaleLowerCase("da")===next.toLocaleLowerCase("da"))){
-        name.value=section;message("Giv fanen et unikt navn.");return;
+      if(!next||list.some((s,i)=>i!==index&&s.toLocaleLowerCase(locale())===next.toLocaleLowerCase(locale()))){
+        name.value=displaySection(p,section);message(t("Giv fanen et unikt navn.","Give the tab a unique name."));return;
       }
       const wasEditing=editorSection(p)===section;
       p.sections=list.map((s,i)=>i===index?next:s);
@@ -349,12 +351,12 @@ function sectionEditor(p) {
     };
     const action=(label,fn,disabled)=>{
       const button=document.createElement("button");button.type="button";button.textContent=label;
-      button.setAttribute("aria-label",label+" "+section);button.disabled=busy||disabled;button.onclick=fn;
+      button.setAttribute("aria-label",label+" "+displaySection(p,section));button.disabled=busy||disabled;button.onclick=fn;
       return button;
     };
     function move(step){const a=[...list];[a[index],a[index+step]]=[a[index+step],a[index]];p.sections=a;changed(true);}
-    row.append(name,action("Op",()=>move(-1),index===0),action("Ned",()=>move(1),index===list.length-1),
-      action("Fjern fane",()=>{p.sections=list.filter(s=>s!==section);changed(true);},
+    row.append(name,action(t("Op","Up"),()=>move(-1),index===0),action(t("Ned","Down"),()=>move(1),index===list.length-1),
+      action(t("Fjern fane","Remove tab"),()=>{p.sections=list.filter(s=>s!==section);changed(true);},
         list.length===1||p.tiles.some(t=>t.section===section)));
     return row;
   }));
@@ -363,8 +365,8 @@ get("catalog-section").onchange=catalogView;
 get("add-section").onclick=()=>{
   const p=current(), existing=sectionsOf(p);
   if(!p||busy||existing.length>=10)return;
-  let n=1;while(existing.some(s=>s.toLocaleLowerCase("da")==="fane "+n))n++;
-  p.sections=[...existing,"Fane "+n];changed(true);
+  let n=1;while(existing.some(s=>s.toLocaleLowerCase(locale())===t("fane ","tab ")+n))n++;
+  p.sections=[...existing,t("Fane ","Tab ")+n];changed(true);
   get("section-rows").lastElementChild?.querySelector("input").select();
 };
 function renderClockFields(p) {
@@ -389,7 +391,7 @@ function saveClockFields(){
   if(get("clock-night").checked){
     const start=get("clock-night-start").value,end=get("clock-night-end").value,timeout=get("clock-night-timeout").valueAsNumber;
     if(!start||!end||start===end||!Number.isInteger(timeout)||timeout<5||timeout>120){
-      message("Natvisning kræver to forskellige klokkeslæt og 5–120 sekunder.");
+      message(t("Natvisning kræver to forskellige klokkeslæt og 5–120 sekunder.","Night mode needs two different times and a delay of 5–120 seconds."));
       renderClockFields(p);return;
     }
     p.clock={...clockConfig,night:{start,end,timeout}};
@@ -400,15 +402,15 @@ function saveClockFields(){
 for(const id of ["clock-style","clock-size","clock-night","clock-night-style","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
 function panelActionEditor(tile,index,profile){
   const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select"), heading=document.createElement("strong");
-  const label=tile.action==="night"?"Godnat":"Sluk alt";
+  const label=tile.action==="night"?t("Godnat","Goodnight"):t("Sluk alt","Turn off all");
   block.className="tile-row";heading.textContent=label;
   name.value=tile.label;name.maxLength=48;name.placeholder=label;
-  name.setAttribute("aria-label","Visningsnavn for "+label);name.disabled=busy;
+  name.setAttribute("aria-label",t("Visningsnavn for ","Display name for ")+label);name.disabled=busy;
   name.oninput=()=>{tile.label=name.value;changed();};
-  section.replaceChildren(...sectionsOf(profile).map(s=>new Option(s,s)));section.value=tile.section;
-  section.setAttribute("aria-label","Fane for "+label);section.disabled=busy;
+  section.replaceChildren(...sectionsOf(profile).map(s=>new Option(displaySection(profile,s),s)));section.value=tile.section;
+  section.setAttribute("aria-label",t("Fane for ","Tab for ")+label);section.disabled=busy;
   section.onchange=()=>{tile.section=section.value;editSection(profile,tile.section);changed(true);};
-  const remove=document.createElement("button");remove.textContent="Fjern "+label;remove.disabled=busy;
+  const remove=document.createElement("button");remove.textContent=t("Fjern ","Remove ")+label;remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
   block.append(heading,name,section,selectSize(tile,label),appearanceEditor(tile,label),...reorder(block,profile,index,label),remove);
   return block;
@@ -416,7 +418,7 @@ function panelActionEditor(tile,index,profile){
 let nightPlans={}, nightPanel, nightBusy=false, nightLights=[], nightSensors=[];
 const nightMode=get("night-mode"), nightAutomation=get("night-automation"), nightStatus=get("night-status");
 const nightNote=get("night-note"), nightTheme=get("night-theme");
-nightTheme.replaceChildren(new Option("Behold temaet",""),...Object.entries(themes).map(([id,name])=>new Option(name,id)));
+nightTheme.replaceChildren(new Option(t("Behold temaet","Keep current theme"),""),...Object.entries(themes).map(([id,name])=>new Option(name,id)));
 function nightOptions(id,selected,domain,update){
   const search=get(id+"-find"), terms=words(search.value.trim()).split(/\s+/).filter(Boolean);
   const items=catalog.filter(e=>e.entity_id.startsWith(domain)&&
@@ -436,7 +438,7 @@ function nightUI(){
     const plan=nightPlans[active];
     nightMode.value=plan?.mode||"off";nightNote.value=plan?.note||"";nightTheme.value=plan?.theme||"";
     nightLights=[...(plan?.light_ids||[])];nightSensors=[...(plan?.sensors||[])];
-    nightAutomation.replaceChildren(new Option("Vælg automation",""));
+    nightAutomation.replaceChildren(new Option(t("Vælg automation","Select automation"),""));
     if(plan?.automation){nightAutomation.append(new Option(plan.name,plan.automation));nightAutomation.value=plan.automation;}
     get("night-light-find").value=get("night-sensor-find").value="";
     nightStatus.textContent="";
@@ -459,9 +461,9 @@ get("find-automations").onclick=async()=>{
   try{
     const options=(await api("api/lan/night-options")).automations;
     if(panel!==active)return;
-    nightAutomation.replaceChildren(new Option("Vælg automation",""),...options.map(a=>new Option(a.name,a.id)));
+    nightAutomation.replaceChildren(new Option(t("Vælg automation","Select automation"),""),...options.map(a=>new Option(a.name,a.id)));
     if(options.some(a=>a.id===previous))nightAutomation.value=previous;
-  }catch{if(panel===active)nightStatus.textContent="Kunne ikke hente automationerne.";}
+  }catch{if(panel===active)nightStatus.textContent=t("Kunne ikke hente automationerne.","Could not load automations.");}
   finally{nightBusy=false;nightUI();}
 };
 get("save-night").onclick=async()=>{
@@ -472,14 +474,14 @@ get("save-night").onclick=async()=>{
   try{
     const result=await api("api/lan/night",data);
     nightPlans[panel]=result.plan;
-    if(panel===active)nightStatus.textContent="Godnat er gemt. Start Cast igen.";
-  }catch{if(panel===active)nightStatus.textContent="Kunne ikke gemme Godnat.";}
+    if(panel===active)nightStatus.textContent=t("Godnat er gemt. Start Cast igen.","Goodnight settings saved. Cast again to apply them.");
+  }catch{if(panel===active)nightStatus.textContent=t("Kunne ikke gemme Godnat.","Could not save Goodnight settings.");}
   finally{nightBusy=false;nightUI();}
 };
 function render() {
   const p = current();
   renderClockFields(p);
-  get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||"Nyt panel",row.id)));
+  get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||t("Nyt panel","New panel"),row.id)));
   get("profiles").value = active||"";
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";
   get("columns").value = String(p?.layout?.columns ?? 0); get("gap").value = p?.layout?.gap || "normal";
@@ -509,8 +511,8 @@ function renderEditor(p){
   const currentSection=editorSection(p);
   get("editor-tabs").replaceChildren(...(p?sectionsOf(p):[]).map((section,index)=>{
     const button=document.createElement("button");
-    button.type="button";button.textContent=section;
-    button.setAttribute("aria-label","Kortindstillinger for "+section);
+    button.type="button";button.textContent=displaySection(p,section);
+    button.setAttribute("aria-label",t("Kortindstillinger for ","Card settings for ")+displaySection(p,section));
     button.setAttribute("aria-pressed",String(section===currentSection));
     button.onclick=()=>{
       editSection(p,section);renderEditor(p);
@@ -538,7 +540,7 @@ function renderEditor(p){
     return card;
   }));
   if(p&&!items.length){
-    const empty=document.createElement("p");empty.textContent="Ingen kort på fanen "+currentSection+".";
+    const empty=document.createElement("p");empty.textContent=t("Ingen kort på fanen ","No cards on the tab ")+displaySection(p,currentSection)+".";
     get("items").append(empty);
   }
 }
@@ -548,24 +550,24 @@ function renderTileEditor(tile,index,p){
     const row = document.createElement("div"), heading = document.createElement("strong");
     row.className="tile-row"; heading.textContent=nameFor(tile.entity_id);
     const label=document.createElement("input"), section=document.createElement("select"), kind=document.createElement("select");
-    label.placeholder="Valgfrit navn"; label.maxLength=48; label.value=tile.label;
-    label.setAttribute("aria-label","Navn for "+heading.textContent);
+    label.placeholder=t("Valgfrit navn","Optional name"); label.maxLength=48; label.value=tile.label;
+    label.setAttribute("aria-label",t("Navn for ","Name for ")+heading.textContent);
     label.oninput=()=>{tile.label=label.value; changed();};
-    section.setAttribute("aria-label","Fane for "+heading.textContent);
-    section.replaceChildren(...sectionsOf(current()).map(s=>new Option(s,s))); section.value=tile.section;
+    section.setAttribute("aria-label",t("Fane for ","Tab for ")+heading.textContent);
+    section.replaceChildren(...sectionsOf(current()).map(s=>new Option(displaySection(current(),s),s))); section.value=tile.section;
     section.onchange=()=>{
       if(p.tiles.some(t=>t!==tile && t.entity_id===tile.entity_id && t.section===section.value)) {
-        section.value=tile.section; message("Feltet findes allerede på den fane."); return;
+        section.value=tile.section; message(t("Feltet findes allerede på den fane.","This entity is already on that tab.")); return;
       }
       tile.section=section.value;editSection(p,tile.section);changed(true);
     };
-    kind.setAttribute("aria-label","Visning for "+heading.textContent);
-    const options = [new Option("Værdi","value")];
+    kind.setAttribute("aria-label",t("Visning for ","Display type for ")+heading.textContent);
+    const options = [new Option(t("Værdi","Value"),"value")];
     const domain = tile.entity_id.split(".")[0];
     const numeric = catalog.find(r=>r.entity_id===tile.entity_id)?.numeric;
-    if (numeric || tile.kind==="graph") options.push(new Option("Mini-graf","graph"));
-    if (["light","switch","fan","input_boolean"].includes(domain)) options.push(new Option("Tænd / sluk","toggle"));
-    if (["button","input_button"].includes(domain)) options.push(new Option("Trykknap","press"));
+    if (numeric || tile.kind==="graph") options.push(new Option(t("Mini-graf","Mini chart"),"graph"));
+    if (["light","switch","fan","input_boolean"].includes(domain)) options.push(new Option(t("Tænd / sluk","On / off"),"toggle"));
+    if (["button","input_button"].includes(domain)) options.push(new Option(t("Trykknap","Push button"),"press"));
     kind.replaceChildren(...options);
     kind.value=tile.kind||"value";
     kind.disabled = busy || options.length===1;
@@ -579,8 +581,8 @@ function renderTileEditor(tile,index,p){
       changed(true);
     };
     const icon=document.createElement("select");
-    icon.setAttribute("aria-label","Ikon for "+heading.textContent);
-    icon.replaceChildren(...[["","Automatisk"],["bulb","Pære"],["switch","Kontakt"],["fan","Ventilator"],["power","Tænd/sluk"]].map(([value,label])=>new Option(label,value)));
+    icon.setAttribute("aria-label",t("Ikon for ","Icon for ")+heading.textContent);
+    icon.replaceChildren(...[["",t("Automatisk","Automatic")],["bulb",t("Pære","Light bulb")],["switch",t("Kontakt","Switch")],["fan",t("Ventilator","Fan")],["power",t("Tænd/sluk","Power")]].map(([value,label])=>new Option(label,value)));
     icon.value=tile.visual||"";
     icon.disabled=busy;
     icon.onchange=()=>{if(icon.value)tile.visual=icon.value;else delete tile.visual;changed();};
@@ -589,10 +591,10 @@ function renderTileEditor(tile,index,p){
     const button=(text,description,fn,disabled=false)=>{
       const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-label",description+" "+heading.textContent);b.disabled=busy||disabled;b.onclick=fn;return b;
     };
-    row.append(heading,field("Visningsnavn",label),field("Fane",section),field("Korttype",kind),
-      ...(tile.kind==="toggle"?[field("Ikon",icon)]:[]),
+    row.append(heading,field(t("Visningsnavn","Display name"),label),field(t("Fane","Tab"),section),field(t("Korttype","Card type"),kind),
+      ...(tile.kind==="toggle"?[field(t("Ikon","Icon"),icon)]:[]),
       selectSize(tile,heading.textContent),appearanceEditor(tile,heading.textContent),...reorder(row,p,index,heading.textContent),
-      button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
+      button(t("Fjern","Remove"),t("Fjern","Remove"),()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
 }
 get("profiles").onchange=e=>{active=e.target.value; offFind.value=""; render();};
@@ -600,21 +602,21 @@ const newPanelId=()=>"panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8
 function addPanel(panel){
   profiles.push(panel);active=panel.id;changed(true);get("name").focus();get("name").select();
 }
-get("new").onclick=()=>addPanel({id:newPanelId(),name:"Nyt panel",theme:"warm",tiles:[]});
+get("new").onclick=()=>addPanel({id:newPanelId(),name:t("Nyt panel","New panel"),theme:"warm",tiles:[]});
 get("copy").onclick=()=>{
   const p=current();
   if(!p||busy||profiles.length>=8)return;
-  const copy=JSON.parse(JSON.stringify(p)), name="Kopi af "+(p.name.trim()||"Nyt panel");
+  const copy=JSON.parse(JSON.stringify(p)), name=t("Kopi af ","Copy of ")+(p.name.trim()||t("Nyt panel","New panel"));
   let suffix="";
   for(let n=2;profiles.some(row=>row.name===name.slice(0,40-suffix.length)+suffix);n++)suffix=" ("+n+")";
   copy.id=newPanelId();
   copy.name=name.slice(0,40-suffix.length)+suffix;
   addPanel(copy);
-  message("Panelet er kopieret til kladden. Gem paneler for at tage kopien i brug.");
+  message(t("Panelet er kopieret til kladden. Gem paneler for at tage kopien i brug.","Panel copied to the draft. Save panels to use the copy."));
 };
-get("remove").onclick=()=>{profiles=profiles.filter(p=>p.id!==active);active=profiles[0]?.id;changed(true);message("Panelet er fjernet fra kladden. Gem for at anvende.");};
+get("remove").onclick=()=>{profiles=profiles.filter(p=>p.id!==active);active=profiles[0]?.id;changed(true);message(t("Panelet er fjernet fra kladden. Gem for at anvende.","Panel removed from the draft. Save to apply the change."));};
 get("name").oninput=e=>{
-  current().name=e.target.value;get("profiles").selectedOptions[0].textContent=e.target.value||"Nyt panel";changed();
+  current().name=e.target.value;get("profiles").selectedOptions[0].textContent=e.target.value||t("Nyt panel","New panel");changed();
 };
 get("theme").onchange=e=>{current().theme=e.target.value;changed();};
 function showCompactHeight(){
@@ -672,13 +674,13 @@ get("export-panel").onclick=async()=>{
   transfer.focus();transfer.select();
   try{
     await navigator.clipboard.writeText(data);
-    transferStatus.textContent="Opsætningen er kopieret.";
-  }catch{transferStatus.textContent="Opsætningen er markeret. Brug Kopiér for at kopiere teksten.";}
+    transferStatus.textContent=t("Opsætningen er kopieret.","Setup copied.");
+  }catch{transferStatus.textContent=t("Opsætningen er markeret. Brug Kopiér for at kopiere teksten.","Setup selected. Use Copy to copy the text.");}
 };
 get("import-panel").onclick=async()=>{
   if(!token||busy||profiles.length>=8)return;
   if(!transfer.value.trim()||transfer.value.length>131072){
-    transferStatus.textContent="Indsæt en gyldig panelopsætning først.";return;
+    transferStatus.textContent=t("Indsæt en gyldig panelopsætning først.","Paste a valid panel setup first.");return;
   }
   busy=true;render();
   try{
@@ -686,30 +688,30 @@ get("import-panel").onclick=async()=>{
     if(new TextEncoder().encode(JSON.stringify(source)).length>65536)throw new Error("Too large");
     const result=await api("api/panels/import",source);
     if(result.missing.length){
-      transferStatus.textContent="Kan ikke importere endnu. Disse entiteter mangler: "+result.missing.join(", ")+".";
+      transferStatus.textContent=t("Kan ikke importere endnu. Disse entiteter mangler: ","Could not import yet. These entities are missing: ")+result.missing.join(", ")+".";
       return;
     }
     const panel=result.panel;
     if(profiles.some(row=>row.name===panel.name)){
-      const name="Import af "+panel.name;
+      const name=t("Import af ","Import of ")+panel.name;
       let suffix="";
       for(let n=2;profiles.some(row=>row.name===name.slice(0,40-suffix.length)+suffix);n++)suffix=" ("+n+")";
       panel.name=name.slice(0,40-suffix.length)+suffix;
     }
     addPanel(panel);
-    transferStatus.textContent="Importeret til kladden. Tryk Gem paneler for at tage det i brug.";
-  }catch{transferStatus.textContent="Opsætningen kunne ikke importeres. Kopiér hele teksten fra en udgave med eksport.";}
+    transferStatus.textContent=t("Importeret til kladden. Tryk Gem paneler for at tage det i brug.","Imported into the draft. Select Save panels to use it.");
+  }catch{transferStatus.textContent=t("Opsætningen kunne ikke importeres. Kopiér hele teksten fra en udgave med eksport.","Could not import the setup. Copy the full text from a version that supports export.");}
   finally{busy=false;render();}
 };
 get("save").onclick=async()=>{
-  if(profiles.some(p=>!p.name.trim())) return message("Giv hvert panel et navn.");
-  if(profiles.some(p=>p.schedule && (p.schedule.some(row=>!row.at)||new Set(p.schedule.map(row=>row.at)).size!==p.schedule.length))) return message("Brug et gyldigt og forskelligt klokkeslæt til hvert tema.");
-  if(profiles.some(p=>p.tiles.some(t=>["lights","light_group","openings"].includes(t.kind) && !t.entity_ids.length))) return message("Vælg mindst én enhed til hver oversigt eller gruppe.");
+  if(profiles.some(p=>!p.name.trim())) return message(t("Giv hvert panel et navn.","Give each panel a name."));
+  if(profiles.some(p=>p.schedule && (p.schedule.some(row=>!row.at)||new Set(p.schedule.map(row=>row.at)).size!==p.schedule.length))) return message(t("Brug et gyldigt og forskelligt klokkeslæt til hvert tema.","Use a valid, distinct time for each theme."));
+  if(profiles.some(p=>p.tiles.some(t=>["lights","light_group","openings"].includes(t.kind) && !t.entity_ids.length))) return message(t("Vælg mindst én enhed til hver oversigt eller gruppe.","Select at least one device for each overview or group."));
   busy=true;render();
   try {
     const result=await api("api/panels",{panels:profiles,revision});
-    revision=result.revision;saved=new Set(profiles.map(p=>p.id));dirty=false;message("Panelerne er gemt.");
-  } catch {message("Kunne ikke gemme. Kontrollér navne og dubletter, og prøv igen.");}
+    revision=result.revision;saved=new Set(profiles.map(p=>p.id));dirty=false;message(t("Panelerne er gemt.","Panels saved."));
+  } catch {message(t("Kunne ikke gemme. Kontrollér navne og dubletter, og prøv igen.","Could not save. Check names and duplicates, then try again."));}
   finally {busy=false;render();}
 };
 render();
@@ -717,5 +719,5 @@ try {
   const [settings, entities, lan]=await Promise.all([api("api/panels"),api("api/entities"),api("api/lan/status").catch(()=>null)]);
   offReady=!!lan; offSaved=lan?.offLights || {}; nightPlans=lan?.nightPlans || {};
   token=settings.csrf;revision=settings.revision;profiles=settings.panels;catalog=entities.entities;
-  saved=new Set(profiles.map(p=>p.id));active=profiles[0]?.id;render();message(profiles.length?"":"Tryk Nyt panel for at komme i gang.");
-} catch {message("Forbindelsen til Home Assistant kunne ikke oprettes.");}
+  saved=new Set(profiles.map(p=>p.id));active=profiles[0]?.id;render();message(profiles.length?"":t("Tryk Nyt panel for at komme i gang.","Select New panel to get started."));
+} catch {message(t("Forbindelsen til Home Assistant kunne ikke oprettes.","Could not connect to Home Assistant."));}

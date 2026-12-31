@@ -13,6 +13,18 @@ async function openCard(page, name) {
    const errors=[];
    page.on('pageerror', e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:17843/builder.html');
+   await page.getByRole('heading',{name:'Build your panel',exact:true}).waitFor();
+   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+   await page.getByRole('button',{name:'New panel',exact:true}).waitFor();
+   await page.getByRole('link',{name:'Settings',exact:true}).click();
+   await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+   const unauthorized = await page.evaluate(async ()=>(await fetch('api/language',{method:'POST',
+     headers:{'Content-Type':'application/json'},body:JSON.stringify({language:'da'})})).status);
+   assert.equal(unauthorized,403);
+   await page.getByLabel('Language',{exact:true}).selectOption('da');
+   await page.getByRole('heading',{name:'Indstillinger',exact:true}).waitFor();
+   assert.equal(await page.locator('html').getAttribute('lang'),'da');
+   await page.getByRole('link',{name:'Panelbygger',exact:true}).click();
    await page.getByRole('button',{name:'Nyt panel'}).click();
    await page.getByLabel('Panelnavn').fill('Testværelse');
    await page.getByLabel('Søg efter navn eller entitet').fill('TEMPERATUR');
@@ -100,7 +112,7 @@ async function openCard(page, name) {
    await screen.getByText('23.4 °C').waitFor();
    const admin = await browser.newPage({viewport:{width:1280,height:1100}});
    await admin.goto('http://127.0.0.1:17843/settings.html');
-   await admin.getByText('Nest Panel Beta',{exact:true}).waitFor();
+   await admin.locator('.app-brand').waitFor();
    await admin.getByRole('region',{name:'Cast til Nest Hub'}).getByRole('button',{name:'Find skærme'}).waitFor();
    await admin.getByRole('region',{name:'Skærmlink i browseren'}).getByRole('button',{name:'Opret skærmlink'}).waitFor();
    await admin.getByLabel('Panel',{exact:true}).selectOption({label:'Testværelse'});
@@ -165,7 +177,7 @@ async function openCard(page, name) {
    await admin.reload();
    assert.equal(await admin.getByLabel('Åbn siden direkte på skærmen', {exact:false}).isChecked(),true);
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
-   await admin.getByText('Nest Panel Beta',{exact:true}).waitFor();
+   await admin.locator('.app-brand').waitFor();
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByLabel('Søg efter navn eller entitet').fill('Testlampe');
    await admin.getByRole('button',{name:'Tilføj Testlampe'}).click();
@@ -679,6 +691,14 @@ async function openCard(page, name) {
    await liveRows.evaluate(el=>el.scrollTop=el.scrollHeight);
    assert.ok(await liveRows.evaluate(el=>el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1));
    await rowView.close();
+   await admin.getByRole('link',{name:'Indstillinger',exact:true}).click();
+   await admin.getByLabel('Sprog',{exact:true}).selectOption('en');
+   await admin.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+   assert.equal(await admin.locator('html').getAttribute('lang'),'en');
+   await admin.getByRole('link',{name:'Panel Builder',exact:true}).click();
+   await admin.getByRole('heading',{name:'Build your panel',exact:true}).waitFor();
+   assert.equal(await admin.getByLabel('Language',{exact:true}).inputValue(),'en');
+   await admin.getByRole('button',{name:'Card settings for Home',exact:true}).waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}

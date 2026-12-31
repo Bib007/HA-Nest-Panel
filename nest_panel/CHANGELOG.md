@@ -1,3 +1,12 @@
+# 0.11.0
+
+- English is the default in the app, panel display and setup guides. Switch to Danish in the app header. Saved panel names, tab names and Home Assistant entity names are not translated.
+- Design panels with adjustable rows and columns, numbered collapsible card settings, drag-and-drop ordering, custom tabs and resizable charts.
+- Use separate normal and night clocks, light-group dimming, named Lights Off and Goodnight buttons, and opt-in Cast restart via a Home Assistant button helper.
+- Local display and control remain opt-in. The stable channel uses the same app slug as 0.10.2 and does not change your Home Assistant dashboards.
+
+## Preview history
+
 # 0.11.0-beta.14
 
 - Vælg kort i højden separat fra kort i bredden. Faste rækker tilpasses skærmen, og ekstra kort kan rulles frem uden at flytte resten af panelet.

@@ -110,3 +110,5 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 .display[data-fixed-rows=true] .screen-footer .bulk-off{margin-top:3px}
 .display[data-fixed-rows=true] #status,#preview-frame[data-fixed-rows=true]>#preview-status,.display[data-fixed-rows=true] #action-status{margin:3px 0 0}
 .display[data-fixed-rows=true] #status:empty,#preview-frame[data-fixed-rows=true]>#preview-status:empty,.display[data-fixed-rows=true] #action-status:empty{display:none}
+
+.app-language{display:inline-flex;align-items:center;gap:.45rem;margin-left:auto;font-size:.875rem}.app-language select{min-width:100px}.app-language [role=status]:empty{display:none}.app-brand{margin:.5rem 0;color:var(--accent);font-weight:700}

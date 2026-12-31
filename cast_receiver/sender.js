@@ -14,15 +14,15 @@ const live = Boolean(origin && /^[0-9a-f-]{36}$/.test(channel || "") && window.o
 const demo = {
   version: 1, name: "Nest Panel · demo", theme: "warm",
   tiles: [
-    {label:"Temperatur",section:"Hjem",value:"21,2",unit:"°C"},
-    {label:"Luftfugtighed",section:"Hjem",value:"48",unit:"%"},
-    {label:"Læselampe",section:"Lys",value:"off",unit:""}
+    {label:"Temperature",section:"Hjem",value:"21.2",unit:"°C"},
+    {label:"Humidity",section:"Hjem",value:"48",unit:"%"},
+    {label:"Reading lamp",section:"Lys",value:"off",unit:""}
   ]
 };
 function notify(type) { if (live) window.opener.postMessage({channel,type},origin); }
 function stopSharing() {
   pending = null; session = null; notify("ended");
-  status.textContent = "Live-opdateringer stoppet. Skærmvisningen udløber automatisk.";
+  status.textContent = "Live updates stopped. The display will expire automatically.";
 }
 function validate(panel) {
   return panel?.version === 1 && typeof panel.name === "string" && panel.name.length <= 40 &&
@@ -49,11 +49,11 @@ async function sendPanel(panel) {
     });
     await Promise.all([target.sendMessage(ns,{id,panel}), receipt]);
     if (session === target) {
-      status.textContent = "Modtageren bekræftede, at panelet blev vist.";
+      status.textContent = "The receiver confirmed that it displayed the panel.";
       notify("rendered");
     }
   } catch {
-    if (session === target) status.textContent = "Skærmen svarede ikke. Kontrollér modtagerens ID og forbindelse.";
+    if (session === target) status.textContent = "The screen did not respond. Check the Receiver ID and the connection.";
   } finally {
     clearTimeout(timeout);
     if (handler) target.removeMessageListener(ns,handler);
@@ -63,8 +63,8 @@ async function sendPanel(panel) {
   }
 }
 if (live) {
-  start.textContent = "Vælg skærm og vis dit panel";
-  document.getElementById("sender-info").textContent = "Denne side modtager dit valgte panels visningsdata, når du har valgt en skærm.";
+  start.textContent = "Choose a screen and display your panel";
+  document.getElementById("sender-info").textContent = "This page receives the selected panel’s display data after you choose a screen.";
   window.addEventListener("message", event => {
     if (event.source !== window.opener || event.origin !== origin || event.data?.channel !== channel) return;
     if (event.data.type === "panel") void sendPanel(event.data.panel);
@@ -74,7 +74,7 @@ if (live) {
 }
 document.getElementById("stop").onclick = stopSharing;
 window.__onGCastApiAvailable = available => {
-  status.textContent = available ? "Indtast Receiver ID og vælg derefter skærmen." : "Google Cast er ikke tilgængelig i denne browser.";
+  status.textContent = available ? "Enter the Receiver ID, then choose a screen." : "Google Cast is unavailable in this browser.";
   start.disabled = !available;
 };
 document.getElementById("config").addEventListener("submit", async event => {
@@ -82,7 +82,7 @@ document.getElementById("config").addEventListener("submit", async event => {
   const id = document.getElementById("app-id").value.toUpperCase();
   if (!/^[0-9A-F]{8}$/.test(id)) return;
   if (initializedApp && initializedApp !== id) {
-    status.textContent = "Genindlæs siden for at skifte Receiver ID."; return;
+    status.textContent = "Reload the page to change the Receiver ID."; return;
   }
   start.disabled = true;
   try {
@@ -98,9 +98,9 @@ document.getElementById("config").addEventListener("submit", async event => {
     session = context.getCurrentSession();
     if (!session) throw new Error();
     if (live) {
-      status.textContent = "Skærm valgt. Venter på panelets data.";
+      status.textContent = "Screen selected. Waiting for panel data.";
       notify("ready");
     } else await sendPanel(demo);
-  } catch { status.textContent = "Casting blev afbrudt, eller modtageren kunne ikke startes."; }
+  } catch { status.textContent = "Casting was interrupted, or the receiver could not be started."; }
   finally { start.disabled = false; }
 });
