@@ -4,7 +4,7 @@ Open **Nest Panel** in the Home Assistant sidebar, then **Indstillinger** to cho
 
 The first panel is intended for the bedroom. Pick the actual bedroom entities by name. Light and fan on/off controls are limited to selected entities and require the existing control key (at least 16 characters, configured privately in app options). It is not sent by the server to the browser. The Supervisor token remains server-side.
 
-Version 0.3.0 is an Ingress-only development candidate. The HTTP service accepts only the Supervisor ingress proxy; the direct LAN port is removed. Do not expose the app directly or configure a port forward. Google Cast, physical-screen brightness, and multiple profiles are not implemented. This candidate does not send anything to a Nest Hub.
+The HTTP service accepts only the Supervisor ingress proxy; the direct LAN port is removed. Do not expose the app directly or configure a port forward. Multiple read-only display profiles can be created from the panel builder. Experimental browser casting requires a separately hosted, registered receiver; see [Cast setup](https://github.com/Bib007/HA-Nest-Panel/blob/beta/live-cast/CAST.md). Physical-screen brightness and automatic casting are not implemented.
 
 To run the checks: `python -m unittest discover -s tests -v`. The GitHub workflow builds the app for amd64 and ARM64; a successful image build does not verify HAOS Ingress or a physical Nest Hub.
 

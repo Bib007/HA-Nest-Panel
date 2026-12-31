@@ -1,3 +1,10 @@
+# 0.5.0 · testkandidat
+
+- Forbind et gemt panel til en særskilt HTTPS Cast-afsender.
+- Send kun skrivebeskyttede paneldata efter skærmvalg; ingen direkte HAOS-port.
+- Vis kun bekræftet casting efter kvittering fra modtageren.
+- Fysisk Nest Hub-test og Google-registrering mangler.
+
 # 0.4.0 · testkandidat
 
 - Tilføj panelbygger med flere paneler, navne, temaer, faner og forhåndsvisning.

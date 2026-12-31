@@ -115,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path = url.path
         static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
-                  "/display.html", "/display.js", "/panel.css"}
+                  "/display.html", "/display.js", "/panel.css", "/cast-link.js"}
         if path in static:
             target = "index.html" if path == "/" else path.lstrip("/")
             kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")
