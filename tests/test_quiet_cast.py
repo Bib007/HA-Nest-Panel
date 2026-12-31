@@ -35,17 +35,33 @@ class QuietCastTest(unittest.TestCase):
         self.assertEqual(self.events,[0.05,"cast",0.4])
 
     def test_muted_off_or_already_quiet_skips_volume_commands(self):
-        for state, level, muted in [("idle",0.4,True),("off",0.4,False),("idle",0.02,False)]:
+        for state, level, muted in [("idle",0.4,True),("off",0.4,True),("idle",0.02,False)]:
             self.state,self.level,self.muted = state,level,muted
             self.events = []
             self.assertEqual(self.start(self.cast),"unchanged")
             self.assertEqual(self.events,["cast"])
 
+    def test_off_is_a_powered_cast_waiting_for_a_receiver(self):
+        self.state = "off"
+        self.assertEqual(self.start(self.cast), "restored")
+        self.assertEqual(self.events,[0.05,"cast",0.4])
+
+    def test_reports_when_device_does_not_apply_volume_command(self):
+        original = self.ha
+        def ignored(path, body=None):
+            if path == "services/media_player/volume_set":
+                self.events.append("ignored")
+                return None
+            return original(path, body)
+        self.ha = ignored
+        self.assertEqual(self.start(self.cast),"not-dimmed")
+        self.assertEqual(self.events,["ignored","cast"])
+
     def test_user_change_and_other_playback_are_not_overwritten(self):
         def changed():
             self.cast()
             self.level = 0.15
-        self.assertEqual(self.start(changed),"unchanged")
+        self.assertEqual(self.start(changed),"volume-changed")
         self.assertEqual(self.level,0.15)
         self.state,self.level,self.events = "idle",0.4,[]
         def other():

@@ -180,7 +180,13 @@ get("send-cast").onclick = async () => {
     if (!response.ok) throw new Error();
     replaceCast.checked=false;
     const result = await response.json();
-    if (result.sound==="unconfirmed") soundStatus.textContent="Lydstyrken kunne ikke bekræftes efter Cast. Tjek den på skærmen.";
+    const soundNotes = {
+      restored:"Lydstyrken blev sænket før Cast og gendannet bagefter.",
+      "not-dimmed":"Skærmen bekræftede ikke, at lydstyrken blev sænket før Cast.",
+      "volume-changed":"Lydstyrken ændrede sig under Cast. Det nye niveau blev bevaret.",
+      unconfirmed:"Gendannelsen kunne ikke bekræftes. Tjek lydstyrken på skærmen."
+    };
+    if (quietSound.checked) soundStatus.textContent=soundNotes[result.sound]||"";
     watchPanel(panel);
   } catch {status.textContent = "Kunne ikke sende panelet til skærmen.";}
   finally {busy = false; controls();}

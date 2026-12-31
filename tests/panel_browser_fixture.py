@@ -42,7 +42,7 @@ def ha(path, data=None):
         cast_file.write_text(data["url"])
         return []
     if path == "states/media_player.test_hub":
-        return {"state":"idle","attributes":{"volume_level":volume_levels[-1],"is_volume_muted":False}}
+        return {"state":"off","attributes":{"volume_level":volume_levels[-1],"is_volume_muted":False}}
     if path == "services/media_player/volume_set":
         import json
         assert data["entity_id"] == "media_player.test_hub"

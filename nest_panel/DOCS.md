@@ -18,7 +18,7 @@ Vælg i Indstillinger, om **Godnat** slukker lamperne fra Sluk alt eller bruger 
 
 Under **Indstillinger → Automatisk genforbindelse** kan du vælge en stilleperiode og slå genforbindelse til for næste Cast. Den kræver en bekræftet panelvisning og forsøger kun igen, når Home Assistant melder skærmen ledig. Den ændrer ikke lydstyrken. Efter en genstart af appen skal du caste manuelt igen.
 
-**Dæmp lyden, mens panelet åbner** er frivilligt for den valgte Cast-session. Når en ledig skærm rapporterer sin lydstyrke og ikke er på lydløs, sænker appen den kort til 5 %. Efter Cast forsøger den at gendanne den tidligere lydstyrke, hvis den ikke er ændret undervejs. Tjek skærmens lydstyrke, hvis appen viser, at den ikke kunne bekræftes.
+**Dæmp lyden, mens panelet åbner** er frivilligt for den valgte Cast-session. Når en ledig skærm, også i Cast-hviletilstand, rapporterer sin lydstyrke og ikke er på lydløs, sænker appen den kort til 5 %. Efter Cast forsøger den at gendanne den tidligere lydstyrke, hvis den ikke er ændret undervejs. Tjek skærmens lydstyrke, hvis appen viser, at den ikke kunne bekræftes.
 
 **Lysgruppe:** Vælg **Tilføj lysgruppe** i panelbyggeren, giv gruppen et navn, og vælg lamper og kontakter. På skærmen viser ét kort samlet status. Tryk på pæren for at tænde gruppen, eller slukke den, når alle lamper er tændt. Det kræver et skærmlink med betjening.
 

@@ -1,3 +1,7 @@
+# 0.11.0-beta.10
+
+- Ret dæmpet Cast-start på Nest-skærme, der rapporteres som slukkede i hvile. Vis, om lydstyrken faktisk blev bekræftet.
+
 # 0.11.0-beta.9
 
 - Kopiér en panelopsætning som tekst og importér den som nyt panel. Nøgler, skærmlink og andre panelhandlinger følger ikke med.

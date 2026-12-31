@@ -105,6 +105,7 @@ const assert=require('node:assert/strict');
    assert.deepEqual([recovery.start,recovery.end],['23:00','07:00']);
    assert.ok(recovery.zone);
    await admin.getByText('Venter på kvittering fra skærmen.').waitFor();
+   await admin.getByText('Lydstyrken blev sænket før Cast og gendannet bagefter.',{exact:true}).waitFor();
    assert.deepEqual(JSON.parse(require('node:fs').readFileSync(process.env.NEST_FIXTURE_STATE+'.volume','utf8')), [0.42,0.05,0.42]);
    const sent = new URL(require('node:fs').readFileSync(process.env.NEST_FIXTURE_STATE + '.cast','utf8'));
    sent.hostname = '127.0.0.1';
