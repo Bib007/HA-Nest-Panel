@@ -448,7 +448,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, render_profile(panel, label))
             if path == "/api/entities":
                 return self.reply(200, {"entities": [
-                    {"entity_id": entity, "name": label(row, entity), "numeric": numeric_sensor(entity, row)}
+                    {"entity_id": entity, "name": label(row, entity), "numeric": numeric_sensor(entity, row),
+                     "device_class":str((row.get("attributes") or {}).get("device_class") or "")[:40]}
                     for entity, row in sorted(available().items())
                 ]})
             if path == "/api/states":

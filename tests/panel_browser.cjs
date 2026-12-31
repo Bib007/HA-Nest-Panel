@@ -405,7 +405,24 @@ const assert=require('node:assert/strict');
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.reload();
    await admin.getByLabel('Gemt panel').selectOption({label:'Import af Testværelse'});
-   await admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('button',{name:'Aften · 1 advarsel'}).waitFor();
+   const finalPreview=admin.getByRole('region',{name:'Forhåndsvisning'});
+   await finalPreview.getByRole('button',{name:'Aften · 1 advarsel'}).click();
+   await finalPreview.getByRole('button',{name:'Se detaljer for Lys der mangler at blive slukket'}).click();
+   await admin.getByRole('dialog',{name:'Lys der mangler at blive slukket'}).getByText('Stue væg',{exact:true}).waitFor();
+   await admin.getByRole('button',{name:'Luk oversigt'}).click();
+   await admin.getByLabel('Tilføj kort på').selectOption('Aften');
+   await admin.getByRole('button',{name:'Tilføj vindues- og døroversigt'}).click();
+   for(const name of ['Stuevindue','Havedør','Bagdør']) {
+     await admin.getByLabel('Søg i vinduer og døre').fill(name);
+     await admin.getByRole('checkbox',{name,exact:true}).check();
+   }
+   await finalPreview.getByText('1 af 3 åbne · 1 uden forbindelse',{exact:true}).waitFor();
+   await finalPreview.getByRole('button',{name:'Se detaljer for Vinduer og døre'}).click();
+   const windowDetails=admin.getByRole('dialog',{name:'Vinduer og døre'});
+   await windowDetails.getByText('Åben',{exact:true}).waitFor();
+   await windowDetails.getByText('Lukket',{exact:true}).waitFor();
+   await windowDetails.getByText('Intet svar',{exact:true}).waitFor();
+   await windowDetails.getByRole('button',{name:'Luk oversigt'}).click();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}

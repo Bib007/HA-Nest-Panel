@@ -86,6 +86,9 @@ def ha(path, data=None):
             {"entity_id":"switch.test","state":switch_file.read_text() if switch_file.exists() else "off","attributes":{"friendly_name":"Testkontakt"}},
             {"entity_id":"light.wall","state":wall_file.read_text() if wall_file.exists() else "on","attributes":{"friendly_name":"Stue væg"}},
             {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
+            {"entity_id":"binary_sensor.test_window","state":"on","attributes":{"device_class":"window","friendly_name":"Stuevindue"}},
+            {"entity_id":"binary_sensor.test_door","state":"off","attributes":{"device_class":"door","friendly_name":"Havedør"}},
+            {"entity_id":"binary_sensor.test_unknown","state":"unavailable","attributes":{"device_class":"opening","friendly_name":"Bagdør"}},
             {"entity_id":"sensor.test","state":value,"attributes":{"friendly_name":"Testtemperatur","unit_of_measurement":"°C"}}]
 server.ha = ha
 with TemporaryDirectory() as root:

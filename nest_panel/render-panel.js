@@ -135,6 +135,9 @@ function valid(payload) {
       new Set(payload.sections).size===payload.sections.length)) &&
     payload.tiles.every(tile => tile && (payload.sections||sections).includes(tile.section) &&
       (tile.tabAlert===undefined || typeof tile.tabAlert==="boolean") &&
+      (tile.overview===undefined || (tile.overview && ["lights","openings"].includes(tile.overview.kind) &&
+        Array.isArray(tile.overview.items) && tile.overview.items.length<=48 && tile.overview.items.every(item=>
+          item && typeof item.name==="string" && item.name.length<=120 && ["on","off","unknown"].includes(item.state)))) &&
       typeof tile.label === "string" && tile.label.length <= 120 &&
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
@@ -150,6 +153,23 @@ function valid(payload) {
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
         tile.graph.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) && point[0] >= 0 && point[0] <= 1))));
 }
+function showOverview(tile) {
+  const box=document.createElement("dialog"), heading=document.createElement("h2");
+  const grid=document.createElement("div"), close=document.createElement("button");
+  const labels=tile.overview.kind==="openings"?{on:"Åben",off:"Lukket",unknown:"Intet svar"}:
+    {on:"Tændt",off:"Slukket",unknown:"Intet svar"};
+  box.className="sensor-dialog";heading.textContent=tile.label;
+  box.setAttribute("aria-label",tile.label);grid.className="overview-detail-grid";
+  for(const item of tile.overview.items){
+    const card=document.createElement("div"), name=document.createElement("strong"), badge=document.createElement("small");
+    card.dataset.state=item.state;name.textContent=item.name;badge.textContent=labels[item.state];
+    card.append(name,badge);grid.append(card);
+  }
+  close.textContent="Luk oversigt";close.onclick=()=>box.close();
+  box.addEventListener("close",()=>box.remove(),{once:true});
+  box.append(heading,grid,close);document.body.append(box);box.showModal();
+}
+
 export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
   let active, shown;
   const pending = new Map();
@@ -268,6 +288,12 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
           warning.textContent=tile.lights.unknown+" uden forbindelse";
           card.append(warning);
         }
+      }
+      if (tile.overview?.items.length) {
+        const expand=document.createElement("button");
+        expand.className="tile-action overview-details";expand.textContent="Se detaljer";
+        expand.setAttribute("aria-label","Se detaljer for "+tile.label);
+        expand.onclick=()=>showOverview(tile);card.append(expand);
       }
       if (tile.graph) {
         card.append(graph(tile.graph));

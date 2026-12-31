@@ -14,7 +14,7 @@ class LightOverviewTest(unittest.TestCase):
         self.pattern = re.compile(r"(light|switch)\.[a-z_0-9]+")
     def render(self):
         parsed = clean_panels([self.profile],self.pattern)[0]
-        return display_payload(parsed,self.current,lambda row,_entity:row["name"],controls=True)["tiles"][0]
+        return display_payload(parsed,self.current,lambda row,entity:row.get("name",entity.rsplit(".",1)[-1]),controls=True)["tiles"][0]
     def test_selected_lights_report_count_names_and_offline_separately(self):
         self.current[self.ids[3]] = {"state":"on","name":"Stue væg"}
         self.current["light.not_selected"] = {"state":"on","name":"Må ikke vises"}
@@ -51,3 +51,18 @@ class LightOverviewTest(unittest.TestCase):
         self.tile["entity_ids"].append("switch.not_a_light")
         with self.assertRaises(ValueError):
             self.render()
+
+    def test_openings_keep_separate_status_and_no_control_slots(self):
+        pattern=re.compile(r"(light|switch|binary_sensor)\.[a-z_0-9]+")
+        self.profile["tiles"]=[{"kind":"openings","section":"Lys","label":"Vinduer","tab_alert":True,
+                                "entity_ids":["binary_sensor.front","binary_sensor.back","binary_sensor.porch"]}]
+        parsed=clean_panels([self.profile],pattern)[0]
+        states={"binary_sensor.front":{"state":"on"}, "binary_sensor.back":{"state":"off"}}
+        tile=display_payload(parsed,states,lambda row,entity:entity.split(".")[-1],controls=True)["tiles"][0]
+        self.assertEqual(tile["value"],"1 af 3 åbne · 1 uden forbindelse")
+        self.assertTrue(tile["tabAlert"])
+        self.assertNotIn("slot",tile)
+        self.assertEqual([x["state"] for x in tile["overview"]["items"]],["on","off","unknown"])
+        self.profile["tiles"][0]["entity_ids"].append("switch.garage")
+        with self.assertRaises(ValueError):
+            clean_panels([self.profile],pattern)

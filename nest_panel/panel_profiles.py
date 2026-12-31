@@ -65,20 +65,22 @@ def clean_panels(raw, entity_pattern):
             if size not in TILE_SIZES:
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
-            if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group"):
+            if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group", "openings"):
                 if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert"} or tile["section"] not in sections:
                     raise ValueError("Invalid light overview")
                 group_control = tile.get("group_control", False)
                 if type(group_control) is not bool:
                     raise ValueError("Invalid light group")
-                kind = "light_group" if group_control or tile["kind"] == "light_group" else "lights"
-                prefixes = ("light.", "switch.") if kind == "light_group" else ("light.",)
+                if group_control and tile["kind"] == "openings":
+                    raise ValueError("Invalid group control")
+                kind = "light_group" if group_control else tile["kind"]
+                prefixes = {"light_group":("light.", "switch."), "lights":("light.",), "openings":("binary_sensor.",)}[kind]
                 entities = tile["entity_ids"]
                 if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
                         any(not isinstance(e,str) or not e.startswith(prefixes) or not entity_pattern.fullmatch(e) for e in entities)):
                     raise ValueError("Invalid light selection")
                 tab_alert = tile.get("tab_alert", False)
-                if type(tab_alert) is not bool or tab_alert and kind != "lights":
+                if type(tab_alert) is not bool or tab_alert and kind == "light_group":
                     raise ValueError("Invalid tab alert")
                 name_limit = tile.get("name_limit", MAX_LIGHTS)
                 if type(name_limit) is not int or not 0 <= name_limit <= MAX_LIGHTS:
@@ -114,7 +116,7 @@ def clean_panels(raw, entity_pattern):
     return panels
 
 def tile_entities(tile):
-    return tile["entity_ids"] if tile.get("kind") in ("lights", "light_group") else (tile["entity_id"],)
+    return tile["entity_ids"] if tile.get("kind") in ("lights", "light_group", "openings") else (tile["entity_id"],)
 
 def lights_status(tile, current, label):
     on, unknown = [], 0
@@ -139,6 +141,32 @@ def lights_status(tile, current, label):
             **({"tabAlert":True} if tile.get("tab_alert") and (on or unknown) else {})}
 
 
+def overview_details(tile, current, label, kind):
+    items = []
+    for entity in tile["entity_ids"]:
+        row = current.get(entity, {})
+        raw = row.get("state")
+        state = raw if raw in ("on","off") else "unknown"
+        items.append({"name":label(row,entity),"state":state})
+    return {"kind":kind,"items":items}
+
+def openings_status(tile, current, label):
+    detail = overview_details(tile,current,label,"openings")
+    states = [item["state"] for item in detail["items"]]
+    total, opened, unknown = len(states), states.count("on"), states.count("unknown")
+    if not total:
+        value = "Ingen sensorer valgt"
+    elif opened:
+        value = f"{opened} af {total} åbne"
+    elif unknown:
+        value = "Ingen åbne bekræftet"
+    else:
+        value = "Alle lukkede"
+    if unknown:
+        value += f" · {unknown} uden forbindelse"
+    return {"label":tile["label"] or "Vinduer og døre", "section":tile["section"], "unit":"", "value":value,
+            "overview":detail, **({"tabAlert":True} if tile.get("tab_alert") and (opened or unknown) else {})}
+
 def light_group_status(tile, current):
     states = [current.get(entity, {}).get("state") for entity in tile["entity_ids"]]
     total, on, off = len(states), states.count("on"), states.count("off")
@@ -159,7 +187,11 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
     for slot, tile in enumerate(profile["tiles"]):
         geometry = {"size": tile["size"]} if "size" in tile else {}
         if tile.get("kind") == "lights":
-            tiles.append({**lights_status(tile, current, label), **geometry})
+            tiles.append({**lights_status(tile, current, label), **geometry,
+                          "overview":overview_details(tile, current, label, "lights")})
+            continue
+        if tile.get("kind") == "openings":
+            tiles.append({**openings_status(tile,current,label), **geometry})
             continue
         if tile.get("kind") == "light_group":
             state, status = light_group_status(tile, current)

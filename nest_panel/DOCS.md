@@ -31,3 +31,5 @@ Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstill
 Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukke en fastlåst DashCast-visning ved genforbindelse** til før næste Cast. Det virker kun, når Home Assistant kan genkende DashCast, og respekterer stilleperioden. **Tjek genforbindelse** viser, om genforbindelsen er aktiv, venter eller har forsøgt igen. Den gælder kun den aktuelle Cast-session og overlever ikke en appgenstart.
 
 **Faner og rækkefølge:** Navngiv og flyt faner. Vælg fane før du tilføjer kort; samme entitet kan bruges på forskellige faner. På en lysoversigt kan du få en advarsel på fanen, når lys er tændt eller ikke svarer.
+
+**Vinduer og døre:** Tilføj en oversigt med dine kontaktsensorer. Vælg *Vis alle binære sensorer*, hvis en dørkontakt mangler enhedsklasse. Åbne og ukendte sensorer tælles hver for sig. **Se detaljer** åbner en kortvisning for både vindues- og lysoversigter.
