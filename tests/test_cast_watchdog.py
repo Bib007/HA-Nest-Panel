@@ -55,3 +55,27 @@ class CastWatchdogTest(unittest.TestCase):
             server.watch_casts_once(self.day)
             self.assertFalse(watches)
             self.assertEqual(send.call_count, 2)
+
+    def test_stalled_dashcast_requires_separate_opt_in_and_respects_quiet_hours(self):
+        watches = {self.watch.device: self.watch}
+        now = type("Clock", (), {"now": staticmethod(lambda _zone: self.day)})
+        self.screens.match(self.key, acknowledge=True)
+        self.tick += 76
+        with patch.multiple(server, CAST_WATCHES=watches, SCREENS=self.screens, datetime=now), \
+             patch.object(server,"lan_enabled",return_value=True), \
+             patch.object(server,"cast_devices",return_value={self.watch.device: {"ready":False,"replaceable":True}}) as cast, \
+             patch.object(server,"free_dashcast",return_value=True) as free, \
+             patch.object(server,"send_cast") as send:
+            server.watch_casts_once(self.day)
+            free.assert_not_called()
+            self.assertEqual(server.watchdog_status("panel"),"busy")
+            self.watch.replace_stalled = True
+            server.watch_casts_once(self.day.replace(hour=0))
+            free.assert_not_called()
+            server.watch_casts_once(self.day)
+            server.watch_casts_once(self.day)
+            free.assert_called_once_with(self.watch.device)
+            send.assert_called_once_with(self.watch.device, self.watch.address, True, self.key, self.attempt)
+            self.assertEqual(server.watchdog_status("panel"),"retrying")
+            self.screens.stop("panel")
+            self.assertEqual(server.watchdog_status("panel"),"disabled")

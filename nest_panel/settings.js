@@ -3,7 +3,19 @@ const address = get("lan-address"), direct = get("direct-mode"), device = get("c
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link"), replaceCast = get("replace-dashcast");
 const quietSound = get("quiet-sound"), soundStatus = get("quiet-sound-status");
-const watchdog = get("watch-cast"), quietStart = get("quiet-start"), quietEnd = get("quiet-end");
+const watchdog = get("watch-cast"), watchReplace = get("watch-replace"), watchStatus = get("watch-status");
+const quietStart = get("quiet-start"), quietEnd = get("quiet-end");
+const watchNotes = {
+  "waiting-for-first-display":"Genforbindelse venter på den første bekræftede visning.",
+  active:"Genforbindelse er aktiv. Skærmen har vist panelet.",
+  quiet:"Genforbindelse venter til stilleperioden er slut.",
+  busy:"Genforbindelse venter på en ledig skærm.",
+  waiting:"Genforbindelse afventer et nyt livstegn fra skærmen.",
+  retrying:"Genforbindelse er forsøgt. Venter på svar fra skærmen.",
+  "retry-failed":"Genforbindelse kunne ikke bekræftes. Start Cast igen.",
+  disabled:"Der er ingen aktiv genforbindelse for det valgte panel."
+};
+const showWatch = state=>{watchStatus.textContent=watchNotes[state]||"";};
 const watchZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 get("watch-zone").textContent = watchZone ? "Tiderne følger din browsers tidszone: "+watchZone : "Tidszonen kunne ikke findes.";
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
@@ -53,6 +65,8 @@ function controls() {
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   quietSound.disabled = busy || !screensLoaded || !device.value;
+  watchReplace.disabled = busy || !watchdog.checked;
+  get("check-watch").disabled = busy || !panels.value;
   allowLink.disabled = busy || !hasControls;
   const noteText = noteForControls(hasControls);
   const note = get("control-note");
@@ -69,6 +83,7 @@ function controls() {
 }
 function clear() {
   watch = null;
+  watchStatus.textContent="";
   get("lan-output").hidden = true; out.value = ""; get("open-link").removeAttribute("href"); status.textContent = "";
 }
 const action = (panel, action, controls)=>api("api/lan",{panel,action,...(typeof controls==="boolean"?{controls}:{})});
@@ -80,6 +95,7 @@ function watchPanel(panel) {
     try {
       const result = await action(panel,"status");
       if (watch !== id) return;
+      if (result.watchdog !== "disabled") showWatch(result.watchdog);
       const elapsed = Date.now()-started > 16000;
       if (result.rendered) status.textContent = "En skærm har bekræftet visningen.";
       else if (result.stage === "idle") {
@@ -93,9 +109,17 @@ function watchPanel(panel) {
   check();
 }
 address.oninput = controls;
+watchdog.onchange = ()=>{if(!watchdog.checked)watchReplace.checked=false;controls();};
+get("check-watch").onclick=async()=>{
+  const panel=panels.value;
+  try {
+    const result=await action(panel,"status");
+    if (panels.value===panel) showWatch(result.watchdog);
+  } catch {if(panels.value===panel)watchStatus.textContent="Kunne ikke hente status for genforbindelse.";}
+};
 replaceCast.onchange = controls;
 device.onchange = () => {
-  watchdog.checked = quietSound.checked = replaceCast.checked = false;
+  watchdog.checked = watchReplace.checked = quietSound.checked = replaceCast.checked = false;
   soundStatus.textContent = "";
   if (device.value) writePreference("last-screen:"+panels.value,device.value);
   restoreScreenChoice(); controls();
@@ -105,7 +129,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {watchdog.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
+panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -169,7 +193,7 @@ get("send-cast").onclick = async () => {
   if (watchdog.checked && (!watchZone || !quietStart.value || !quietEnd.value || quietStart.value===quietEnd.value)) {
     status.textContent = "Vælg to forskellige klokkeslæt for stilleperioden."; return;
   }
-  const recovery = watchdog.checked ? {watchdog:{start:quietStart.value,end:quietEnd.value,zone:watchZone}} : {};
+  const recovery = watchdog.checked ? {watchdog:{start:quietStart.value,end:quietEnd.value,zone:watchZone,replace_stalled:watchReplace.checked}} : {};
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
     soundStatus.textContent="";

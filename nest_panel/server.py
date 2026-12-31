@@ -135,7 +135,10 @@ def watch_casts_once(now):
                 continue
             if devices is None:
                 devices = cast_devices() or {}
-            if not devices.get(device, {}).get("ready"):
+            target = devices.get(device, {})
+            replacing = not target.get("ready") and watch.replace_stalled and target.get("replaceable")
+            if not target.get("ready") and not replacing:
+                watch.outcome = "busy"
                 continue
             with PROFILE_LOCK:
                 # A stop, panel edit or a new receipt may have arrived during the HA lookup.
@@ -143,7 +146,13 @@ def watch_casts_once(now):
                 if state is not None and watch.can_recast(state[1], SCREENS.clock(), datetime.now(timezone.utc)):
                     # One attempt per interruption, including uncertain service results.
                     watch.recovered_after = SCREENS.clock()
+                    watch.outcome = "retry-failed"
                     try:
+                        if replacing and not free_dashcast(device):
+                            continue
+                        if watch.quiet.includes(datetime.now(timezone.utc)):
+                            continue
+                        watch.outcome = "retrying"
                         if watch.quiet_sound:
                             sound = send_with_sound_option(watch.panel, device, watch.address,
                                                            watch.force, state[0], watch.attempt, True)
@@ -152,9 +161,17 @@ def watch_casts_once(now):
                         else:
                             send_cast(device, watch.address, watch.force, state[0], watch.attempt)
                     except (OSError, ValueError, RuntimeError):
-                        pass
+                        watch.outcome = "retry-failed"
     finally:
         CAST_LOCK.release()
+
+def watchdog_status(panel):
+    for watch in tuple(CAST_WATCHES.values()):
+        if watch.panel == panel:
+            state = SCREENS.cast_watch(panel, watch.attempt)
+            if state is not None:
+                return watch.report(state[1], SCREENS.clock(), datetime.now(timezone.utc))
+    return "disabled"
 
 def watch_casts():
     while True:
@@ -534,7 +551,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(panel, str) or not PANEL_ID.fullmatch(panel) or not isinstance(device, str) or not CAST_PLAYER.fullmatch(device):
                     raise ValueError("Invalid cast target")
                 address = screen_address(data["address"])
-                quiet = QuietHours.parse(data["watchdog"]) if "watchdog" in data else None
+                quiet = None
+                replace_stalled = False
+                if "watchdog" in data:
+                    settings = data["watchdog"]
+                    if not isinstance(settings, dict) or type(settings.get("replace_stalled", False)) is not bool:
+                        raise ValueError("Invalid watchdog settings")
+                    replace_stalled = settings.get("replace_stalled", False)
+                    quiet = QuietHours.parse({k:v for k,v in settings.items() if k != "replace_stalled"})
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
                 if not CAST_LOCK.acquire(blocking=False):
@@ -567,7 +591,7 @@ class Handler(BaseHTTPRequestHandler):
                     CAST_WATCHES.pop(device, None)
                     if quiet:
                         CAST_WATCHES[device] = Watch(panel, device, attempt, address, data.get("force", False),
-                                                     quiet, quiet_sound=data.get("quiet_sound", False))
+                                                     quiet, quiet_sound=data.get("quiet_sound", False), replace_stalled=replace_stalled)
                     return self.reply(202, {"sent": True, "sound": sound})
                 finally:
                     CAST_LOCK.release()
@@ -580,7 +604,9 @@ class Handler(BaseHTTPRequestHandler):
                         SCREENS.stop(panel)
                     return self.reply(200, {"ok": True})
                 if data["action"] == "status":
-                    return self.reply(200, SCREENS.status(panel) if lan_enabled() else {"rendered": False, "stage": "idle"})
+                    if not lan_enabled():
+                        return self.reply(200, {"rendered": False, "stage": "idle", "watchdog":"disabled"})
+                    return self.reply(200, {**SCREENS.status(panel),"watchdog":watchdog_status(panel)})
                 if data["action"] != "start":
                     raise ValueError("Invalid action")
                 if not lan_enabled():

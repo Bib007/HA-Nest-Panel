@@ -1,6 +1,7 @@
 # 0.11.0-beta.10
 
 - Ret dæmpet Cast-start på Nest-skærme, der rapporteres som slukkede i hvile. Vis, om lydstyrken faktisk blev bekræftet.
+- Lad genforbindelse lukke en fastlåst DashCast-visning på den valgte skærm med særskilt valg, og vis status for genforbindelsen.
 
 # 0.11.0-beta.9
 

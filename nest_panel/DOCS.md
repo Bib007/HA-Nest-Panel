@@ -27,3 +27,5 @@ Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstill
 **Kopiér panel:** Vælg et panel i byggeren, og tryk **Kopiér panel**. Felter, valgte lamper, layout og designskema følger med. Kopien bliver et nyt panel og arver ikke skærmlink, særskilt Sluk alt-opsætning eller Godnat-automation.
 
 **Flyt en opsætning:** Åbn eksport/import i panelbyggeren og kopiér teksten fra det valgte panel. Indsæt den i en installation med import, og gem den nye kladde. Entiteterne skal findes i den anden installation. Skærmadgang, Sluk alt og Godnat følger ikke med. Stabil 0.10.2 har ikke import.
+
+Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukke en fastlåst DashCast-visning ved genforbindelse** til før næste Cast. Det virker kun, når Home Assistant kan genkende DashCast, og respekterer stilleperioden. **Tjek genforbindelse** viser, om genforbindelsen er aktiv, venter eller har forsøgt igen. Den gælder kun den aktuelle Cast-session og overlever ikke en appgenstart.

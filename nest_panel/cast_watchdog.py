@@ -41,6 +41,17 @@ class Watch:
     quiet: QuietHours
     recovered_after: float | None = None
     quiet_sound: bool = False
+    replace_stalled: bool = False
+    outcome: str = "waiting"
+
+    def report(self, last_seen, monotonic_now, now):
+        if last_seen is None:
+            return "waiting-for-first-display"
+        if monotonic_now - last_seen < STALE_AFTER:
+            return "active"
+        if self.quiet.includes(now):
+            return "quiet"
+        return self.outcome
 
     def can_recast(self, last_seen, monotonic_now, now):
         return (last_seen is not None and monotonic_now - last_seen >= STALE_AFTER
