@@ -348,6 +348,14 @@ const assert=require('node:assert/strict');
    await screen.getByText('Alle valgte lys er tændt.',{exact:true}).waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.group','utf8')),
      {state:'on',ids:['light.wall','light.test','switch.test']});
+   await screen.getByRole('button',{name:'Indstil lysstyrke for Aftenlys',exact:true}).click();
+   const groupLevel=screen.getByRole('dialog',{name:'Lysstyrke · Aftenlys',exact:true});
+   await groupLevel.getByRole('slider').fill('65');
+   await groupLevel.getByRole('button',{name:'Anvend',exact:true}).click();
+   await screen.getByText('Niveau sendt til Home Assistant.',{exact:true}).waitFor();
+   assert.equal(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.level','utf8'),'65');
+   assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.group','utf8')),
+     {state:'on',ids:['light.wall','light.test','switch.test']});
    await screen.getByRole('button',{name:'Sluk Aftenlys',exact:true}).click();
    await screen.getByText('Alle valgte lys er slukket.',{exact:true}).waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.group','utf8')),
@@ -360,6 +368,7 @@ const assert=require('node:assert/strict');
    await screen.getByRole('button',{name:'Tænd Aftenlys',exact:true}).waitFor();
    assert.equal(await screen.getByRole('button',{name:'Tænd Aftenlys',exact:true}).isDisabled(),true);
    assert.equal(await screen.getByRole('button',{name:'Indstil lysstyrke for Testlampe',exact:true}).isDisabled(),true);
+   assert.equal(await screen.getByRole('button',{name:'Indstil lysstyrke for Aftenlys',exact:true}).isDisabled(),true);
    await admin.getByRole('button',{name:'Find skærme'}).click();
    await admin.getByLabel('Cast-skærm').selectOption({label:'Hængende DashCast (viser DashCast)'});
    assert.equal(await admin.getByRole('button',{name:'Cast panel',exact:true}).isDisabled(),true);

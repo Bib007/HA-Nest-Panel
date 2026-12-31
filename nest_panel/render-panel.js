@@ -186,7 +186,8 @@ function valid(payload) {
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
       (tile.icon === undefined || (["bulb","switch","fan","power"].includes(tile.icon) && tile.control === "toggle")) &&
       (tile.control === undefined || ["toggle","press","light_group"].includes(tile.control)) &&
-      (tile.level===undefined || (tile.control==="toggle" && tile.level && ["light","fan"].includes(tile.level.kind) &&
+      (tile.level===undefined || (tile.level && (tile.control==="toggle" && ["light","fan"].includes(tile.level.kind) ||
+        tile.control==="light_group" && tile.level.kind==="light") &&
         (tile.level.value===null || Number.isInteger(tile.level.value) && tile.level.value>=0 && tile.level.value<=100))) &&
       (tile.control !== "light_group" || ["on","off","mixed","unknown","unavailable"].includes(tile.groupState)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
@@ -221,10 +222,14 @@ function editLevel(tile,apply) {
   input.setAttribute("aria-label",label+" i procent");
   const update=()=>{output.textContent=input.value+" %";};input.oninput=update;update();
   field.append(input,output);
+  const scope=document.createElement("small");
+  scope.textContent="Kun lamper i gruppen, der kan dæmpes og svarer. Kontakter ændres ikke.";
   cancel.type=save.type="button";cancel.textContent="Annullér";save.textContent="Anvend";
   cancel.onclick=()=>box.close();
   save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,n);};
-  buttons.className="bar";buttons.append(cancel,save);box.append(heading,field,buttons);
+  buttons.className="bar";buttons.append(cancel,save);box.append(heading,field);
+  if(tile.control==="light_group")box.append(scope);
+  box.append(buttons);
   box.addEventListener("close",()=>box.remove(),{once:true});
   document.body.append(box);box.showModal();
 }

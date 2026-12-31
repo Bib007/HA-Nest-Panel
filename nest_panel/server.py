@@ -21,7 +21,7 @@ from quiet_cast import quiet_cast
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status, level_for, THEMES, clean_text
+from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status, level_for, dimmable_group_members, THEMES, clean_text
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
@@ -350,6 +350,17 @@ def perform_level(panel_id, slot, value, claim):
     if panel is None or not 0 <= slot < len(panel["tiles"]) or type(value) is not int or not 0 <= value <= 100:
         return 403
     tile = panel["tiles"][slot]
+    if tile.get("kind") == "light_group":
+        targets = list(dimmable_group_members(tile, available()))
+        if not targets:
+            return 403
+        if not claim():
+            return 429
+        if value == 0:
+            ha("services/light/turn_off", {"entity_id":targets})
+        else:
+            ha("services/light/turn_on", {"entity_id":targets,"brightness_pct":value})
+        return 204
     if tile.get("kind") != "toggle" or not tile["entity_id"].startswith(("light.","fan.")):
         return 403
     entity = tile["entity_id"]

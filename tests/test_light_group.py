@@ -38,6 +38,32 @@ class LightGroupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             clean_panels([self.panel],server.ENTITY)
 
+    def test_brightness_only_changes_available_dimmable_saved_lights(self):
+        tile = self.panel["tiles"][0]
+        tile["entity_ids"].extend(("switch.kitchen","light.offline","light.group"))
+        dimmable = {"state":"on","attributes":{"supported_color_modes":["brightness"],"brightness":102}}
+        current = {"light.wall":dimmable,
+                   "light.hall":{"state":"on","attributes":{"supported_color_modes":["onoff"]}},
+                   "light.offline":{**dimmable,"state":"unavailable"},
+                   "light.other":dimmable,
+                   "light.group":{**dimmable,"attributes":{**dimmable["attributes"],"entity_id":["light.other"]}},
+                   "switch.kitchen":dimmable}
+        shown = display_payload(self.panel,current,lambda r,e:"Lampe")["tiles"][0]
+        self.assertEqual(shown["level"],{"kind":"light","value":40})
+        self.assertNotIn("slot",shown)
+        with patch.object(server,"stored_panels",return_value=[self.panel]),patch.object(server,"available",return_value=current),patch.object(server,"ha") as ha:
+            self.assertEqual(server.perform_level("p",0,70,lambda:False),429)
+            ha.assert_not_called()
+            self.assertEqual(server.perform_level("p",0,70,lambda:True),204)
+            ha.assert_called_once_with("services/light/turn_on",{"entity_id":["light.wall"],"brightness_pct":70})
+            ha.reset_mock()
+            self.assertEqual(server.perform_level("p",0,0,lambda:True),204)
+            ha.assert_called_once_with("services/light/turn_off",{"entity_id":["light.wall"]})
+            current.pop("light.wall")
+            ha.reset_mock()
+            self.assertEqual(server.perform_level("p",0,70,lambda:True),403)
+            ha.assert_not_called()
+
     def test_mixed_does_not_confirm_all_and_no_id_on_display(self):
         current = {"light.wall":{"state":"on"},"light.hall":{"state":"off"}}
         with patch.object(server,"stored_panels",return_value=[self.panel]),patch.object(server,"available",return_value=current):

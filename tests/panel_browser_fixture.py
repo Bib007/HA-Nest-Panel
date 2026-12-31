@@ -74,7 +74,7 @@ def ha(path, data=None):
         off_file.write_text(json.dumps(data["entity_id"]))
         return []
     if path == "services/light/turn_on" and "brightness_pct" in data:
-        assert data["entity_id"] == "light.test"
+        assert data["entity_id"] in ("light.test", ["light.test"])
         level_file.write_text(str(data["brightness_pct"]))
         light_file.write_text("on")
         return []

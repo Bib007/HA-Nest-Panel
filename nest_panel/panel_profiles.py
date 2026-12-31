@@ -238,6 +238,21 @@ def level_for(tile, row):
         return None
     return {"kind":domain,"value":0 if row["state"]=="off" else value}
 
+def dimmable_group_members(tile, current):
+    result = {}
+    for entity in tile["entity_ids"]:
+        if not entity.startswith("light."):
+            continue
+        row = current.get(entity, {})
+        # HA light-group helpers can forward commands to on/off-only members.
+        # Only send brightness directly to the configured, dimmable lamps.
+        if (row.get("attributes") or {}).get("entity_id"):
+            continue
+        level = level_for({"kind":"toggle","entity_id":entity}, row)
+        if level is not None:
+            result[entity] = level["value"]
+    return result
+
 def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
@@ -258,6 +273,10 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
             state, status = light_group_status(tile, current)
             item = {"label":tile["label"] or "Lysgruppe", "section":tile["section"], "unit":"",
                     "value":status, "control":"light_group", "groupState":state, **geometry}
+            adjustable = dimmable_group_members(tile, current)
+            if adjustable:
+                levels = set(adjustable.values())
+                item["level"] = {"kind":"light","value":next(iter(levels)) if len(levels)==1 else None}
             if controls and tile["entity_ids"]:
                 item["slot"] = slot
             tiles.append(item)
