@@ -6,6 +6,7 @@
 - Vis Nest-layout i 1024 × 600, og flyt kort direkte i forhåndsvisningen med træk og slip.
 - Tilføj farvetemaerne Hav, Papir og Blomme, blødere rammer til Skov, valgfrie kortmål og et animeret ventilatorikon.
 - Tilføj en niveauskyder til dæmpbare lys og ventilatorer med procentstyring.
+- Placér Sluk alt og Godnat som kort på valgfri faner uden at ændre deres bekræftelse.
 
 # 0.11.0-beta.10
 

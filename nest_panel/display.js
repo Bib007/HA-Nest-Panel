@@ -1,7 +1,7 @@
 import {createPanelRenderer, themeAt, updatePanelClock, nightClockActive} from "./render-panel.js";
 const get = id => document.getElementById(id);
 
-const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction,performLevel:sendLevel});
+const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction,performLevel:sendLevel,performPanel:action=>confirmPanelAction(action==="night")});
 let last = false, reload, snapshot, changes = 0, waiting = 0, fullAbort;
 const sleepScreen=get("sleep-screen"), panelContent=get("panel-content"), countdown=get("sleep-countdown");
 let awakeUntil=0, wasNight=false;
@@ -101,13 +101,17 @@ async function sendAction(slot, action, group=false) {
 let offDialog;
 const lightsOff = get("lights-off"), nightAction=get("night-action");
 const validNames=names=>Array.isArray(names)&&names.length>0&&names.length<=48&&names.every(name=>typeof name==="string"&&name.length<=120);
+function canPanelAction(night){
+  return local && (night ? ["lights","automation"].includes(snapshot?.night?.mode)&&validNames(snapshot?.night?.names) :
+    validNames(snapshot?.lightsOff));
+}
 function updateOffButton(){
-  lightsOff.hidden=!(local&&validNames(snapshot?.lightsOff));
-  nightAction.hidden=!(local&&["lights","automation"].includes(snapshot?.night?.mode)&&validNames(snapshot?.night?.names));
+  lightsOff.hidden=!canPanelAction(false)||snapshot?.tiles.some(tile=>tile.panelAction==="lights_off");
+  nightAction.hidden=!canPanelAction(true)||snapshot?.tiles.some(tile=>tile.panelAction==="night");
 }
 function confirmPanelAction(night=false) {
-  const button=night?nightAction:lightsOff;
-  if(button.hidden||offDialog)return;
+  if(!canPanelAction(night)||offDialog)return;
+  const button=document.activeElement;
   const mode=night?snapshot.night.mode:"lights", names=night?snapshot.night.names:snapshot.lightsOff;
   const box=document.createElement("dialog"),title=document.createElement("h2"),list=document.createElement("ul");
   box.className="sensor-dialog";box.setAttribute("aria-labelledby","confirm-lights-off-title");
@@ -115,7 +119,7 @@ function confirmPanelAction(night=false) {
   for(const name of names){const row=document.createElement("li");row.textContent=name;list.append(row);}
   const actions=document.createElement("div"),cancel=document.createElement("button"),confirm=document.createElement("button");
   actions.className="bar";cancel.textContent="Annullér";confirm.textContent=night?"Bekræft: Godnat":"Bekræft: Sluk valgte lys";
-  const cleanup=()=>{box.remove();offDialog=null;if(!button.hidden)button.focus();};
+  const cleanup=()=>{box.remove();offDialog=null;if(button?.isConnected&&!button.hidden)button.focus();};
   const close=()=>typeof box.close==="function"?box.close():cleanup();
   box.addEventListener("close",cleanup,{once:true});cancel.onclick=close;
   confirm.onclick=async()=>{

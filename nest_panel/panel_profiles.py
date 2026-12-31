@@ -70,6 +70,7 @@ def clean_panels(raw, entity_pattern):
             raise ValueError("Duplicate schedule times")
         ids.add(slug)
         seen = set()
+        actions = set()
         result = []
         for tile in tiles:
             size = tile.get("size", "normal") if isinstance(tile, dict) else "normal"
@@ -110,6 +111,16 @@ def clean_panels(raw, entity_pattern):
                                **({"name_limit":name_limit} if kind == "lights" and name_limit != MAX_LIGHTS else {}),
                                **({"tab_alert":True} if tab_alert else {})})
                 continue
+            if isinstance(tile,dict) and tile.get("kind") == "panel_action":
+                if not {"kind","action","label","section"} <= tile.keys() <= {"kind","action","label","section","size","appearance"} or tile["section"] not in sections:
+                    raise ValueError("Invalid panel action")
+                action=tile["action"]
+                if action not in ("lights_off","night") or action in actions:
+                    raise ValueError("Duplicate or unknown panel action")
+                actions.add(action)
+                result.append({"kind":"panel_action","action":action,"section":tile["section"],
+                               "label":clean_text(tile["label"],48,empty=True),**geometry})
+                continue
             if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size", "appearance"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
@@ -136,6 +147,8 @@ def clean_panels(raw, entity_pattern):
     return panels
 
 def tile_entities(tile):
+    if tile.get("kind")=="panel_action":
+        return ()
     return tile["entity_ids"] if tile.get("kind") in ("lights", "light_group", "openings") else (tile["entity_id"],)
 
 def lights_status(tile, current, label):
@@ -227,6 +240,11 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
         geometry = {key:tile[key] for key in ("size","appearance") if key in tile}
+        if tile.get("kind") == "panel_action":
+            action=tile["action"]
+            tiles.append({"label":tile["label"] or ("Godnat" if action=="night" else "Sluk alt"),
+                          "section":tile["section"],"value":"","unit":"","panelAction":action,**geometry})
+            continue
         if tile.get("kind") == "lights":
             tiles.append({**lights_status(tile, current, label), **geometry,
                           "overview":overview_details(tile, current, label, "lights")})

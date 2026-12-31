@@ -164,6 +164,7 @@ function valid(payload) {
       new Set(payload.sections).size===payload.sections.length)) &&
     payload.tiles.every(tile => tile && (payload.sections||sections).includes(tile.section) &&
       (tile.tabAlert===undefined || typeof tile.tabAlert==="boolean") &&
+      (tile.panelAction===undefined || ["lights_off","night"].includes(tile.panelAction)) &&
       (tile.overview===undefined || (tile.overview && ["lights","openings"].includes(tile.overview.kind) &&
         Array.isArray(tile.overview.items) && tile.overview.items.length<=48 && tile.overview.items.every(item=>
           item && typeof item.name==="string" && item.name.length<=120 && ["on","off","unknown"].includes(item.state)))) &&
@@ -224,7 +225,7 @@ function editLevel(tile,apply) {
   document.body.append(box);box.showModal();
 }
 
-export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,move}) {
+export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,performPanel,move}) {
   let active, shown, dragged;
   const pending = new Map();
   let previewMinutes;
@@ -290,6 +291,16 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         card.classList.add("light-tile");
         info.className = "light-info";
         card.append(info);
+      }
+      if(tile.panelAction){
+        const button=document.createElement("button");
+        button.className="tile-action panel-action";
+        button.textContent=tile.label;
+        const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
+        button.disabled=!performPanel||!Array.isArray(names)||!names.length;
+        button.onclick=()=>performPanel(tile.panelAction);
+        card.append(button);
+        return card;
       }
       info.append(tile.label);
       if (tile.control !== "press") info.append(number);

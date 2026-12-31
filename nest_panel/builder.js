@@ -364,6 +364,21 @@ function saveClockFields(){
   renderClockFields(p);changed();
 }
 for(const id of ["clock-style","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
+function panelActionEditor(tile,index,profile){
+  const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select"), heading=document.createElement("strong");
+  const label=tile.action==="night"?"Godnat":"Sluk alt";
+  block.className="tile-row";heading.textContent=label;
+  name.value=tile.label;name.maxLength=48;name.placeholder=label;
+  name.setAttribute("aria-label","Visningsnavn for "+label);name.disabled=busy;
+  name.oninput=()=>{tile.label=name.value;changed();};
+  section.replaceChildren(...sectionsOf(profile).map(s=>new Option(s,s)));section.value=tile.section;
+  section.setAttribute("aria-label","Fane for "+label);section.disabled=busy;
+  section.onchange=()=>{tile.section=section.value;changed(true);};
+  const remove=document.createElement("button");remove.textContent="Fjern "+label;remove.disabled=busy;
+  remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
+  block.append(heading,name,section,selectSize(tile,label),appearanceEditor(tile,label),...reorder(block,profile,index,label),remove);
+  return block;
+}
 function render() {
   const p = current();
   renderClockFields(p);
@@ -377,11 +392,14 @@ function render() {
   get("export-panel").disabled = !p || busy;
   get("import-panel").disabled = get("new").disabled;
   get("add-lights").disabled = get("add-light-group").disabled = get("add-openings").disabled = !p || p.tiles.length>=24 || busy;
+  get("add-lights-off-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="lights_off");
+  get("add-night-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="night");
   get("save").disabled = !token || busy || !dirty;
   get("open").hidden = !saved.has(active);
   get("open").href = "display.html?panel="+encodeURIComponent(active||"");
   get("items").replaceChildren(...(p?.tiles||[]).map((tile,index)=>{
     if (["lights","light_group","openings"].includes(tile.kind)) return lightsEditor(tile,index,p);
+    if (tile.kind==="panel_action")return panelActionEditor(tile,index,p);
     const row = document.createElement("div"), heading = document.createElement("strong");
     row.className="tile-row"; heading.textContent=nameFor(tile.entity_id);
     const label=document.createElement("input"), section=document.createElement("select"), kind=document.createElement("select");
@@ -478,6 +496,13 @@ function addLightsTile(kind) {
 get("add-lights").onclick=()=>addLightsTile("lights");
 get("add-light-group").onclick=()=>addLightsTile("light_group");
 get("add-openings").onclick=()=>addLightsTile("openings");
+function addActionCard(action){
+  const p=current();
+  if(!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action===action))return;
+  p.tiles.push({kind:"panel_action",action,label:"",section:chosenSection(p)});changed(true);
+}
+get("add-lights-off-card").onclick=()=>addActionCard("lights_off");
+get("add-night-card").onclick=()=>addActionCard("night");
 const transfer=get("panel-transfer"), transferStatus=get("transfer-status");
 get("export-panel").onclick=async()=>{
   const selected=current();
