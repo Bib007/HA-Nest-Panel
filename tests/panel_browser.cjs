@@ -59,7 +59,7 @@ const assert=require('node:assert/strict');
    await admin.getByLabel('Home Assistants lokale IP og skærmport').fill('192.168.1.10:17844');
    await admin.getByRole('button',{name:'Find skærme'}).click();
    await admin.getByLabel('Cast-skærm').selectOption({label:'Fiktiv Nest Hub'});
-   assert.equal(await admin.getByRole('option',{name:'Optaget skærm (optaget eller offline)'}).isDisabled(),true);
+   assert.equal(await admin.locator('#cast-device option[value="media_player.test_busy"]').evaluate(option=>option.disabled),true);
    await admin.getByRole('button',{name:'Cast panel',exact:true}).click();
    await admin.getByText('Venter på kvittering fra skærmen.').waitFor();
    const sent = new URL(require('node:fs').readFileSync(process.env.NEST_FIXTURE_STATE + '.cast','utf8'));
@@ -68,6 +68,6 @@ const assert=require('node:assert/strict');
    await screen.getByText('23.4 °C').waitFor();
    await admin.getByText('En skærm har bekræftet visningen.').waitFor();
    assert.deepEqual(errors,[]);
-   console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, reload and switch between profiles.');
+   console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, and cast with a simulated receiver.');
  } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
