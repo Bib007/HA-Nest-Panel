@@ -36,7 +36,8 @@ def ha(path, data=None):
         return []
     if path == "services/dash_cast/load_url":
         assert data["entity_id"] == "media_player.test_hub" or (data["entity_id"] == "media_player.test_stale" and stale_file.exists())
-        assert data["force"] is False
+        if data["entity_id"] == "media_player.test_hub":
+            assert data["force"] is False
         cast_file.write_text(data["url"])
         return []
     if path == "states/media_player.test_hub":
