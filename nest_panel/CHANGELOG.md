@@ -1,4 +1,4 @@
-# Ikke udgivet
+# 0.11.0-beta.12
 
 - Vis kun åbne eller utilgængelige kontakter før Godnat, og vis knappen som en måne.
 - Vælg urtype særskilt til natvisning; berør skærmen for at vågne, og lad timeren vende tilbage til uret.
