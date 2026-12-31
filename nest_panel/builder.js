@@ -260,6 +260,7 @@ function render() {
   get("columns").value = String(p?.layout?.columns ?? 0); get("gap").value = p?.layout?.gap || "normal";
   for (const id of ["profiles","name","theme","find","remove","columns","gap"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
+  get("copy").disabled = !p || get("new").disabled;
   get("add-lights").disabled = get("add-light-group").disabled = !p || p.tiles.length>=24 || busy;
   get("save").disabled = !token || busy || !dirty;
   get("open").hidden = !saved.has(active);
@@ -315,9 +316,21 @@ function render() {
   scheduleView(p); catalogView(); renderLightsOff(); renderPreview();
 }
 get("profiles").onchange=e=>{active=e.target.value; offFind.value=""; render();};
-get("new").onclick=()=>{
-  const id="panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("");
-  profiles.push({id,name:"Nyt panel",theme:"warm",tiles:[]}); active=id; changed(true);get("name").focus();get("name").select();
+const newPanelId=()=>"panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("");
+function addPanel(panel){
+  profiles.push(panel);active=panel.id;changed(true);get("name").focus();get("name").select();
+}
+get("new").onclick=()=>addPanel({id:newPanelId(),name:"Nyt panel",theme:"warm",tiles:[]});
+get("copy").onclick=()=>{
+  const p=current();
+  if(!p||busy||profiles.length>=8)return;
+  const copy=JSON.parse(JSON.stringify(p)), name="Kopi af "+(p.name.trim()||"Nyt panel");
+  let suffix="";
+  for(let n=2;profiles.some(row=>row.name===name.slice(0,40-suffix.length)+suffix);n++)suffix=" ("+n+")";
+  copy.id=newPanelId();
+  copy.name=name.slice(0,40-suffix.length)+suffix;
+  addPanel(copy);
+  message("Panelet er kopieret til kladden. Gem paneler for at tage kopien i brug.");
 };
 get("remove").onclick=()=>{profiles=profiles.filter(p=>p.id!==active);active=profiles[0]?.id;changed(true);message("Panelet er fjernet fra kladden. Gem for at anvende.");};
 get("name").oninput=e=>{

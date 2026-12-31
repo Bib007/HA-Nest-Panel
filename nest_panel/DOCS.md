@@ -23,3 +23,5 @@ Under **Indstillinger → Automatisk genforbindelse** kan du vælge en stilleper
 **Lysgruppe:** Vælg **Tilføj lysgruppe** i panelbyggeren, giv gruppen et navn, og vælg lamperne. På skærmen viser ét kort samlet status. Tryk på pæren for at tænde gruppen, eller slukke den, når alle lamper er tændt. Det kræver et skærmlink med betjening.
 
 Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstillinger** og markér **Luk den eksisterende DashCast-visning, og start dette panel**. Nest Panel gør det kun, når Home Assistant kan genkende DashCast. Andre aktive apps skal lukkes på skærmen.
+
+**Kopiér panel:** Vælg et panel i byggeren, og tryk **Kopiér panel**. Felter, valgte lamper, layout og designskema følger med. Kopien bliver et nyt panel og arver ikke skærmlink, særskilt Sluk alt-opsætning eller Godnat-automation.

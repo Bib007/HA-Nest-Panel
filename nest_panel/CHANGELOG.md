@@ -1,6 +1,7 @@
 # 0.11.0-beta.8
 
 - Gør lysgruppen til sit eget kort med én pæreknap og samlet status. Eksisterende gruppevalg bevares.
+- Kopiér panelopsætning, herunder felter, layout og designskema, uden at kopiere skærmadgang.
 
 # 0.11.0-beta.7
 
