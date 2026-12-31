@@ -140,6 +140,7 @@ function valid(payload) {
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
       (tile.icon === undefined || (["bulb","switch","fan","power"].includes(tile.icon) && tile.control === "toggle")) &&
       (tile.control === undefined || ["toggle","press","light_group"].includes(tile.control)) &&
+      (tile.control !== "light_group" || ["on","off","mixed","unknown","unavailable"].includes(tile.groupState)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graphUntil === undefined || (Number.isFinite(tile.graphUntil) && tile.graphUntil > 0 && tile.graphUntil < 8640000000000)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
@@ -172,7 +173,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       if (tile.size) card.dataset.size = tile.size;
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
-      const hasIcon = !!tile.icon;
+      const hasIcon = !!tile.icon || tile.control==="light_group";
       const info = hasIcon ? document.createElement("div") : card;
       if (hasIcon) {
         card.classList.add("light-tile");
@@ -182,29 +183,28 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       info.append(tile.label);
       if (tile.control !== "press") info.append(number);
       if (tile.control === "light_group") {
-        const group = document.createElement("div");
-        group.className = "bar light-group-control";
-        for (const [label,action] of [["Tænd alle","turn_on"],["Sluk alle","turn_off"]]) {
-          const button = document.createElement("button");
-          button.className = "tile-action";
-          button.textContent = label;
-          button.setAttribute("aria-label", label+" · "+tile.label);
-          button.disabled = !perform || tile.slot === undefined || pending.has(tile.slot);
-          button.onclick = async () => {
-            if (button.disabled || pending.has(tile.slot)) return;
-            pending.set(tile.slot,action==="turn_on"?"Tænder…":"Slukker…");
-            render(shown);
-            try {await perform(tile.slot,action,true);}
-            finally {pending.delete(tile.slot);if(shown)render(shown);}
-          };
-          group.append(button);
-        }
-        if (pending.has(tile.slot)) {
+        const button=document.createElement("button"), isOn=tile.groupState==="on";
+        const action=isOn?"turn_off":"turn_on", label=isOn?"Sluk":"Tænd";
+        button.className="tile-action light-action";
+        button.dataset.lit=String(isOn);
+        button.dataset.mixed=String(tile.groupState==="mixed");
+        button.setAttribute("aria-label",label+" "+tile.label);
+        button.setAttribute("aria-pressed",tile.groupState==="mixed"?"mixed":String(isOn));
+        button.replaceChildren(toggleIcon("bulb",isOn));
+        button.disabled=!perform || tile.slot===undefined || pending.has(tile.slot) || tile.groupState==="unavailable";
+        if(pending.has(tile.slot)){
           const hint=document.createElement("small");
           hint.setAttribute("role","status");hint.textContent=pending.get(tile.slot);
-          group.append(hint);
+          info.append(hint);
         }
-        card.append(group);
+        button.onclick=async()=>{
+          if(button.disabled || pending.has(tile.slot))return;
+          pending.set(tile.slot,isOn?"Slukker…":"Tænder…");
+          render(shown);
+          try{ await perform(tile.slot,action,true); }
+          finally{pending.delete(tile.slot);if(shown)render(shown);}
+        };
+        card.append(button);
       } else if (tile.control) {
         const button = document.createElement("button");
         button.className = "tile-action";

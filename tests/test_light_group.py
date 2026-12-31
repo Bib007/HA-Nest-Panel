@@ -12,7 +12,9 @@ class LightGroupTest(unittest.TestCase):
         self.panel = {"id":"p","name":"Panel","theme":"warm","tiles":[
             {"kind":"lights","entity_ids":lights,"section":"Lys","label":"Aftenlys","group_control":True},
             {"kind":"lights","entity_ids":["light.other"],"section":"Lys","label":"Kun status"}]}
-        self.panel = clean_panels([self.panel],server.ENTITY)[0]
+        self.panel = clean_panels([self.panel],server.ENTITY)[0]  # Migrate former beta group cards.
+        self.assertEqual(self.panel["tiles"][0]["kind"],"light_group")
+        self.assertEqual(self.panel["tiles"][1]["kind"],"lights")
 
     def test_only_saved_group_members_and_only_with_grant(self):
         with patch.object(server,"stored_panels",return_value=[self.panel]), patch.object(server,"ha") as ha:
@@ -35,6 +37,9 @@ class LightGroupTest(unittest.TestCase):
             self.assertEqual(server.read_toggle("p",0),"unknown")
         shown=display_payload(self.panel,current,lambda r,e:"Lampe")["tiles"][0]
         self.assertEqual(shown["control"],"light_group")
+        self.assertEqual(shown["groupState"],"unknown")
+        self.assertEqual(shown["value"],"1 af 2 tændt · 1 uden forbindelse")
+        self.assertNotIn("lights",shown)
         self.assertNotIn("slot",shown)
         self.assertNotIn("light.wall",str(shown))
         allowed=display_payload(self.panel,current,lambda r,e:"Lampe",controls=True)["tiles"][0]

@@ -21,7 +21,7 @@ from quiet_cast import quiet_cast
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities
+from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
@@ -234,14 +234,8 @@ def read_toggle(panel_id, slot):
     if panel is None or slot >= len(panel["tiles"]):
         return None
     tile = panel["tiles"][slot]
-    if tile.get("kind") == "lights" and tile.get("group_control"):
-        current = available()
-        states = {current.get(entity, {}).get("state") for entity in tile["entity_ids"]}
-        if states == {"on"}:
-            return "on"
-        if states == {"off"}:
-            return "off"
-        return "mixed" if states <= {"on", "off"} else "unknown"
+    if tile.get("kind") == "light_group":
+        return light_group_status(tile, available())[0]
     if tile.get("kind") != "toggle":
         return None
     entity = tile["entity_id"]
@@ -255,7 +249,7 @@ def perform_action(panel_id, slot, action, claim):
         return 403
     tile = panel["tiles"][slot]
     kind = tile.get("kind")
-    if kind == "lights" and tile.get("group_control") and action in ("turn_on", "turn_off"):
+    if kind == "light_group" and tile["entity_ids"] and action in ("turn_on", "turn_off"):
         if not claim():
             return 429
         ha(f"services/light/{action}", {"entity_id": tile["entity_ids"]})
@@ -273,7 +267,7 @@ def perform_action(panel_id, slot, action, claim):
     return 204
 
 def panel_can_control(panel):
-    return bool(off_settings().get(panel["id"])) or night_settings().get(panel["id"],{}).get("mode") == "automation" or any(t.get("kind") in ("toggle", "press") or t.get("group_control") for t in panel["tiles"])
+    return bool(off_settings().get(panel["id"])) or night_settings().get(panel["id"],{}).get("mode") == "automation" or any(t.get("kind") in ("toggle", "press") or (t.get("kind") == "light_group" and t["entity_ids"]) for t in panel["tiles"])
 
 def graphs_for(panel):
     ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))

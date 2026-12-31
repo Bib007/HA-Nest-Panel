@@ -57,7 +57,7 @@ def clean_panels(raw, entity_pattern):
             if size not in TILE_SIZES:
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
-            if isinstance(tile, dict) and tile.get("kind") == "lights":
+            if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group"):
                 if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control"} or tile["section"] not in SECTIONS:
                     raise ValueError("Invalid light overview")
                 entities = tile["entity_ids"]
@@ -70,10 +70,10 @@ def clean_panels(raw, entity_pattern):
                 name_limit = tile.get("name_limit", MAX_LIGHTS)
                 if type(name_limit) is not int or not 0 <= name_limit <= MAX_LIGHTS:
                     raise ValueError("Invalid light name limit")
-                result.append({"kind":"lights", "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
+                kind = "light_group" if group_control or tile["kind"] == "light_group" else "lights"
+                result.append({"kind":kind, "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True), **geometry,
-                               **({"name_limit":name_limit} if name_limit != MAX_LIGHTS else {}),
-                               **({"group_control":True} if group_control and entities else {})})
+                               **({"name_limit":name_limit} if kind == "lights" and name_limit != MAX_LIGHTS else {})})
                 continue
             if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size"}:
                 raise ValueError("Invalid tile")
@@ -101,7 +101,7 @@ def clean_panels(raw, entity_pattern):
     return panels
 
 def tile_entities(tile):
-    return tile["entity_ids"] if tile.get("kind") == "lights" else (tile["entity_id"],)
+    return tile["entity_ids"] if tile.get("kind") in ("lights", "light_group") else (tile["entity_id"],)
 
 def lights_status(tile, current, label):
     on, unknown = [], 0
@@ -124,16 +124,35 @@ def lights_status(tile, current, label):
     return {"label":tile["label"] or "Lys der mangler at blive slukket", "section":tile["section"],
             "value":value, "unit":"", "lights":{"on":on if len(on) <= tile.get("name_limit", MAX_LIGHTS) else [],"unknown":unknown}}
 
+
+def light_group_status(tile, current):
+    states = [current.get(entity, {}).get("state") for entity in tile["entity_ids"]]
+    total, on, off = len(states), states.count("on"), states.count("off")
+    unknown = total - on - off
+    if not total:
+        return "unavailable", "Ingen lys valgt"
+    if unknown == total:
+        return "unavailable", "Lysene svarer ikke"
+    if not unknown and on == total:
+        return "on", f"Alle {total} tændt"
+    if not unknown and off == total:
+        return "off", f"Alle {total} slukket"
+    return ("unknown" if unknown else "mixed",
+            f"{on} af {total} tændt" + (f" · {unknown} uden forbindelse" if unknown else ""))
+
 def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
         geometry = {"size": tile["size"]} if "size" in tile else {}
         if tile.get("kind") == "lights":
-            item = {**lights_status(tile, current, label), **geometry}
-            if tile.get("group_control"):
-                item["control"] = "light_group"
-                if controls:
-                    item["slot"] = slot
+            tiles.append({**lights_status(tile, current, label), **geometry})
+            continue
+        if tile.get("kind") == "light_group":
+            state, status = light_group_status(tile, current)
+            item = {"label":tile["label"] or "Lysgruppe", "section":tile["section"], "unit":"",
+                    "value":status, "control":"light_group", "groupState":state, **geometry}
+            if controls and tile["entity_ids"]:
+                item["slot"] = slot
             tiles.append(item)
             continue
         row = current.get(tile["entity_id"], {})

@@ -49,7 +49,7 @@ function controls() {
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
-  const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind)||t.group_control===true);
+  const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press","light_group"].includes(t.kind));
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   quietSound.disabled = busy || !screensLoaded || !device.value;

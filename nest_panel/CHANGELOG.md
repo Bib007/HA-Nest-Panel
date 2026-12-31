@@ -1,3 +1,7 @@
+# 0.11.0-beta.8
+
+- Gør lysgruppen til sit eget kort med én pæreknap og samlet status. Eksisterende gruppevalg bevares.
+
 # 0.11.0-beta.7
 
 - Gør en lysoversigt til en lysgruppe med knapper til at tænde og slukke de valgte lamper samlet.
