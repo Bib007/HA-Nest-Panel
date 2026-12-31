@@ -179,7 +179,8 @@ const assert=require('node:assert/strict');
    await groupEditor.getByRole('checkbox',{name:'Testkontakt',exact:true}).check();
    const groupPreview=admin.getByRole('region',{name:'Forhåndsvisning'}).locator('.tile').filter({hasText:'Aftenlys'});
    await groupPreview.getByText('1 af 3 tændt',{exact:true}).waitFor();
-   assert.equal(await groupPreview.getByRole('button').count(),1);
+   assert.equal(await groupPreview.getByRole('button',{name:'Tænd Aftenlys',exact:true}).count(),1);
+   assert.equal(await groupPreview.getByRole('button',{name:'Indstil lysstyrke for Aftenlys',exact:true}).count(),1);
    assert.equal(await groupPreview.getByRole('list').count(),0);
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
@@ -490,7 +491,7 @@ const assert=require('node:assert/strict');
    await groupProps.getByLabel('Knapstørrelse i px for lysgruppe').press('Tab');
    await finalPreview.getByRole('button',{name:'Hjem',exact:true}).click();
    const groupPreviewTile=finalPreview.locator('.tile').filter({hasText:'Aftenlys'});
-   await groupPreviewTile.locator('button').waitFor();
+   await groupPreviewTile.locator('.light-action').waitFor();
    await admin.waitForFunction(()=>{
      const button=document.querySelector('#preview-cards .tile [aria-label$="Aftenlys"]');
      return button && getComputedStyle(button).width==='64px';
