@@ -18,6 +18,17 @@ jobs:
           cmp nest_panel/display.js cast_receiver/display.js
           cmp nest_panel/panel.css cast_receiver/panel.css
           node --test tests/test_cast.mjs
+      - name: Browser test with fictional data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nest-tests" --no-audit --no-fund playwright-core@1.58.2
+          python tests/panel_browser_fixture.py &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for i in 1 2 3 4 5; do
+            curl -fsS http://127.0.0.1:17843/builder.html >/dev/null 2>&1 && break
+            sleep 0.3
+          done
+          NODE_PATH="$RUNNER_TEMP/nest-tests/node_modules" CHROME_BIN="$(command -v google-chrome)" node tests/panel_browser.cjs
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
