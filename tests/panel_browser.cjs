@@ -493,7 +493,7 @@ const assert=require('node:assert/strict');
    const groupPreviewTile=finalPreview.locator('.tile').filter({hasText:'Aftenlys'});
    await groupPreviewTile.locator('.light-action').waitFor();
    await admin.waitForFunction(()=>{
-     const button=document.querySelector('#preview-cards .tile [aria-label$="Aftenlys"]');
+     const button=document.querySelector('#preview-cards .tile .light-action[aria-label$="Aftenlys"]');
      return button && getComputedStyle(button).width==='64px';
    });
    await admin.locator('#theme').selectOption('ocean');
