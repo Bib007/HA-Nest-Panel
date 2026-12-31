@@ -73,6 +73,57 @@ function graph(points) {
   box.append(caption);
   return box;
 }
+function expandGraph(tile, opener, theme) {
+  const box=document.createElement("dialog");
+  box.className="sensor-dialog";
+  box.dataset.theme=theme;
+  const heading=document.createElement("h2"), summary=document.createElement("p"), close=document.createElement("button");
+  heading.id="expanded-sensor-title";heading.textContent=tile.label;
+  box.setAttribute("aria-labelledby",heading.id);
+  summary.textContent=[tile.value,tile.unit].filter(Boolean).join(" ");
+  close.type="button";close.textContent="Luk graf";close.className="close-graph";
+  const header=document.createElement("header");header.append(heading,close);
+  const xStart=74,xEnd=605,yStart=28,yEnd=240;
+  const svg=document.createElementNS(svgNS,"svg");
+  svg.setAttribute("viewBox","0 0 640 290");
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","Sensorgraf med tidsskala og værdiskala");
+  function node(tag,attrs={},text) {
+    const n=document.createElementNS(svgNS,tag);
+    for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));
+    if(text!==undefined)n.textContent=text;
+    svg.append(n);
+    return n;
+  }
+  const numbers=tile.graph.map(p=>p[1]), low=Math.min(...numbers), high=Math.max(...numbers);
+  const pad=low===high?Math.max(0.1,Math.abs(low)*0.02):(high-low)*0.05;
+  const bottom=low-pad, top=high+pad;
+  const y=v=>yEnd-(v-bottom)/(top-bottom)*(yEnd-yStart);
+  const x=ratio=>xStart+(xEnd-xStart)*ratio;
+  const format=new Intl.NumberFormat("da-DK",{maximumSignificantDigits:5});
+  const end=Number.isFinite(tile.graphUntil)?tile.graphUntil*1000:null;
+  for(let i=0;i<4;i++){
+    const ratio=i/3, value=bottom+(top-bottom)*ratio;
+    node("line",{x1:xStart,x2:xEnd,y1:y(value),y2:y(value),class:"graph-grid"});
+    node("text",{x:xStart-9,y:y(value)+4,"text-anchor":"end",class:"graph-tick"},format.format(value));
+    const label=end===null?(i===3?"Nu":"−"+(6-i*2)+" t"):
+      new Date(end-(1-ratio)*21600000).toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"});
+    node("text",{x:x(ratio),y:yEnd+23,"text-anchor":"middle",class:"graph-tick"},label);
+  }
+  node("line",{x1:xStart,x2:xStart,y1:yStart,y2:yEnd,class:"graph-axis"});
+  node("line",{x1:xStart,x2:xEnd,y1:yEnd,y2:yEnd,class:"graph-axis"});
+  node("text",{x:xStart,y:18,class:"graph-tick"},tile.unit||"Værdi");
+  node("text",{x:xEnd,y:yEnd+43,"text-anchor":"end",class:"graph-tick"},"Tid");
+  node("polyline",{points:tile.graph.map(([u,v])=>x(u)+","+y(v)).join(" "),class:"graph-line"});
+  box.append(header,summary,svg);
+  function cleanup(){box.remove();if(opener.isConnected)opener.focus();}
+  close.onclick=()=>typeof box.close==="function"?box.close():cleanup();
+  box.addEventListener("close",cleanup,{once:true});
+  document.body.append(box);
+  if(typeof box.showModal==="function")box.showModal();
+  else box.setAttribute("open","");
+  close.focus();
+}
 function valid(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
     knownTheme(payload.theme) &&
@@ -90,6 +141,7 @@ function valid(payload) {
       (tile.icon === undefined || (["bulb","switch","fan","power"].includes(tile.icon) && tile.control === "toggle")) &&
       (tile.control === undefined || ["toggle","press"].includes(tile.control)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
+      (tile.graphUntil === undefined || (Number.isFinite(tile.graphUntil) && tile.graphUntil > 0 && tile.graphUntil < 8640000000000)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
         tile.graph.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) && point[0] >= 0 && point[0] <= 1))));
 }
@@ -182,7 +234,16 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
           card.append(warning);
         }
       }
-      if (tile.graph) card.append(graph(tile.graph));
+      if (tile.graph) {
+        card.append(graph(tile.graph));
+        if (tile.graph.length > 1) {
+          const expand=document.createElement("button");
+          expand.type="button";expand.className="expand-graph";expand.textContent="Forstør graf";
+          expand.setAttribute("aria-label","Forstør graf for "+tile.label);
+          expand.onclick=()=>expandGraph(tile,expand,frame.dataset.theme);
+          card.append(expand);
+        }
+      }
       return card;
     }));
     const controls = payload.tiles.filter(t=>t.control);

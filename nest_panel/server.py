@@ -119,12 +119,12 @@ def panel_can_control(panel):
 def graphs_for(panel):
     ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))
     if not ids:
-        return {}
+        return {}, None
     now = monotonic()
     with HISTORY_LOCK:
         cached = HISTORY_CACHE.get(ids)
         if cached and cached[0] > now:
-            return cached[1]
+            return cached[1:]
     end = datetime.now(timezone.utc)
     start = end - timedelta(hours=6)
     try:
@@ -136,11 +136,13 @@ def graphs_for(panel):
     with HISTORY_LOCK:
         if len(HISTORY_CACHE) >= 32:
             HISTORY_CACHE.clear()
-        HISTORY_CACHE[ids] = (now + (120 if result else 30), result)
-    return result
+        HISTORY_CACHE[ids] = (now + (120 if result else 30), result, end.timestamp())
+    return result, end.timestamp()
 
 def render_profile(panel, friendly_name, *, controls=False):
-    return display_payload(panel, available(), friendly_name, graphs_for(panel), controls=controls)
+    current = available()
+    history, until = graphs_for(panel)
+    return display_payload(panel, current, friendly_name, history, controls=controls, history_until=until)
 
 def screen_label(row, _entity):
     return str((row.get("attributes") or {}).get("friendly_name") or "Felt")[:120]

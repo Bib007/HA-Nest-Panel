@@ -116,7 +116,7 @@ def lights_status(tile, current, label):
     return {"label":tile["label"] or "Lys der mangler at blive slukket", "section":tile["section"],
             "value":value, "unit":"", "lights":{"on":on,"unknown":unknown}}
 
-def display_payload(profile, current, label, history=None, *, controls=False):
+def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
         geometry = {"size": tile["size"]} if "size" in tile else {}
@@ -134,6 +134,8 @@ def display_payload(profile, current, label, history=None, *, controls=False):
         }
         if tile.get("kind") == "graph":
             item["graph"] = (history or {}).get(tile["entity_id"], [])
+            if history_until is not None:
+                item["graphUntil"] = history_until
         if tile.get("kind") in ("toggle", "press"):
             item["control"] = tile["kind"]
             if tile["kind"] == "toggle":
