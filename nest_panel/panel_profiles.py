@@ -10,6 +10,7 @@ TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
 MAX_PANELS = 8
 MAX_TILES = 24
+MAX_LIGHTS = 48
 
 def clean_text(value, maximum, *, empty=False):
     if not isinstance(value, str):
@@ -34,6 +35,16 @@ def clean_panels(raw, entity_pattern):
         seen = set()
         result = []
         for tile in tiles:
+            if isinstance(tile, dict) and tile.get("kind") == "lights":
+                if tile.keys() != {"kind", "entity_ids", "section", "label"} or tile["section"] not in SECTIONS:
+                    raise ValueError("Invalid light overview")
+                entities = tile["entity_ids"]
+                if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
+                        any(not isinstance(e,str) or not e.startswith("light.") or not entity_pattern.fullmatch(e) for e in entities)):
+                    raise ValueError("Invalid light selection")
+                result.append({"kind":"lights", "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
+                               "label":clean_text(tile["label"],48,empty=True)})
+                continue
             if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
@@ -55,9 +66,36 @@ def clean_panels(raw, entity_pattern):
         panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result})
     return panels
 
+def tile_entities(tile):
+    return tile["entity_ids"] if tile.get("kind") == "lights" else (tile["entity_id"],)
+
+def lights_status(tile, current, label):
+    on, unknown = [], 0
+    for entity in tile["entity_ids"]:
+        row = current.get(entity, {})
+        state = row.get("state")
+        if state == "on":
+            on.append(label(row, entity))
+        elif state != "off":
+            unknown += 1
+    total = len(tile["entity_ids"])
+    if on:
+        value = f"{len(on)} lys mangler"
+    elif unknown:
+        value = "Ikke alle lys svarer"
+    elif total:
+        value = "Alle valgte lys er slukket"
+    else:
+        value = "Ingen lys valgt"
+    return {"label":tile["label"] or "Lys der mangler at blive slukket", "section":tile["section"],
+            "value":value, "unit":"", "lights":{"on":on,"unknown":unknown}}
+
 def display_payload(profile, current, label, history=None, *, controls=False):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
+        if tile.get("kind") == "lights":
+            tiles.append(lights_status(tile, current, label))
+            continue
         row = current.get(tile["entity_id"], {})
         attrs = row.get("attributes") or {}
         item = {

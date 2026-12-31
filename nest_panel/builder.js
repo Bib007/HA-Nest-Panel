@@ -56,6 +56,58 @@ function changed(rebuild=false) {
   dirty = true;
   if (rebuild) render(); else {get("save").disabled = busy || !token; renderPreview();}
 }
+function lightsEditor(tile,index,profile) {
+  const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select");
+  block.className="lights-editor";
+  function field(text,input){const label=document.createElement("label");label.append(text,input);return label;}
+  name.value=tile.label;name.maxLength=48;name.placeholder="Lys der mangler at blive slukket";
+  name.setAttribute("aria-label","Navn på lysoversigt");
+  name.oninput=()=>{tile.label=name.value;changed();};
+  section.replaceChildren(...sections.map(s=>new Option(s,s)));section.value=tile.section;
+  section.setAttribute("aria-label","Fane for lysoversigten");
+  section.onchange=()=>{tile.section=section.value;changed();};
+  name.disabled=section.disabled=busy;
+  const filter=document.createElement("input"), count=document.createElement("p"), list=document.createElement("div");
+  const selections=document.createElement("div");
+  filter.type="search";filter.placeholder="F.eks. stue";filter.disabled=busy;
+  list.className="lights-options";selections.className="light-picks";
+  const update=()=>{
+    count.textContent=tile.entity_ids.length+" valgt";
+    selections.replaceChildren(...tile.entity_ids.map(entity=>{
+      const b=document.createElement("button");b.type="button";b.textContent=nameFor(entity)+" ×";
+      b.setAttribute("aria-label","Fjern "+nameFor(entity)+" fra lysoversigten");
+      b.disabled=busy;
+      b.onclick=()=>{tile.entity_ids=tile.entity_ids.filter(e=>e!==entity);changed();update();filter.focus();};
+      return b;
+    }));
+    const parts=words(filter.value).split(/\s+/).filter(Boolean);
+    const all=catalog.filter(e=>e.entity_id.startsWith("light.") &&
+      parts.every(w=>words(e.name+" "+e.entity_id).includes(w)));
+    list.replaceChildren(...all.slice(0,24).map(entity=>{
+      const check=document.createElement("input");check.type="checkbox";
+      check.checked=tile.entity_ids.includes(entity.entity_id);check.disabled=busy || !check.checked && tile.entity_ids.length>=48;
+      check.onchange=()=>{
+        if (check.checked) tile.entity_ids.push(entity.entity_id);
+        else tile.entity_ids=tile.entity_ids.filter(e=>e!==entity.entity_id);
+        changed();update();
+        [...list.querySelectorAll("input")].find(input=>input.value===entity.entity_id)?.focus();
+      };
+      check.value=entity.entity_id;
+      return field(entity.name,check);
+    }));
+    if (!all.length || all.length>24) {
+      const note=document.createElement("small");
+      note.textContent=all.length?"Viser 24 af "+all.length+" lys. Søg for at indsnævre.":"Ingen lys matcher søgningen.";
+      list.append(note);
+    }
+  };
+  filter.oninput=update;update();
+  const heading=document.createElement("strong");heading.textContent="Lysoversigt";
+  const remove=document.createElement("button");remove.textContent="Fjern lysoversigt";remove.disabled=busy;
+  remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),field("Søg i lamper",filter),count,selections,list,remove);
+  return block;
+}
 function render() {
   const p = current();
   get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||"Nyt panel",row.id)));
@@ -63,10 +115,12 @@ function render() {
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";
   for (const id of ["profiles","name","theme","find","remove"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
+  get("add-lights").disabled = !p || p.tiles.length>=24 || busy;
   get("save").disabled = !token || busy || !dirty;
   get("open").hidden = !saved.has(active);
   get("open").href = "display.html?panel="+encodeURIComponent(active||"");
   get("items").replaceChildren(...(p?.tiles||[]).map((tile,index)=>{
+    if (tile.kind==="lights") return lightsEditor(tile,index,p);
     const row = document.createElement("div"), heading = document.createElement("strong");
     row.className="tile-row"; heading.textContent=nameFor(tile.entity_id);
     const label=document.createElement("input"), section=document.createElement("select"), kind=document.createElement("select");
@@ -116,8 +170,16 @@ get("name").oninput=e=>{
 };
 get("theme").onchange=e=>{current().theme=e.target.value;changed();};
 get("find").oninput=catalogView;
+get("add-lights").onclick=()=>{
+  const p=current();
+  if (!p || busy || p.tiles.length>=24) return;
+  p.tiles.push({kind:"lights",entity_ids:[],section:"Hjem",label:""});
+  changed(true);
+  [...get("items").querySelectorAll(".lights-editor input[type=search]")].at(-1)?.focus();
+};
 get("save").onclick=async()=>{
   if(profiles.some(p=>!p.name.trim())) return message("Giv hvert panel et navn.");
+  if(profiles.some(p=>p.tiles.some(t=>t.kind==="lights" && !t.entity_ids.length))) return message("Vælg mindst ét lys til hver lysoversigt.");
   busy=true;render();
   try {
     const result=await api("api/panels",{panels:profiles,revision});

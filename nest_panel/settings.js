@@ -2,7 +2,7 @@ const get = id=>document.getElementById(id);
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
-let csrf, enabled = false, busy = false, watch, savedPanels = [];
+let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
 const allow = get("allow-controls");
 const post = (path, body) => fetch(path,{method:"POST",cache:"no-store",
   headers:{"Content-Type":"application/json","X-Panel-CSRF":csrf},body:JSON.stringify(body)});
@@ -30,7 +30,8 @@ function controls() {
   allow.disabled = busy || !hasControls;
   get("make-link").disabled = !enabled || busy || !panels.value || !value;
   get("stop-link").disabled = !enabled || busy || !panels.value;
-  get("send-cast").disabled = get("make-link").disabled || !device.value;
+  device.disabled = !screensLoaded || busy;
+  get("send-cast").disabled = get("make-link").disabled || !screensLoaded || !device.value;
   get("save-cast").disabled = !value || !csrf;
 }
 function clear() {
@@ -87,11 +88,14 @@ get("stop-link").onclick = async () => {
 };
 get("refresh-screens").onclick = async () => {
   const previous = device.value;
-  device.replaceChildren(new Option("Vælg en skærm","")); controls();
+  screensLoaded = false;
+  device.replaceChildren(new Option("Indlæser skærme…","")); controls();
   get("refresh-screens").disabled = true;
   try {
     const result = await api("api/lan/devices");
     if (!result.available) { help.textContent = "Cast kræver DashCast-integrationen. Du kan stadig oprette et skærmlink."; return; }
+    device.replaceChildren(new Option("Vælg en ledig skærm",""));
+    screensLoaded = result.devices.some(screen=>screen.ready);
     for (const screen of result.devices) {
       const row = new Option(screen.name+(screen.ready?"":" (optaget eller offline)"),screen.id);
       row.disabled = !screen.ready;
@@ -100,11 +104,14 @@ get("refresh-screens").onclick = async () => {
     if ([...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
     help.textContent = result.devices.length ? "Vælg en ledig skærm." : "Der blev ikke fundet nogen Cast-skærme.";
   } catch { help.textContent = "Kunne ikke finde skærme i Home Assistant."; }
-  finally {get("refresh-screens").disabled = false; controls();}
+  finally {
+    if (!device.value && !screensLoaded) device.options[0].textContent = "Ingen ledige skærme";
+    get("refresh-screens").disabled = false; controls();
+  }
 };
 get("send-cast").onclick = async () => {
   const panel = panels.value, target = device.value, value = currentAddress();
-  if (!panel || !target || !value || busy) return;
+  if (!panel || !target || !value || !screensLoaded || busy) return;
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
     const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:allow.checked});

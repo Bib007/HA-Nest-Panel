@@ -36,6 +36,7 @@ def ha(path, data=None):
     return [{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
             {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":{"friendly_name":"Testlampe"}},
+            {"entity_id":"light.wall","state":"on","attributes":{"friendly_name":"Stue væg"}},
             {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
             {"entity_id":"sensor.test","state":value,"attributes":{"friendly_name":"Testtemperatur","unit_of_measurement":"°C"}}]
 server.ha = ha

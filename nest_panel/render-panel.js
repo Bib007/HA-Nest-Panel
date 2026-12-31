@@ -26,6 +26,9 @@ function valid(payload) {
       typeof tile.label === "string" && tile.label.length <= 120 &&
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
+      (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
+        tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
+        Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
       (tile.control === undefined || ["toggle","press"].includes(tile.control)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
@@ -72,6 +75,22 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
           finally { pending.delete(tile.slot); if (shown) render(shown); }
         };
         card.append(button);
+      }
+      if (tile.lights) {
+        card.classList.add("lights-card");
+        if (tile.lights.on.length) {
+          const names=document.createElement("ul");
+          names.setAttribute("aria-label","Lys der er tændt");
+          for (const name of tile.lights.on) {
+            const row=document.createElement("li");row.textContent=name;names.append(row);
+          }
+          card.append(names);
+        }
+        if (tile.lights.unknown) {
+          const warning=document.createElement("small");
+          warning.textContent=tile.lights.unknown+" uden forbindelse";
+          card.append(warning);
+        }
       }
       if (tile.graph) card.append(graph(tile.graph));
       return card;

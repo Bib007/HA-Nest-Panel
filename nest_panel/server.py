@@ -19,7 +19,7 @@ from lan_screen import ScreenHandler, ScreenSessions
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload
+from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
@@ -88,9 +88,11 @@ def perform_action(panel_id, slot, action, claim):
     if panel is None or slot >= len(panel["tiles"]):
         return 403
     tile = panel["tiles"][slot]
+    kind = tile.get("kind")
+    if kind not in ("toggle", "press"):
+        return 403
     entity = tile["entity_id"]
     domain = entity.split(".", 1)[0]
-    kind = tile.get("kind")
     if not ((kind == "toggle" and domain in TOGGLE_DOMAINS and action in ("turn_on", "turn_off")) or
             (kind == "press" and domain in BUTTON_DOMAINS and action == "press")):
         return 403
@@ -359,9 +361,9 @@ class Handler(BaseHTTPRequestHandler):
                     previous = stored_panels()
                     if data["revision"] != panel_revision(previous):
                         return self.reply(409, {"error": "Panels were changed elsewhere"})
-                    old = {t["entity_id"] for p in previous for t in p["tiles"]}
-                    if any(t["entity_id"] not in current and t["entity_id"] not in old
-                           for panel in panels for t in panel["tiles"]):
+                    old = {e for p in previous for t in p["tiles"] for e in tile_entities(t)}
+                    if any(e not in current and e not in old
+                           for panel in panels for t in panel["tiles"] for e in tile_entities(t)):
                         raise ValueError("Unknown entity")
                     persist_json(PROFILES, {"panels": panels})
                     current_profiles = {p["id"]: p for p in panels}
