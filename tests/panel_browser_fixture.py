@@ -19,7 +19,7 @@ def ha(path, data=None):
     if path == "services":
         return [{"domain":"dash_cast","services":{"load_url":{}}}]
     if path == "template":
-        return ["media_player.test_hub", "media_player.test_busy"]
+        return ["media_player.test_hub", "media_player.test_busy", "media_player.test_spare"]
     if path == "services/dash_cast/load_url":
         assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
         cast_file.write_text(data["url"])
@@ -36,8 +36,10 @@ def ha(path, data=None):
         return []
     value = state_file.read_text() if state_file.exists() else "21.2"
     return [{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
+            {"entity_id":"media_player.test_spare","state":"idle","attributes":{"friendly_name":"Anden skærm"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
             {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":{"friendly_name":"Testlampe"}},
+            {"entity_id":"switch.test","state":"off","attributes":{"friendly_name":"Testkontakt"}},
             {"entity_id":"light.wall","state":"on","attributes":{"friendly_name":"Stue væg"}},
             {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
             {"entity_id":"sensor.test","state":value,"attributes":{"friendly_name":"Testtemperatur","unit_of_measurement":"°C"}}]

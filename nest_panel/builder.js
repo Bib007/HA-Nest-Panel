@@ -145,7 +145,17 @@ function render() {
     kind.replaceChildren(...options);
     kind.value=tile.kind||"value";
     kind.disabled = busy || options.length===1;
-    kind.onchange=()=>{if(kind.value==="value")delete tile.kind;else tile.kind=kind.value;changed();};
+    kind.onchange=()=>{
+      if(kind.value==="value")delete tile.kind;else tile.kind=kind.value;
+      if(kind.value!=="toggle")delete tile.visual;
+      changed(true);
+    };
+    const icon=document.createElement("select");
+    icon.setAttribute("aria-label","Ikon for "+heading.textContent);
+    icon.replaceChildren(...[["","Automatisk"],["bulb","Pære"],["switch","Kontakt"],["fan","Ventilator"],["power","Tænd/sluk"]].map(([value,label])=>new Option(label,value)));
+    icon.value=tile.visual||"";
+    icon.disabled=busy;
+    icon.onchange=()=>{if(icon.value)tile.visual=icon.value;else delete tile.visual;changed();};
     label.disabled=section.disabled=busy;
     const field = (text,input)=>{const l=document.createElement("label");l.append(text,input);return l;};
     const button=(text,description,fn,disabled=false)=>{
@@ -153,6 +163,7 @@ function render() {
     };
     const move=offset=>{const j=index+offset;[p.tiles[index],p.tiles[j]]=[p.tiles[j],p.tiles[index]];changed(true);};
     row.append(heading,field("Visningsnavn",label),field("Fane",section),field("Korttype",kind),
+      ...(tile.kind==="toggle"?[field("Ikon",icon)]:[]),
       button("↑","Flyt op",()=>move(-1),index===0),button("↓","Flyt ned",()=>move(1),index===p.tiles.length-1),
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;

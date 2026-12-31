@@ -20,7 +20,7 @@ HTTP er ukrypteret. Brug ikke følsomme værdier, gæstenet, port forwarding ell
 ## Betjen lys og trykknapper fra skærmen
 
 1. Vælg et understøttet felt i **Panelbygger**. Sæt korttypen til **Tænd / sluk** for lys, kontakter, ventilatorer eller tænd/sluk-hjælpere, eller **Trykknap** for knapper og knaphjælpere. Gem.
-2. Vælg samme panel i **Indstillinger**. Markér **Tillad betjening fra denne skærm**, og start Cast eller opret et nyt skærmlink. Uden markering kan paneler stadig kun læses.
+2. Vælg samme panel i **Indstillinger**. Vælg en Cast-skærm, markér **Tillad betjening fra denne skærm**, og start Cast. Den aktuelle browser husker dit valg for netop panelet og skærmen. Ved almindelige skærmlinks skal du i stedet vælge **Tillad betjening via skærmlink** for det enkelte nye link. Uden markering kan skærmen kun vise data.
 3. Fjern adgangen igen med **Luk skærmlink**. Opret et nyt link, hvis du ændrer panelet, genstarter appen, eller linket udløber.
 
 Åbn ikke betjeningslinks på et gæstenet, og del dem ikke. HTTP er ikke krypteret. Brug kun enheder, du vil kunne styre fra netværket; en trykknap kan udløse en eksisterende Home Assistant-automation. Skærmen får kun adgang til at betjene de valgte kort, ikke andre enheder eller Home Assistant-administrationen. Betjening på en fysisk Nest Hub er endnu ikke verificeret.

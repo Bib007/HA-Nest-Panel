@@ -28,3 +28,17 @@ class GraphHistoryTest(unittest.TestCase):
             [{"entity_id":"sensor.private","state":"123","last_changed":"1970-01-01T00:00:15Z"}]
         ], ["sensor.test"], 0, 60)
         self.assertEqual(result, {"sensor.test":[[0.335,23.1],[0.5,24.5]]})
+
+    def test_toggle_icons_are_domain_specific_and_override_is_optional(self):
+        pattern = re.compile(r"(light|switch|fan|input_boolean)\.[a-z_]+")
+        item = {"entity_id":"switch.test","section":"Hjem","label":"Kontakt","kind":"toggle"}
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[item]}
+        parsed = clean_panels([profile],pattern)[0]
+        self.assertEqual(parsed,profile)
+        self.assertEqual(display_payload(parsed,{},lambda _,e:e)["tiles"][0]["icon"],"switch")
+        item["visual"] = "bulb"
+        parsed = clean_panels([profile],pattern)[0]
+        self.assertEqual(display_payload(parsed,{},lambda _,e:e)["tiles"][0]["icon"],"bulb")
+        item["kind"] = "value"
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)

@@ -1,3 +1,8 @@
+# 0.10.2 · testkandidat
+
+- Giv alle tænd/sluk-felter samme runde visning. Vælg et automatisk ikon, eller vælg eksempelvis pære til kontakter, der styrer lamper.
+- Husk betjeningsvalget for hvert panel og hver Cast-skærm i den aktuelle browser. Et almindeligt skærmlink kræver stadig et særskilt valg.
+
 # 0.10.1 · testkandidat
 
 - Vis «Tænder…» eller «Slukker…» med det samme. Læs derefter kun den valgte enhed, så bekræftelsen ikke venter på hele panelet.
