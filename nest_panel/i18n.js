@@ -12,7 +12,9 @@ function languageMenu() {
   if (!nav || nav.querySelector(".app-language")) return;
   const label = document.createElement("label"), select = document.createElement("select"), status = document.createElement("span");
   label.className = "app-language";
-  label.append(t("Sprog","Language"), select, status);
+  const caption = t("Sprog","Language");
+  select.setAttribute("aria-label",caption);
+  label.append(caption, select, status);
   select.append(new Option("English","en"), new Option("Dansk","da"));
   select.value = language();
   status.setAttribute("role","status");
