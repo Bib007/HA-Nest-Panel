@@ -182,6 +182,16 @@ function lightsEditor(tile,index,profile) {
   section.replaceChildren(...sections.map(s=>new Option(s,s)));section.value=tile.section;
   section.setAttribute("aria-label","Fane for lysoversigten");
   section.onchange=()=>{tile.section=section.value;changed();};
+  const limit=document.createElement("input"), hint=document.createElement("small");
+  limit.type="number";limit.min="0";limit.max="48";limit.step="1";
+  limit.value=String(tile.name_limit ?? 48);limit.disabled=busy;
+  limit.onchange=()=>{
+    const n=limit.valueAsNumber;
+    if(!Number.isInteger(n) || n<0 || n>48){limit.value=String(tile.name_limit ?? 48);return;}
+    if(n===48)delete tile.name_limit;else tile.name_limit=n;
+    changed();
+  };
+  hint.textContent="Er flere lys tændt, vises kun antallet. Brug 0 for altid at skjule navnene.";
   name.disabled=section.disabled=busy;
   const filter=document.createElement("input"), count=document.createElement("p"), list=document.createElement("div");
   const selections=document.createElement("div");
@@ -221,7 +231,7 @@ function lightsEditor(tile,index,profile) {
   const heading=document.createElement("strong");heading.textContent="Lysoversigt";
   const remove=document.createElement("button");remove.textContent="Fjern lysoversigt";remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,"lysoversigten"),field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,"lysoversigten"),remove);
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,"lysoversigten"),field("Vis navne ved højst så mange tændte lys",limit),hint,field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,"lysoversigten"),remove);
   return block;
 }
 function scheduleView(p) {

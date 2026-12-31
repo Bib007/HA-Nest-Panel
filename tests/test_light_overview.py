@@ -28,6 +28,22 @@ class LightOverviewTest(unittest.TestCase):
         self.assertEqual(self.render()["value"],"Ikke alle lys svarer")
         self.current[self.ids[4]] = {"state":"off"}
         self.assertEqual(self.render()["value"],"Alle valgte lys er slukket")
+    def test_name_limit_preserves_count_and_unavailable_warning(self):
+        self.current[self.ids[0]] = {"state":"on","name":"Stue"}
+        self.current[self.ids[1]] = {"state":"on","name":"Køkken"}
+        self.current[self.ids[2]] = {"state":"unavailable"}
+        self.tile["name_limit"] = 2
+        self.assertEqual(self.render()["lights"],{"on":["Stue","Køkken"],"unknown":1})
+        for limit in (1, 0):
+            self.tile["name_limit"] = limit
+            tile = self.render()
+            self.assertEqual(tile["value"],"2 lys mangler")
+            self.assertEqual(tile["lights"],{"on":[],"unknown":1})
+        for limit in (-1, 49, True, 1.5):
+            self.tile["name_limit"] = limit
+            with self.assertRaises(ValueError):
+                self.render()
+
     def test_duplicate_lights_are_counted_once_and_other_domains_rejected(self):
         self.current[self.ids[0]] = {"state":"on","name":"Stue væg"}
         self.tile["entity_ids"] += [self.ids[0]]

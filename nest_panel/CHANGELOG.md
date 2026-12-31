@@ -1,6 +1,7 @@
 # 0.11.0-beta.5
 
 - Tilføj frivillig automatisk genforbindelse til en ledig Cast-skærm med valgfri stilleperiode. Den ændrer ikke lydstyrken.
+- Lad lysoversigten vise kun antal, når flere end det valgte antal lys er tændt. Manglende svar vises stadig.
 
 # 0.11.0-beta.4
 

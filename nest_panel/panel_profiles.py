@@ -58,14 +58,18 @@ def clean_panels(raw, entity_pattern):
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
             if isinstance(tile, dict) and tile.get("kind") == "lights":
-                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size"} or tile["section"] not in SECTIONS:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit"} or tile["section"] not in SECTIONS:
                     raise ValueError("Invalid light overview")
                 entities = tile["entity_ids"]
                 if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
                         any(not isinstance(e,str) or not e.startswith("light.") or not entity_pattern.fullmatch(e) for e in entities)):
                     raise ValueError("Invalid light selection")
+                name_limit = tile.get("name_limit", MAX_LIGHTS)
+                if type(name_limit) is not int or not 0 <= name_limit <= MAX_LIGHTS:
+                    raise ValueError("Invalid light name limit")
                 result.append({"kind":"lights", "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
-                               "label":clean_text(tile["label"],48,empty=True), **geometry})
+                               "label":clean_text(tile["label"],48,empty=True), **geometry,
+                               **({"name_limit":name_limit} if name_limit != MAX_LIGHTS else {})})
                 continue
             if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size"}:
                 raise ValueError("Invalid tile")
@@ -114,7 +118,7 @@ def lights_status(tile, current, label):
     else:
         value = "Ingen lys valgt"
     return {"label":tile["label"] or "Lys der mangler at blive slukket", "section":tile["section"],
-            "value":value, "unit":"", "lights":{"on":on,"unknown":unknown}}
+            "value":value, "unit":"", "lights":{"on":on if len(on) <= tile.get("name_limit", MAX_LIGHTS) else [],"unknown":unknown}}
 
 def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
     tiles = []
