@@ -28,3 +28,5 @@ body[data-theme=day] nav button[aria-pressed=true],.screen-preview[data-theme=da
 .bulk-off{min-height:44px;margin-top:12px;border-color:#a98261}.sensor-dialog ul{max-height:36vh;overflow:auto;padding-left:22px}.sensor-dialog .bar button{min-height:44px}
 
 .beta-badge{align-self:center;display:inline-block;font:700 .72rem/1.2 system-ui;letter-spacing:.11em;border:1px solid currentColor;border-radius:20px;padding:4px 8px;color:var(--accent);white-space:nowrap}
+
+.beta-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;padding:8px 12px;border:1px solid currentColor;border-radius:10px;color:var(--accent);font-size:.875rem}.beta-strip strong{font-size:1rem}

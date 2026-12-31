@@ -1,6 +1,7 @@
 # 0.11.0-beta.6
 
 - Vælg dæmpet Cast-start for den valgte skærm og genforbindelser. Lydstyrken sænkes kort uden at slå lydløs fra.
+- Markér testudgaven tydeligt i appbutikken, panelbyggeren og indstillingerne.
 
 # 0.11.0-beta.5
 

@@ -1,7 +1,7 @@
 name: Nest Panel Beta
 version: '0.11.0-beta.6'
 slug: nest_panel
-description: Build lightweight Home Assistant panels for local screens
+description: BETA test channel for lightweight Home Assistant panels
 arch:
   - amd64
   - aarch64
