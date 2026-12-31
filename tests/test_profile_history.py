@@ -55,3 +55,17 @@ class GraphHistoryTest(unittest.TestCase):
         profile["layout"]["columns"] = True
         with self.assertRaises(ValueError):
             clean_panels([profile],pattern)
+
+    def test_schedule_is_sorted_and_rejects_duplicate_or_invalid_times(self):
+        pattern = re.compile(r"light\.[a-z_]+")
+        item = {"entity_id":"light.test","section":"Hjem","label":"Lys"}
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[item],
+                   "schedule":[{"at":"22:00","theme":"dim"},{"at":"07:00","theme":"day"}]}
+        parsed = clean_panels([profile],pattern)[0]
+        self.assertEqual(display_payload(parsed,{},lambda _,e:e)["schedule"][0],{"at":"07:00","theme":"day"})
+        profile["schedule"][0]["at"] = "07:00"
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)
+        profile["schedule"][0]["at"] = "24:00"
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)

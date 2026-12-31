@@ -5,10 +5,15 @@
 <div class="split"><section class="box" aria-label="Rediger panel">
 <div class="bar"><label for="profiles">Gemt panel <select id="profiles"></select></label><button id="new" disabled>Nyt panel</button><button id="remove" disabled>Fjern panel fra kladden</button></div>
 <label for="name">Panelnavn <input id="name" maxlength="40" placeholder="F.eks. Køkken"></label>
-<label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option></select></label>
+<label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option><option value="day">Dagslys</option><option value="forest">Skov</option><option value="dim">Dæmpet</option></select></label>
 <fieldset class="layout-options"><legend>Skærmlayout</legend>
 <label for="columns">Kort i bredden</label><select id="columns"><option value="0">Automatisk</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
 <label for="gap">Afstand mellem kort</label><select id="gap"><option value="compact">Tæt</option><option value="normal">Normal</option><option value="spacious">Luftig</option></select>
+</fieldset>
+<fieldset id="theme-schedule"><legend>Design i løbet af døgnet</legend>
+<p>Uden et skema bruges temaet ovenfor. Med et skema gælder sidst startede tema, også over midnat. Skærmens lokale tid bruges.</p>
+<div id="schedule-rows"></div><button id="add-schedule" type="button" disabled>Tilføj tidspunkt</button>
+<label for="theme-preview-time">Prøv design ved klokkeslæt (kun preview)</label><input id="theme-preview-time" type="time">
 </fieldset><div class="field-picker"><h2>1. Tilføj felter</h2><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button>
 <label for="find">Søg efter navn eller entitet <input type="search" id="find" placeholder="F.eks. temperatur, køkken eller lys"></label>
 <p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></div>

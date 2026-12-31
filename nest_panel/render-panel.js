@@ -1,4 +1,19 @@
 export const sections = ["Hjem","Lys","Klima","Energi","Musik","Mere"];
+export const themes = {warm:"Varmt mørkt",night:"Nat",day:"Dagslys",forest:"Skov",dim:"Dæmpet"};
+const knownTheme = name => Object.prototype.hasOwnProperty.call(themes,name);
+const minutesOf = at => Number(at.slice(0,2))*60+Number(at.slice(3,5));
+export function themeAt(payload, minutes) {
+  if (minutes === undefined) { const now=new Date(); minutes=now.getHours()*60+now.getMinutes(); }
+  const entries = payload.schedule;
+  if (!entries?.length) return payload.theme;
+  let previous, last;
+  for (const entry of entries) {
+    const at = minutesOf(entry.at);
+    if (!last || at>last.at) last={at,theme:entry.theme};
+    if (at<=minutes && (!previous || at>previous.at)) previous={at,theme:entry.theme};
+  }
+  return (previous||last).theme;
+}
 const svgNS = "http://www.w3.org/2000/svg";
 function bulb(lit) {
   const icon = document.createElementNS(svgNS,"svg");
@@ -60,7 +75,9 @@ function graph(points) {
 }
 function valid(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
-    ["warm","night"].includes(payload.theme) &&
+    knownTheme(payload.theme) &&
+    (payload.schedule === undefined || (Array.isArray(payload.schedule) && payload.schedule.length <= 4 &&
+      payload.schedule.every(row => row && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(row.at) && knownTheme(row.theme)))) &&
     (payload.layout === undefined || (payload.layout && [0,2,3,4].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
     payload.tiles.every(tile => tile && sections.includes(tile.section) &&
       typeof tile.label === "string" && tile.label.length <= 120 &&
@@ -79,10 +96,12 @@ function valid(payload) {
 export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
   let active, shown;
   const pending = new Map();
-  function render(payload) {
+  let previewMinutes;
+  function render(payload, minutes) {
     if (!valid(payload)) return false;
     shown = payload;
-    frame.dataset.theme = payload.theme;
+    if (arguments.length > 1) previewMinutes = minutes;
+    frame.dataset.theme = themeAt(payload,previewMinutes);
     title.textContent = payload.name;
     cards.dataset.columns = String(payload.layout?.columns || 0);
     cards.dataset.gap = payload.layout?.gap || "normal";

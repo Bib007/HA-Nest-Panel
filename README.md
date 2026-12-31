@@ -1,6 +1,6 @@
 # HA Nest Panel
 
-Build lightweight Home Assistant panels for a Nest Hub or a local browser. Create one panel per room or screen, search entities, add value or graph tiles, and preview the real layout before saving. The app does not change your Home Assistant dashboards.
+Build lightweight Home Assistant panels for a Nest Hub or a local browser. Create one panel per room or screen, search entities, arrange cards, choose up to four columns and schedule themes by time of day. Preview the actual layout before saving. The app does not change your Home Assistant dashboards.
 
 ## Setup
 

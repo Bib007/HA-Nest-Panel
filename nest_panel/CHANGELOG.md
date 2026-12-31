@@ -1,3 +1,9 @@
+# 0.11.0-beta.1
+
+- Vælg to, tre eller fire kort i bredden, afstand og kortbredder. Flyt kort inden for fanerne med træk og slip eller piletaster.
+- Tilføj designene Dagslys, Skov og Dæmpet. Planlæg op til fire daglige designskift i skærmens lokale tid, og forhåndsvis dem ved et valgt klokkeslæt.
+- Eksisterende paneler beholder deres layout og design, hvis der ikke vælges noget nyt.
+
 # 0.10.2 · testkandidat
 
 - Giv alle tænd/sluk-felter samme runde visning. Vælg et automatisk ikon, eller vælg eksempelvis pære til kontakter, der styrer lamper.

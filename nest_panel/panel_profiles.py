@@ -5,7 +5,8 @@ from datetime import datetime
 
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
-THEMES = ("warm", "night")
+THEMES = ("warm", "night", "day", "forest", "dim")
+CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
 TOGGLE_ICONS = {"light": "bulb", "switch": "switch", "fan": "fan", "input_boolean": "power"}
@@ -29,7 +30,7 @@ def clean_panels(raw, entity_pattern):
         raise ValueError("Invalid profiles")
     panels, ids = [], set()
     for profile in raw:
-        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout"}:
+        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout", "schedule"}:
             raise ValueError("Invalid profile")
         slug, theme, tiles = (profile[k] for k in ("id", "theme", "tiles"))
         if (not isinstance(slug, str) or not PANEL_ID.fullmatch(slug) or slug in ids
@@ -40,6 +41,14 @@ def clean_panels(raw, entity_pattern):
                 or type(layout["columns"]) is not int or layout["columns"] not in LAYOUT_COLUMNS
                 or layout["gap"] not in LAYOUT_GAPS):
             raise ValueError("Invalid panel layout")
+        schedule = profile.get("schedule", [])
+        if (not isinstance(schedule, list) or len(schedule) > 4
+                or any(not isinstance(row, dict) or row.keys() != {"at", "theme"}
+                       or not isinstance(row["at"], str) or not CLOCK_TIME.fullmatch(row["at"])
+                       or row["theme"] not in THEMES for row in schedule)):
+            raise ValueError("Invalid theme schedule")
+        if len({row["at"] for row in schedule}) != len(schedule):
+            raise ValueError("Duplicate schedule times")
         ids.add(slug)
         seen = set()
         result = []
@@ -80,7 +89,7 @@ def clean_panels(raw, entity_pattern):
             if "visual" in tile:
                 item["visual"] = tile["visual"]
             result.append(item)
-        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"layout": layout} if layout else {})})
+        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"layout": layout} if layout else {}), **({"schedule": sorted(schedule, key=lambda row: row["at"])} if schedule else {})})
     return panels
 
 def tile_entities(tile):
@@ -133,7 +142,7 @@ def display_payload(profile, current, label, history=None, *, controls=False):
                 item["slot"] = slot
         tiles.append(item)
     # Wire data contains no entity IDs, internal URLs, tokens or control grants.
-    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"layout": profile["layout"]} if "layout" in profile else {})}
+    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"layout": profile["layout"]} if "layout" in profile else {}), **({"schedule": profile["schedule"]} if "schedule" in profile else {})}
 
 def compact_history(groups, ids, start, end):
     """Use 30 equal time buckets, with one observed finite value per bucket."""

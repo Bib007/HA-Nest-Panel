@@ -1,4 +1,4 @@
-import {createPanelRenderer, sections} from "./render-panel.js";
+import {createPanelRenderer, sections, themes, themeAt} from "./render-panel.js";
 const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
@@ -20,12 +20,19 @@ function renderPreview() {
   const p = current(), request = ++previewRequest;
   clearTimeout(timer);
   if (!p) {preview({version:1,name:"Nyt panel",theme:"warm",tiles:[]}); return;}
-  get("preview-frame").dataset.theme = p.theme;
+  const time = get("theme-preview-time").value;
+  const minute = time ? Number(time.slice(0,2))*60+Number(time.slice(3,5)) : undefined;
+  get("preview-frame").dataset.theme = p.schedule?.every(row=>row.at) ? themeAt(p,minute) : p.theme;
   get("preview-title").textContent = p.name || "Nyt panel";
   timer = setTimeout(async () => {
     try {
-      const result = await api("api/preview",{panel:{...p,name:p.name.trim() || "Nyt panel"}});
-      if (request === previewRequest) preview(result);
+      const previewPanel={...p,name:p.name.trim() || "Nyt panel"};
+      if (previewPanel.schedule) {
+        const times=new Set();
+        previewPanel.schedule=previewPanel.schedule.filter(row=>row.at && !times.has(row.at) && times.add(row.at));
+      }
+      const result = await api("api/preview",{panel:previewPanel});
+      if (request === previewRequest) preview(result,minute);
     } catch { if (request===previewRequest) get("preview-status").textContent="Preview kunne ikke opdateres."; }
   },180);
 }
@@ -168,6 +175,23 @@ function lightsEditor(tile,index,profile) {
   block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,"lysoversigten"),field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,"lysoversigten"),remove);
   return block;
 }
+function scheduleView(p) {
+  const rows=p?.schedule||[];
+  get("add-schedule").disabled=!p||busy||rows.length>=4;
+  get("theme-preview-time").disabled=!p||busy;
+  get("schedule-rows").replaceChildren(...rows.map((entry,i)=>{
+    const row=document.createElement("div"), time=document.createElement("input"), theme=document.createElement("select"), remove=document.createElement("button");
+    row.className="schedule-row";
+    time.type="time";time.value=entry.at;time.disabled=busy;
+    time.setAttribute("aria-label","Starttid "+(i+1));time.oninput=()=>{entry.at=time.value;changed();};
+    theme.replaceChildren(...Object.entries(themes).map(([v,n])=>new Option(n,v)));
+    theme.value=entry.theme;theme.disabled=busy;theme.setAttribute("aria-label","Design fra tidspunkt "+(i+1));
+    theme.onchange=()=>{entry.theme=theme.value;changed();};
+    remove.type="button";remove.textContent="Fjern tidspunkt";remove.disabled=busy;
+    remove.onclick=()=>{rows.splice(i,1);if(!rows.length)delete p.schedule;changed(true);};
+    row.append(time,theme,remove);return row;
+  }));
+}
 function render() {
   const p = current();
   get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||"Nyt panel",row.id)));
@@ -228,7 +252,7 @@ function render() {
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
   }));
-  catalogView(); renderPreview();
+  scheduleView(p); catalogView(); renderPreview();
 }
 get("profiles").onchange=e=>{active=e.target.value; render();};
 get("new").onclick=()=>{
@@ -246,6 +270,14 @@ function applyLayout(){
   if (!columns && gap==="normal")delete p.layout;else p.layout={columns,gap};
   changed();
 }
+get("theme-preview-time").oninput=renderPreview;
+get("add-schedule").onclick=()=>{
+  const p=current(); if(!p||busy)return;
+  p.schedule ??= [];
+  if(p.schedule.length>=4)return;
+  const time=["07:00","21:00","12:00","18:00"].find(at=>!p.schedule.some(row=>row.at===at));
+  p.schedule.push({at:time,theme:p.schedule.length?"dim":"day"});changed(true);
+};
 get("columns").onchange=applyLayout;get("gap").onchange=applyLayout;
 get("find").oninput=catalogView;
 get("add-lights").onclick=()=>{
@@ -257,6 +289,7 @@ get("add-lights").onclick=()=>{
 };
 get("save").onclick=async()=>{
   if(profiles.some(p=>!p.name.trim())) return message("Giv hvert panel et navn.");
+  if(profiles.some(p=>p.schedule && (p.schedule.some(row=>!row.at)||new Set(p.schedule.map(row=>row.at)).size!==p.schedule.length))) return message("Brug et gyldigt og forskelligt klokkeslæt til hvert tema.");
   if(profiles.some(p=>p.tiles.some(t=>t.kind==="lights" && !t.entity_ids.length))) return message("Vælg mindst ét lys til hver lysoversigt.");
   busy=true;render();
   try {

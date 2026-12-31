@@ -1,10 +1,14 @@
-import {createPanelRenderer} from "./render-panel.js";
+import {createPanelRenderer, themeAt} from "./render-panel.js";
 const get = id => document.getElementById(id);
-const clock = () => {get("clock").textContent = new Date().toLocaleTimeString("da-DK", {hour:"2-digit", minute:"2-digit"});};
-clock(); setInterval(clock, 1000);
 
 const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction});
 let last = false, reload, snapshot, changes = 0, waiting = 0, fullAbort;
+const clock = () => {
+  const now=new Date();
+  get("clock").textContent=now.toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"});
+  if (snapshot) document.body.dataset.theme=themeAt(snapshot,now.getHours()*60+now.getMinutes());
+};
+clock(); setInterval(clock,1000);
 // Reopening a renewed link may only change the fragment in the current document.
 window.addEventListener("hashchange", () => location.reload());
 const key = new URLSearchParams(location.hash.slice(1)).get("screen");
