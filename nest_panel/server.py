@@ -21,7 +21,7 @@ from quiet_cast import quiet_cast
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status, level_for
+from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status, level_for, THEMES, clean_text
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
@@ -196,12 +196,51 @@ def off_settings():
             and isinstance(ids, list) and len(ids) <= 48
             and all(isinstance(e, str) and e.startswith("light.") and ENTITY.fullmatch(e) for e in ids)}
 
+def night_ids(ids, prefix):
+    if (not isinstance(ids,list) or len(ids)>48 or any(not isinstance(e,str) or not e.startswith(prefix)
+                                                       or not ENTITY.fullmatch(e) for e in ids)):
+        raise ValueError("Invalid Godnat entities")
+    return list(dict.fromkeys(ids))
+
+def clean_night(plan):
+    common = {"mode","note","theme","sensors"}
+    mode = plan.get("mode") if isinstance(plan,dict) else None
+    if mode not in ("lights","custom","automation","notice"):
+        raise ValueError("Invalid Godnat mode")
+    extra = {"automation","name"} if mode == "automation" else {"light_ids"} if mode == "custom" else set()
+    if not extra <= plan.keys() <= common | extra:
+        raise ValueError("Invalid Godnat fields")
+    clean = {"mode":mode}
+    if mode == "custom":
+        clean["light_ids"] = night_ids(plan["light_ids"],"light.")
+        if not clean["light_ids"]:
+            raise ValueError("No Godnat lights")
+    if mode == "automation":
+        if not isinstance(plan["automation"],str) or not AUTOMATION.fullmatch(plan["automation"]):
+            raise ValueError("Invalid Godnat automation")
+        clean.update(automation=plan["automation"],name=clean_text(plan["name"],120))
+    note = clean_text(plan.get("note",""),180,empty=True)
+    theme = plan.get("theme","")
+    sensors = night_ids(plan.get("sensors",[]),"binary_sensor.")
+    if theme and theme not in THEMES:
+        raise ValueError("Invalid Godnat theme")
+    if note:
+        clean["note"]=note
+    if theme:
+        clean["theme"]=theme
+    if sensors:
+        clean["sensors"]=sensors
+    return clean
+
 def night_settings():
-    settings = read_json(NIGHT_SETTINGS)
-    return {p: v for p, v in settings.items() if PANEL_ID.fullmatch(p) and isinstance(v,dict) and
-            (v == {"mode":"lights"} or (v.keys() == {"mode","automation","name"} and v.get("mode") == "automation"
-             and isinstance(v["automation"],str) and AUTOMATION.fullmatch(v["automation"])
-             and isinstance(v["name"],str) and len(v["name"]) <= 120))}
+    settings = {}
+    for panel, raw in read_json(NIGHT_SETTINGS).items():
+        if PANEL_ID.fullmatch(panel):
+            try:
+                settings[panel]=clean_night(raw)
+            except ValueError:
+                continue
+    return settings
 
 def night_choices():
     return [{"id":row["entity_id"], "name":label(row,row["entity_id"])}
@@ -214,6 +253,13 @@ def perform_night(panel_id, claim):
         return 403, 0
     if plan["mode"] == "lights":
         return perform_lights_off(panel_id, claim)
+    if plan["mode"] in ("custom","notice"):
+        if not claim():
+            return 429, 0
+        ids = plan.get("light_ids",[])
+        if ids:
+            ha("services/light/turn_off", {"entity_id":ids})
+        return 200,len(ids)
     entity = plan["automation"]
     current = ha("states/" + entity)
     if not isinstance(current,dict) or current.get("state") != "on":
@@ -233,8 +279,15 @@ def display_for(panel_id, *, controls=False):
     if ids:
         result["lightsOff"] = [screen_label(current.get(e,{}), e) for e in ids]
     plan = night_settings().get(panel_id) if controls else None
-    if plan and (ids or plan["mode"] == "automation"):
-        result["night"] = {"mode":plan["mode"],"names":result.get("lightsOff",[]) if plan["mode"]=="lights" else [plan["name"]]}
+    if plan and (plan["mode"]!="lights" or ids):
+        mode=plan["mode"]
+        names = [plan["name"]] if mode=="automation" else result.get("lightsOff",[]) if mode=="lights" else [
+            screen_label(current.get(e,{}),e) for e in plan.get("light_ids",[])]
+        statuses=[{"name":screen_label(current.get(e,{}),e),
+                   "state":"open" if current.get(e,{}).get("state")=="on" else "unknown"}
+                  for e in plan.get("sensors",[]) if current.get(e,{}).get("state")!="off"]
+        result["night"]={"mode":mode,"names":names,**{key:plan[key] for key in ("note","theme") if key in plan},
+                         **({"contacts":statuses} if plan.get("sensors") else {})}
     return result
 
 def perform_lights_off(panel_id, claim):
@@ -309,7 +362,7 @@ def perform_level(panel_id, slot, value, claim):
     return 204
 
 def panel_can_control(panel):
-    return bool(off_settings().get(panel["id"])) or night_settings().get(panel["id"],{}).get("mode") == "automation" or any(t.get("kind") in ("toggle", "press") or (t.get("kind") == "light_group" and t["entity_ids"]) for t in panel["tiles"])
+    return bool(off_settings().get(panel["id"])) or night_settings().get(panel["id"],{}).get("mode") in ("automation","notice","custom") or any(t.get("kind") in ("toggle", "press") or (t.get("kind") == "light_group" and t["entity_ids"]) for t in panel["tiles"])
 
 def graphs_for(panel):
     ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))
@@ -507,13 +560,15 @@ class Handler(BaseHTTPRequestHandler):
                 panel = clean_panels([data["panel"]], ENTITY)[0]
                 return self.reply(200, render_profile(panel, label))
             if self.path == "/api/lan/night":
-                if data.keys() != {"panel","mode","automation"} or not isinstance(data["panel"],str) or not PANEL_ID.fullmatch(data["panel"]):
+                if not {"panel","mode","automation"} <= data.keys() <= {"panel","mode","automation","light_ids","note","theme","sensors"} or not isinstance(data["panel"],str) or not PANEL_ID.fullmatch(data["panel"]):
                     raise ValueError("Invalid night plan")
                 panel = data["panel"]
                 mode = data["mode"]
-                if mode not in ("off","lights","automation"):
+                if mode not in ("off","lights","custom","automation","notice"):
                     raise ValueError("Invalid night mode")
-                selected = {"mode":mode} if mode != "off" else None
+                selected = {k:data[k] for k in ("mode","note","theme","sensors") if k in data} if mode != "off" else None
+                if mode=="custom":
+                    selected["light_ids"]=data.get("light_ids",[])
                 if mode == "automation":
                     entity = data["automation"]
                     if not isinstance(entity,str) or not AUTOMATION.fullmatch(entity):
@@ -521,7 +576,14 @@ class Handler(BaseHTTPRequestHandler):
                     option = next((item for item in night_choices() if item["id"] == entity),None)
                     if option is None:
                         return self.reply(404, {"error":"Automation not found"})
-                    selected = {"mode":mode,"automation":entity,"name":option["name"]}
+                    selected.update(automation=entity,name=option["name"])
+                if selected:
+                    selected=clean_night(selected)
+                    ids=selected.get("light_ids",[])+selected.get("sensors",[])
+                    if ids:
+                        visible=available()
+                        if any(e not in visible for e in ids):
+                            return self.reply(404, {"error":"Godnat entity not found"})
                 with PROFILE_LOCK:
                     if not any(p["id"] == panel for p in stored_panels()):
                         return self.reply(404, {"error":"Panel not found"})

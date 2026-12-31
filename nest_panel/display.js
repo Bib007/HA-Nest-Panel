@@ -1,10 +1,20 @@
-import {createPanelRenderer, themeAt, updatePanelClock, nightClockActive} from "./render-panel.js";
+import {createPanelRenderer, themeAt, themes, updatePanelClock, nightClockActive} from "./render-panel.js";
 const get = id => document.getElementById(id);
 
 const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction,performLevel:sendLevel,performPanel:action=>confirmPanelAction(action==="night")});
 let last = false, reload, snapshot, changes = 0, waiting = 0, fullAbort;
 const sleepScreen=get("sleep-screen"), panelContent=get("panel-content"), countdown=get("sleep-countdown");
-let awakeUntil=0, wasNight=false;
+let awakeUntil=0, wasNight=false, goodnightTheme, goodnightUntil=0;
+function nextThemeChange(now,rows){
+  let next=Infinity;
+  for(const row of rows||[]){
+    const [hour,minute]=row.at.split(":").map(Number), date=new Date(now);
+    date.setHours(hour,minute,0,0);
+    if(date<=now)date.setDate(date.getDate()+1);
+    next=Math.min(next,date.getTime());
+  }
+  return next;
+}
 function syncNight(now){
   const config=snapshot?.clock?.night;
   const night=nightClockActive(config,now);
@@ -31,7 +41,8 @@ panelContent.addEventListener("keydown",keepAwake);
 const clock = () => {
   const now=new Date();
   updatePanelClock(get("clock"),now,snapshot?.clock?.style||"digital");
-  if (snapshot) document.body.dataset.theme=themeAt(snapshot,now.getHours()*60+now.getMinutes());
+  if (snapshot) document.body.dataset.theme=goodnightTheme&&now.getTime()<goodnightUntil?goodnightTheme:
+    themeAt(snapshot,now.getHours()*60+now.getMinutes());
   syncNight(now);
 };
 clock(); setInterval(clock,1000);
@@ -102,7 +113,7 @@ let offDialog;
 const lightsOff = get("lights-off"), nightAction=get("night-action");
 const validNames=names=>Array.isArray(names)&&names.length>0&&names.length<=48&&names.every(name=>typeof name==="string"&&name.length<=120);
 function canPanelAction(night){
-  return local && (night ? ["lights","automation"].includes(snapshot?.night?.mode)&&validNames(snapshot?.night?.names) :
+  return local && (night ? snapshot?.night?.mode==="notice" || ["lights","automation","custom"].includes(snapshot?.night?.mode)&&validNames(snapshot?.night?.names) :
     validNames(snapshot?.lightsOff));
 }
 function updateOffButton(){
@@ -112,11 +123,21 @@ function updateOffButton(){
 function confirmPanelAction(night=false) {
   if(!canPanelAction(night)||offDialog)return;
   const button=document.activeElement;
-  const mode=night?snapshot.night.mode:"lights", names=night?snapshot.night.names:snapshot.lightsOff;
+  const plan=night?snapshot.night:null;
+  const mode=plan?.mode||"lights", names=plan?.names||snapshot.lightsOff||[];
+  const contactList=Array.isArray(plan?.contacts)?plan.contacts.filter(c=>c&&typeof c.name==="string"&&["open","unknown"].includes(c.state)).slice(0,48):null;
   const box=document.createElement("dialog"),title=document.createElement("h2"),list=document.createElement("ul");
   box.className="sensor-dialog";box.setAttribute("aria-labelledby","confirm-lights-off-title");
   title.id="confirm-lights-off-title";title.textContent=night?"Start Godnat?":"Sluk de valgte lamper?";
   for(const name of names){const row=document.createElement("li");row.textContent=name;list.append(row);}
+  if(contactList){
+    const summary=document.createElement("p");
+    summary.textContent=contactList.length?"Tjek disse vinduer og døre:":"Alle valgte vinduer og døre er lukkede.";
+    box.append(title,summary);
+    for(const entry of contactList){
+      const row=document.createElement("li");row.textContent=entry.name+": "+(entry.state==="open"?"Åben":"Intet svar");list.append(row);
+    }
+  }else box.append(title);
   const actions=document.createElement("div"),cancel=document.createElement("button"),confirm=document.createElement("button");
   actions.className="bar";cancel.textContent="Annullér";confirm.textContent=night?"Bekræft: Godnat":"Bekræft: Sluk valgte lys";
   const cleanup=()=>{box.remove();offDialog=null;if(button?.isConnected&&!button.hidden)button.focus();};
@@ -134,12 +155,23 @@ function confirmPanelAction(night=false) {
       if(!response.ok)throw new Error();
       const {count}=await response.json();
       message.textContent=mode==="automation"?"Godnat er sendt til Home Assistant.":
-        count===1?"Sluk sendt til 1 lampe.":"Sluk sendt til "+count+" lamper.";
+        mode==="notice"?"Godnat er startet.":count===1?"Sluk sendt til 1 lampe.":"Sluk sendt til "+count+" lamper.";
+      if(plan?.theme && Object.prototype.hasOwnProperty.call(themes,plan.theme)){
+        goodnightTheme=plan.theme;goodnightUntil=nextThemeChange(new Date(),snapshot?.schedule);clock();
+      }
+      if(typeof plan?.note==="string"&&plan.note){
+        const note=document.createElement("dialog"), heading=document.createElement("h2"), greeting=document.createElement("p"), done=document.createElement("button");
+        note.className="sensor-dialog";note.setAttribute("aria-label","Godnatbesked");
+        heading.textContent="Godnat";greeting.textContent=plan.note;done.textContent="OK";
+        done.onclick=()=>note.close();note.addEventListener("close",()=>note.remove(),{once:true});
+        note.append(heading,greeting,done);document.body.append(note);note.showModal();
+      }
       await reload?.();
+      clock();
     }catch{message.textContent="Home Assistant bekræftede ikke handlingen. Kontrollér status, før du prøver igen.";}
     finally{clearTimeout(timeout);button.disabled=false;}
   };
-  actions.append(cancel,confirm);box.append(title,list,actions);document.body.append(box);offDialog=box;
+  actions.append(cancel,confirm);box.append(list,actions);document.body.append(box);offDialog=box;
   if(typeof box.showModal==="function")box.showModal();else box.setAttribute("open","");
   cancel.focus();
 }
@@ -149,6 +181,7 @@ function clearScreen(message) {
   render.clear();
   last = null;
   snapshot = null;
+  goodnightTheme=undefined;goodnightUntil=0;
   syncNight(new Date());
   if(offDialog){if(typeof offDialog.close==="function") offDialog.close();else {offDialog.remove();offDialog=null;}}
   updateOffButton();

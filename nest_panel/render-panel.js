@@ -297,7 +297,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         button.className="tile-action panel-action";
         button.textContent=tile.label;
         const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
-        button.disabled=!performPanel||!Array.isArray(names)||!names.length;
+        button.disabled=!performPanel||!Array.isArray(names)||(!names.length&&!(tile.panelAction==="night"&&payload.night?.mode==="notice"));
         button.onclick=()=>performPanel(tile.panelAction);
         card.append(button);
         return card;

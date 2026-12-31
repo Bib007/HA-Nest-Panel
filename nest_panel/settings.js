@@ -19,7 +19,7 @@ const showWatch = state=>{watchStatus.textContent=watchNotes[state]||"";};
 const watchZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 get("watch-zone").textContent = watchZone ? "Tiderne følger din browsers tidszone: "+watchZone : "Tidszonen kunne ikke findes.";
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
-let offSaved = {}, nightPlans = {}, nightBusy = false;
+let offSaved = {}, nightPlans = {};
 const allow = get("allow-controls"), allowLink = get("allow-link-controls");
 const readPreference = key => { try {return localStorage.getItem("nest-panel:"+key);} catch {return null;} };
 const writePreference = (key,value) => {
@@ -61,7 +61,7 @@ function controls() {
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
-  const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press","light_group"].includes(t.kind));
+  const hasControls = !!offSaved[panels.value]?.length || ["automation","custom","notice"].includes(nightPlans[panels.value]?.mode) || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press","light_group"].includes(t.kind));
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   quietSound.disabled = busy || !screensLoaded || !device.value;
@@ -129,7 +129,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
+panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -215,46 +215,7 @@ get("send-cast").onclick = async () => {
   } catch {status.textContent = "Kunne ikke sende panelet til skærmen.";}
   finally {busy = false; controls();}
 };
-const nightMode=get("night-mode"), nightAutomation=get("night-automation"), nightStatus=get("night-status");
-function nightUI(){
-  get("night-picker").hidden=nightMode.value!=="automation";
-  get("save-night").disabled=!panels.value || nightBusy || (nightMode.value==="automation"&&!nightAutomation.value) ||
-    (nightMode.value==="lights"&&!offSaved[panels.value]?.length);
-  if(nightMode.value==="lights"&&!offSaved[panels.value]?.length)nightStatus.textContent="Vælg lamper under Sluk alt i panelbyggeren først.";
-}
-function resetNight(){
-  const plan=nightPlans[panels.value];
-  nightMode.value=plan?.mode||"off";
-  nightAutomation.replaceChildren(new Option("Vælg automation",""));
-  if(plan?.automation){nightAutomation.append(new Option(plan.name,plan.automation));nightAutomation.value=plan.automation;}
-  nightStatus.textContent="";
-  nightUI();
-}
-nightMode.onchange=()=>{nightStatus.textContent="";nightUI();};
-nightAutomation.onchange=nightUI;
-get("find-automations").onclick=async()=>{
-  const panel=panels.value, previous=nightAutomation.value, button=get("find-automations");
-  button.disabled=true;
-  try{
-    const options=(await api("api/lan/night-options")).automations;
-    if(panel!==panels.value)return;
-    nightAutomation.replaceChildren(new Option("Vælg automation",""),...options.map(a=>new Option(a.name,a.id)));
-    if(options.some(a=>a.id===previous))nightAutomation.value=previous;
-    nightStatus.textContent=options.length?"":"Ingen automationer fundet.";
-  }catch{if(panel===panels.value)nightStatus.textContent="Kunne ikke hente automationerne.";}
-  finally{button.disabled=false;nightUI();}
-};
-get("save-night").onclick=async()=>{
-  if(nightBusy)return;
-  const panel=panels.value;
-  nightBusy=true;nightUI();
-  try{
-    const result=await api("api/lan/night",{panel,mode:nightMode.value,automation:nightAutomation.value});
-    nightPlans[panel]=result.plan;
-    if(panel===panels.value){clear();restoreScreenChoice();nightStatus.textContent="Godnat er gemt. Start Cast igen.";}
-  }catch{if(panel===panels.value)nightStatus.textContent="Kunne ikke gemme Godnat.";}
-  finally{nightBusy=false;nightUI();controls();}
-};
+
 try {
   const [settings,saved] = await Promise.all([api("api/lan/status"),api("api/panels")]);
   offSaved=settings.offLights||{}; nightPlans=settings.nightPlans||{};
@@ -263,8 +224,8 @@ try {
   panels.replaceChildren(...saved.panels.map(p=>new Option(p.name,p.id)));
   const selected = new URLSearchParams(location.search).get("panel");
   if (saved.panels.some(p=>p.id===selected)) panels.value = selected;
-  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = get("night-settings").hidden = !enabled;
+  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = !enabled;
   if (!enabled) get("lan-help").textContent = "Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.";
   else if (!panels.value) status.textContent = "Gem et panel i panelbyggeren først.";
-  resetNight();controls();
+  controls();
 } catch {status.textContent = "Kunne ikke hente indstillingerne.";}

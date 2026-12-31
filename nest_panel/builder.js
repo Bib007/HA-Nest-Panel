@@ -77,7 +77,7 @@ get("save-lights-off").onclick=async()=>{
     offDrafts.delete(panel);
     offFeedback.set(panel,"Gemt. Start Cast igen for at bruge det nye valg.");
   } catch {offFeedback.set(panel,"Kunne ikke gemme valget.");}
-  finally {offBusy=false;renderLightsOff();}
+  finally {offBusy=false;renderLightsOff();nightUI();}
 };
 
 function renderPreview() {
@@ -379,6 +379,69 @@ function panelActionEditor(tile,index,profile){
   block.append(heading,name,section,selectSize(tile,label),appearanceEditor(tile,label),...reorder(block,profile,index,label),remove);
   return block;
 }
+let nightPlans={}, nightPanel, nightBusy=false, nightLights=[], nightSensors=[];
+const nightMode=get("night-mode"), nightAutomation=get("night-automation"), nightStatus=get("night-status");
+const nightNote=get("night-note"), nightTheme=get("night-theme");
+nightTheme.replaceChildren(new Option("Behold temaet",""),...Object.entries(themes).map(([id,name])=>new Option(name,id)));
+function nightOptions(id,selected,domain,update){
+  const search=get(id+"-find"), terms=words(search.value.trim()).split(/\s+/).filter(Boolean);
+  const items=catalog.filter(e=>e.entity_id.startsWith(domain)&&
+    (domain!=="binary_sensor."||["door","window","opening","garage_door"].includes(e.device_class)||selected.includes(e.entity_id))&&
+    terms.every(term=>words(e.name+" "+e.entity_id).includes(term)));
+  const visible=[...new Set([...selected,...items.slice(0,24).map(e=>e.entity_id)])];
+  get(id+"-options").replaceChildren(...visible.map(entity=>{
+    const row=document.createElement("label"), box=document.createElement("input");
+    box.type="checkbox";box.checked=selected.includes(entity);box.disabled=nightBusy||!saved.has(active)||!box.checked&&selected.length>=48;
+    box.onchange=()=>{update(box.checked?[...selected,entity]:selected.filter(e=>e!==entity));nightUI();};
+    row.append(nameFor(entity),box);return row;
+  }));
+}
+function nightUI(){
+  if(nightPanel!==active){
+    nightPanel=active;
+    const plan=nightPlans[active];
+    nightMode.value=plan?.mode||"off";nightNote.value=plan?.note||"";nightTheme.value=plan?.theme||"";
+    nightLights=[...(plan?.light_ids||[])];nightSensors=[...(plan?.sensors||[])];
+    nightAutomation.replaceChildren(new Option("Vælg automation",""));
+    if(plan?.automation){nightAutomation.append(new Option(plan.name,plan.automation));nightAutomation.value=plan.automation;}
+    get("night-light-find").value=get("night-sensor-find").value="";
+    nightStatus.textContent="";
+  }
+  const enabled=saved.has(active)&&offReady&&!busy&&!nightBusy;
+  nightMode.disabled=nightNote.disabled=nightTheme.disabled=nightAutomation.disabled=!enabled;
+  get("find-automations").disabled=!enabled;
+  get("night-picker").hidden=nightMode.value!=="automation";get("night-custom").hidden=nightMode.value!=="custom";
+  get("night-extras").hidden=nightMode.value==="off";
+  get("night-light-find").disabled=get("night-sensor-find").disabled=!enabled;
+  get("save-night").disabled=!enabled || (nightMode.value==="automation"&&!nightAutomation.value) ||
+    (nightMode.value==="lights"&&!offSaved[active]?.length)||(nightMode.value==="custom"&&!nightLights.length);
+  nightOptions("night-light",nightLights,"light.",ids=>{nightLights=ids;});
+  nightOptions("night-sensor",nightSensors,"binary_sensor.",ids=>{nightSensors=ids;});
+}
+nightMode.onchange=nightAutomation.onchange=get("night-light-find").oninput=get("night-sensor-find").oninput=nightUI;
+get("find-automations").onclick=async()=>{
+  const panel=active,previous=nightAutomation.value;
+  nightBusy=true;nightUI();
+  try{
+    const options=(await api("api/lan/night-options")).automations;
+    if(panel!==active)return;
+    nightAutomation.replaceChildren(new Option("Vælg automation",""),...options.map(a=>new Option(a.name,a.id)));
+    if(options.some(a=>a.id===previous))nightAutomation.value=previous;
+  }catch{if(panel===active)nightStatus.textContent="Kunne ikke hente automationerne.";}
+  finally{nightBusy=false;nightUI();}
+};
+get("save-night").onclick=async()=>{
+  if(nightBusy||!saved.has(active))return;
+  const panel=active, data={panel,mode:nightMode.value,automation:nightAutomation.value,
+    note:nightNote.value,theme:nightTheme.value,sensors:nightSensors,light_ids:nightLights};
+  nightBusy=true;nightUI();
+  try{
+    const result=await api("api/lan/night",data);
+    nightPlans[panel]=result.plan;
+    if(panel===active)nightStatus.textContent="Godnat er gemt. Start Cast igen.";
+  }catch{if(panel===active)nightStatus.textContent="Kunne ikke gemme Godnat.";}
+  finally{nightBusy=false;nightUI();}
+};
 function render() {
   const p = current();
   renderClockFields(p);
@@ -446,7 +509,7 @@ function render() {
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
   }));
-  scheduleView(p); sectionEditor(p); catalogView(); renderLightsOff(); renderPreview();
+  scheduleView(p); sectionEditor(p); catalogView(); renderLightsOff(); nightUI(); renderPreview();
 }
 get("profiles").onchange=e=>{active=e.target.value; offFind.value=""; render();};
 const newPanelId=()=>"panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -556,7 +619,7 @@ get("save").onclick=async()=>{
 render();
 try {
   const [settings, entities, lan]=await Promise.all([api("api/panels"),api("api/entities"),api("api/lan/status").catch(()=>null)]);
-  offReady=!!lan; offSaved=lan?.offLights || {};
+  offReady=!!lan; offSaved=lan?.offLights || {}; nightPlans=lan?.nightPlans || {};
   token=settings.csrf;revision=settings.revision;profiles=settings.panels;catalog=entities.entities;
   saved=new Set(profiles.map(p=>p.id));active=profiles[0]?.id;render();message(profiles.length?"":"Tryk Nyt panel for at komme i gang.");
 } catch {message("Forbindelsen til Home Assistant kunne ikke oprettes.");}

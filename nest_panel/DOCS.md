@@ -43,3 +43,5 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Niveau:** Betjenbare lys og ventilatorer viser en niveauknap, når Home Assistant melder støtte til lysstyrke eller procenthastighed. Åbn skyderen og tryk **Anvend**. Den bruger samme skærmtilladelse som tænd/sluk.
 
 **Placér Sluk alt eller Godnat:** Vælg en fane, og tryk **Placér Sluk alt** eller **Placér Godnat**. De afløser knappen nederst på skærmen og bruger stadig den eksisterende bekræftelse og det gemte valg af lamper eller automation. Fjern kortet for at få knappen tilbage nederst.
+
+**Godnat i byggeren:** Vælg særskilte lamper, en eksisterende automation eller kun Godnat-visning. Tjek valgte døre og vinduer før bekræftelse. En valgfri besked vises efter bekræftelse, og valgfrit tema gælder til næste planlagte temaskift; uden skema indtil skærmen genåbnes.
