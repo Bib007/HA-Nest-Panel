@@ -463,8 +463,8 @@ const assert=require('node:assert/strict');
      const button=document.querySelector('#preview-cards .tile [aria-label$="Aftenlys"]');
      return button && getComputedStyle(button).width==='64px';
    });
-   await admin.getByLabel('Tema',{exact:true}).selectOption('ocean');
-   assert.equal(await admin.getByLabel('Tema',{exact:true}).inputValue(),'ocean');
+   await admin.locator('#theme').selectOption('ocean');
+   assert.equal(await admin.locator('#theme').inputValue(),'ocean');
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}
