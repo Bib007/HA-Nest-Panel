@@ -1,4 +1,4 @@
-# Ikke udgivet
+# 0.11.0-beta.14
 
 - Vælg kort i højden separat fra kort i bredden. Faste rækker tilpasses skærmen, og ekstra kort kan rulles frem uden at flytte resten af panelet.
 

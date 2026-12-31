@@ -16,9 +16,8 @@ Build one touch-friendly panel per room or screen. Display it on Google Nest Hub
 3. **DashCast (only for Nest Hub):** Install the [DashCast integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexxIT&repository=DashCast&category=integration) through Marketplace or HACS, then add it under **Settings → Devices & services**. It is not required for a normal browser. No custom Google Cast receiver registration is needed.
 4. **Privacy:** Administration stays behind Home Assistant Ingress. Local screen links are opt-in and should stay on a trusted LAN. Grant device control only on the intended screen.
 
-## Beta 0.11.0-beta.13
+## Beta 0.11.0-beta.14
 
-- Choose normal and night clocks separately, with a live sample for the night clock.
-- Set compact panel buttons to 22–44 px for more room on each screen.
+- Set the number of card rows independently of the columns. Cards fit the screen height, and extra rows scroll inside the panel.
 
 [Detailed Cast setup](CAST.md) · [Changelog](nest_panel/CHANGELOG.md) · [Issues](https://github.com/Bib007/HA-Nest-Panel/issues)
