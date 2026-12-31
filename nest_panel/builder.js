@@ -139,6 +139,28 @@ function selectSize(tile,name) {
   size.onchange=()=>{if(size.value==="normal")delete tile.size;else tile.size=size.value;changed();};
   field.append("Størrelse",size);return field;
 }
+function appearanceEditor(tile,label) {
+  const box=document.createElement("details"), summary=document.createElement("summary");
+  box.className="appearance-editor";summary.textContent="Størrelse og tekst";box.append(summary);
+  const fields=[["width","Kortbredde",120,1024],["height","Mindste korthøjde",52,600],
+                ["text","Tekststørrelse",12,40],["button","Knapstørrelse",44,100]];
+  for(const [key,text,min,max] of fields){
+    const wrapper=document.createElement("label"), input=document.createElement("input");
+    input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";
+    input.value=tile.appearance?.[key]??"";input.disabled=busy;
+    input.setAttribute("aria-label",text+" i px for "+label);
+    input.onchange=()=>{
+      const n=input.valueAsNumber, next={...tile.appearance};
+      if(input.value==="")delete next[key];
+      else if(Number.isInteger(n)&&n>=min&&n<=max)next[key]=n;
+      else{input.value=tile.appearance?.[key]??"";message("Brug "+min+"–"+max+" px for "+text.toLocaleLowerCase("da")+".");return;}
+      if(Object.keys(next).length)tile.appearance=next;else delete tile.appearance;
+      changed();
+    };
+    wrapper.append(text+" (px)",input);box.append(wrapper);
+  }
+  return box;
+}
 function moveCard(profile,from,to,after=false) {
   const list=profile.tiles;
   if (from===to || list[from]?.section !== list[to]?.section || !list[from] || !list[to]) return;
@@ -257,7 +279,7 @@ function lightsEditor(tile,index,profile) {
   const heading=document.createElement("strong");heading.textContent=openings?"Vinduer og døre":isGroup?"Lysgruppe":"Lysoversigt";
   const remove=document.createElement("button");remove.textContent="Fjern "+type;remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),...(openings?[field("Vis alle binære sensorer",allSensors),field("Vis en advarsel i topmenuen, hvis noget er åbent eller ikke svarer",notice)]:isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint,field("Vis en advarsel i topmenuen, hvis lys er tændt eller ikke svarer",notice)]),field(openings?"Søg i vinduer og døre":isGroup?"Søg i lys og kontakter":"Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),appearanceEditor(tile,type),...(openings?[field("Vis alle binære sensorer",allSensors),field("Vis en advarsel i topmenuen, hvis noget er åbent eller ikke svarer",notice)]:isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint,field("Vis en advarsel i topmenuen, hvis lys er tændt eller ikke svarer",notice)]),field(openings?"Søg i vinduer og døre":isGroup?"Søg i lys og kontakter":"Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
   return block;
 }
 function scheduleView(p) {
@@ -402,7 +424,7 @@ function render() {
     };
     row.append(heading,field("Visningsnavn",label),field("Fane",section),field("Korttype",kind),
       ...(tile.kind==="toggle"?[field("Ikon",icon)]:[]),
-      selectSize(tile,heading.textContent),...reorder(row,p,index,heading.textContent),
+      selectSize(tile,heading.textContent),appearanceEditor(tile,heading.textContent),...reorder(row,p,index,heading.textContent),
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
   }));

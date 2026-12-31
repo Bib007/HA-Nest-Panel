@@ -452,6 +452,19 @@ const assert=require('node:assert/strict');
    await moved.dragTo(first,{targetPosition:{x:12,y:12}});
    await previewTiles.first().getByText(movedText.split('\n')[0]).waitFor();
    assert.notEqual(await previewTiles.first().innerText(),originalFirst);
+   const groupProps=admin.locator('.lights-editor').filter({has:admin.getByLabel('Navn på lysgruppe')});
+   await groupProps.getByText('Størrelse og tekst',{exact:true}).click();
+   await groupProps.getByLabel('Knapstørrelse i px for lysgruppe').fill('64');
+   await groupProps.getByLabel('Knapstørrelse i px for lysgruppe').press('Tab');
+   await finalPreview.getByRole('button',{name:'Hjem',exact:true}).click();
+   const groupPreviewTile=finalPreview.locator('.tile').filter({hasText:'Aftenlys'});
+   await groupPreviewTile.locator('button').waitFor();
+   await admin.waitForFunction(()=>{
+     const button=document.querySelector('#preview-cards .tile [aria-label$="Aftenlys"]');
+     return button && getComputedStyle(button).width==='64px';
+   });
+   await admin.getByLabel('Tema',{exact:true}).selectOption('ocean');
+   assert.equal(await admin.getByLabel('Tema',{exact:true}).inputValue(),'ocean');
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}

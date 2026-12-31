@@ -4,6 +4,7 @@
 - Tilføj vindues- og døroversigt med samlet status og valgfrie fanebeskeder. Giv lys- og vinduesoversigter en detaljeret kortvisning.
 - Tilføj tre urtyper og en natvisning, der viser uret igen efter en valgt tid uden berøring.
 - Vis Nest-layout i 1024 × 600, og flyt kort direkte i forhåndsvisningen med træk og slip.
+- Tilføj farvetemaerne Hav, Papir og Blomme, blødere rammer til Skov, valgfrie kortmål og et animeret ventilatorikon.
 
 # 0.11.0-beta.10
 

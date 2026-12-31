@@ -5,7 +5,8 @@ from datetime import datetime
 
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
-THEMES = ("warm", "night", "day", "forest", "dim")
+THEMES = ("warm", "night", "day", "forest", "dim", "ocean", "paper", "plum")
+APPEARANCE_LIMITS = {"width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100)}
 CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
@@ -75,8 +76,17 @@ def clean_panels(raw, entity_pattern):
             if size not in TILE_SIZES:
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
+            if isinstance(tile,dict) and "appearance" in tile:
+                appearance=tile["appearance"]
+                if not isinstance(appearance,dict) or not appearance.keys() <= APPEARANCE_LIMITS.keys():
+                    raise ValueError("Invalid card appearance")
+                if any(type(n) is not int or not APPEARANCE_LIMITS[key][0] <= n <= APPEARANCE_LIMITS[key][1]
+                       for key,n in appearance.items()):
+                    raise ValueError("Card appearance outside limits")
+                if appearance:
+                    geometry["appearance"]=appearance
             if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group", "openings"):
-                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert"} or tile["section"] not in sections:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert", "appearance"} or tile["section"] not in sections:
                     raise ValueError("Invalid light overview")
                 group_control = tile.get("group_control", False)
                 if type(group_control) is not bool:
@@ -100,7 +110,7 @@ def clean_panels(raw, entity_pattern):
                                **({"name_limit":name_limit} if kind == "lights" and name_limit != MAX_LIGHTS else {}),
                                **({"tab_alert":True} if tab_alert else {})})
                 continue
-            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size"}:
+            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size", "appearance"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
@@ -195,7 +205,7 @@ def light_group_status(tile, current):
 def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
-        geometry = {"size": tile["size"]} if "size" in tile else {}
+        geometry = {key:tile[key] for key in ("size","appearance") if key in tile}
         if tile.get("kind") == "lights":
             tiles.append({**lights_status(tile, current, label), **geometry,
                           "overview":overview_details(tile, current, label, "lights")})

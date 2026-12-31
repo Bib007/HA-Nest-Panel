@@ -37,3 +37,5 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Ur og natvisning:** Vælg urtype og nattens tidsrum i panelbyggeren. Om natten viser skærmen kun uret. Tryk for at vise panelet, og brug cirklen i hjørnet til at se tiden tilbage. Tidsrummet følger skærmens lokale ur.
 
 **Nest-forhåndsvisning:** Byggeren gengiver 1024 × 600 skaleret efter den plads, du har. Flyt et kort inden for samme fane ved at trække det direkte i forhåndsvisningen. Slip til venstre eller højre på målkortet for at placere det før eller efter. Pileknapperne i kortlisten virker også.
+
+**Størrelse og tekst:** Åbn et korts størrelsesindstillinger for at vælge bredde, mindstehøjde, tekststørrelse og knapstørrelse. Tomme felter bruger standarden. Kortbredden begrænses til pladsen på skærmen. Ventilatorikonet drejer, når blæseren er tændt, medmindre skærmen foretrækker reduceret bevægelse.

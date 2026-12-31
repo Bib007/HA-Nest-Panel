@@ -24,7 +24,7 @@ export function updatePanelClock(el, now, style="digital") {
   el.style.setProperty("--minute-turn",now.getMinutes()*6+"deg");
 }
 export const sections = ["Hjem","Lys","Klima","Energi","Musik","Mere"];
-export const themes = {warm:"Varmt mørkt",night:"Nat",day:"Dagslys",forest:"Skov",dim:"Dæmpet"};
+export const themes = {warm:"Varmt mørkt",night:"Nat",day:"Dagslys",forest:"Skov",dim:"Dæmpet",ocean:"Hav",paper:"Papir",plum:"Blomme"};
 const knownTheme = name => Object.prototype.hasOwnProperty.call(themes,name);
 const minutesOf = at => Number(at.slice(0,2))*60+Number(at.slice(3,5));
 export function themeAt(payload, minutes) {
@@ -171,6 +171,11 @@ function valid(payload) {
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
       (tile.size === undefined || ["wide","full"].includes(tile.size)) &&
+      (tile.appearance===undefined || (tile.appearance && !Array.isArray(tile.appearance) &&
+       Object.entries(tile.appearance).every(([key,n])=>{
+         const bounds={width:[120,1024],height:[52,600],text:[12,40],button:[44,100]}[key];
+         return Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
+       }))) &&
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
         tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
@@ -256,6 +261,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,move}
         };
       }
       if (tile.size) card.dataset.size = tile.size;
+      for(const [key,n] of Object.entries(tile.appearance||{}))card.style.setProperty("--tile-"+key,n+"px");
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
       const hasIcon = !!tile.icon || tile.control==="light_group";
