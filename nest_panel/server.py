@@ -252,7 +252,11 @@ def perform_action(panel_id, slot, action, claim):
     if kind == "light_group" and tile["entity_ids"] and action in ("turn_on", "turn_off"):
         if not claim():
             return 429
-        ha(f"services/light/{action}", {"entity_id": tile["entity_ids"]})
+        domains = {entity.split(".",1)[0] for entity in tile["entity_ids"]}
+        if not domains <= {"light", "switch"}:
+            return 403
+        domain = next(iter(domains)) if len(domains) == 1 else "homeassistant"
+        ha(f"services/{domain}/{action}", {"entity_id": tile["entity_ids"]})
         return 204
     if kind not in ("toggle", "press"):
         return 403

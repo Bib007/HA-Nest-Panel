@@ -208,7 +208,7 @@ function lightsEditor(tile,index,profile) {
       return b;
     }));
     const parts=words(filter.value).split(/\s+/).filter(Boolean);
-    const all=catalog.filter(e=>e.entity_id.startsWith("light.") &&
+    const all=catalog.filter(e=>(e.entity_id.startsWith("light.") || isGroup && e.entity_id.startsWith("switch.")) &&
       parts.every(w=>words(e.name+" "+e.entity_id).includes(w)));
     list.replaceChildren(...all.slice(0,24).map(entity=>{
       const check=document.createElement("input");check.type="checkbox";
@@ -224,7 +224,7 @@ function lightsEditor(tile,index,profile) {
     }));
     if (!all.length || all.length>24) {
       const note=document.createElement("small");
-      note.textContent=all.length?"Viser 24 af "+all.length+" lys. Søg for at indsnævre.":"Ingen lys matcher søgningen.";
+      note.textContent=all.length?"Viser 24 af "+all.length+". Søg for at indsnævre.":isGroup?"Ingen lys eller kontakter matcher søgningen.":"Ingen lys matcher søgningen.";
       list.append(note);
     }
   };
@@ -232,7 +232,7 @@ function lightsEditor(tile,index,profile) {
   const heading=document.createElement("strong");heading.textContent=isGroup?"Lysgruppe":"Lysoversigt";
   const remove=document.createElement("button");remove.textContent="Fjern "+type;remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),...(isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint]),field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),...(isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint]),field(isGroup?"Søg i lys og kontakter":"Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
   return block;
 }
 function scheduleView(p) {
@@ -406,7 +406,7 @@ get("import-panel").onclick=async()=>{
 get("save").onclick=async()=>{
   if(profiles.some(p=>!p.name.trim())) return message("Giv hvert panel et navn.");
   if(profiles.some(p=>p.schedule && (p.schedule.some(row=>!row.at)||new Set(p.schedule.map(row=>row.at)).size!==p.schedule.length))) return message("Brug et gyldigt og forskelligt klokkeslæt til hvert tema.");
-  if(profiles.some(p=>p.tiles.some(t=>["lights","light_group"].includes(t.kind) && !t.entity_ids.length))) return message("Vælg mindst ét lys til hver lysoversigt eller lysgruppe.");
+  if(profiles.some(p=>p.tiles.some(t=>["lights","light_group"].includes(t.kind) && !t.entity_ids.length))) return message("Vælg mindst én enhed til hver lysoversigt eller lysgruppe.");
   busy=true;render();
   try {
     const result=await api("api/panels",{panels:profiles,revision});

@@ -17,6 +17,7 @@ night_file = Path(str(state_file) + ".night")
 light_file = Path(str(state_file) + ".light")
 wall_file = Path(str(state_file) + ".wall")
 group_file = Path(str(state_file) + ".group")
+switch_file = Path(str(state_file) + ".switch")
 button_file = Path(str(state_file) + ".button")
 def ha(path, data=None):
     if path.startswith("history/period/"):
@@ -56,11 +57,12 @@ def ha(path, data=None):
         return []
     if path == "states/light.test":
         return {"state":light_file.read_text() if light_file.exists() else "off"}
-    if path in ("services/light/turn_on","services/light/turn_off") and data.get("entity_id")==["light.wall","light.test"]:
+    if path in ("services/homeassistant/turn_on","services/homeassistant/turn_off") and data.get("entity_id")==["light.wall","light.test","switch.test"]:
         import json
         state = "on" if path.endswith("turn_on") else "off"
         light_file.write_text(state)
         wall_file.write_text(state)
+        switch_file.write_text(state)
         group_file.write_text(json.dumps({"state":state,"ids":data["entity_id"]}))
         return []
     if path == "services/light/turn_off" and isinstance(data.get("entity_id"),list):
@@ -81,7 +83,7 @@ def ha(path, data=None):
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
             {"entity_id":"automation.test_night","state":"on","attributes":{"friendly_name":"Fiktiv godnat"}},
             {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":{"friendly_name":"Testlampe"}},
-            {"entity_id":"switch.test","state":"off","attributes":{"friendly_name":"Testkontakt"}},
+            {"entity_id":"switch.test","state":switch_file.read_text() if switch_file.exists() else "off","attributes":{"friendly_name":"Testkontakt"}},
             {"entity_id":"light.wall","state":wall_file.read_text() if wall_file.exists() else "on","attributes":{"friendly_name":"Stue væg"}},
             {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
             {"entity_id":"sensor.test","state":value,"attributes":{"friendly_name":"Testtemperatur","unit_of_measurement":"°C"}}]

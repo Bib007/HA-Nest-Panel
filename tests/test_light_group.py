@@ -27,6 +27,17 @@ class LightGroupTest(unittest.TestCase):
         with patch.object(server,"off_settings",return_value={}),patch.object(server,"night_settings",return_value={}):
             self.assertTrue(server.panel_can_control(self.panel))
 
+    def test_mixed_light_and_switch_use_shared_home_assistant_action(self):
+        self.panel["tiles"][0]["entity_ids"].append("switch.kitchen")
+        self.panel=clean_panels([self.panel],server.ENTITY)[0]
+        with patch.object(server,"stored_panels",return_value=[self.panel]),patch.object(server,"ha") as ha:
+            self.assertEqual(server.perform_action("p",0,"turn_off",lambda:True),204)
+            ha.assert_called_once_with("services/homeassistant/turn_off",
+                                       {"entity_id":["light.hall","light.wall","switch.kitchen"]})
+        self.panel["tiles"][0]["entity_ids"].append("fan.not_allowed")
+        with self.assertRaises(ValueError):
+            clean_panels([self.panel],server.ENTITY)
+
     def test_mixed_does_not_confirm_all_and_no_id_on_display(self):
         current = {"light.wall":{"state":"on"},"light.hall":{"state":"off"}}
         with patch.object(server,"stored_panels",return_value=[self.panel]),patch.object(server,"available",return_value=current):

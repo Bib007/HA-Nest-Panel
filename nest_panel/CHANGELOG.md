@@ -1,6 +1,7 @@
 # 0.11.0-beta.9
 
 - Kopiér en panelopsætning som tekst og importér den som nyt panel. Nøgler, skærmlink og andre panelhandlinger følger ikke med.
+- Tilføj kontakter til lysgrupper. Lys og kontakter bruger én knap og samme fælles status.
 
 # 0.11.0-beta.8
 

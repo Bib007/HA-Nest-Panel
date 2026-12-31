@@ -60,17 +60,18 @@ def clean_panels(raw, entity_pattern):
             if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group"):
                 if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control"} or tile["section"] not in SECTIONS:
                     raise ValueError("Invalid light overview")
-                entities = tile["entity_ids"]
-                if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
-                        any(not isinstance(e,str) or not e.startswith("light.") or not entity_pattern.fullmatch(e) for e in entities)):
-                    raise ValueError("Invalid light selection")
                 group_control = tile.get("group_control", False)
                 if type(group_control) is not bool:
                     raise ValueError("Invalid light group")
+                kind = "light_group" if group_control or tile["kind"] == "light_group" else "lights"
+                prefixes = ("light.", "switch.") if kind == "light_group" else ("light.",)
+                entities = tile["entity_ids"]
+                if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
+                        any(not isinstance(e,str) or not e.startswith(prefixes) or not entity_pattern.fullmatch(e) for e in entities)):
+                    raise ValueError("Invalid light selection")
                 name_limit = tile.get("name_limit", MAX_LIGHTS)
                 if type(name_limit) is not int or not 0 <= name_limit <= MAX_LIGHTS:
                     raise ValueError("Invalid light name limit")
-                kind = "light_group" if group_control or tile["kind"] == "light_group" else "lights"
                 result.append({"kind":kind, "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True), **geometry,
                                **({"name_limit":name_limit} if kind == "lights" and name_limit != MAX_LIGHTS else {})})
