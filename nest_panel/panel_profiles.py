@@ -12,6 +12,9 @@ TOGGLE_ICONS = {"light": "bulb", "switch": "switch", "fan": "fan", "input_boolea
 MAX_PANELS = 8
 MAX_TILES = 24
 MAX_LIGHTS = 48
+LAYOUT_COLUMNS = (0, 2, 3, 4)
+LAYOUT_GAPS = ("compact", "normal", "spacious")
+TILE_SIZES = ("normal", "wide", "full")
 
 def clean_text(value, maximum, *, empty=False):
     if not isinstance(value, str):
@@ -26,27 +29,36 @@ def clean_panels(raw, entity_pattern):
         raise ValueError("Invalid profiles")
     panels, ids = [], set()
     for profile in raw:
-        if not isinstance(profile, dict) or profile.keys() != {"id", "name", "theme", "tiles"}:
+        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout"}:
             raise ValueError("Invalid profile")
         slug, theme, tiles = (profile[k] for k in ("id", "theme", "tiles"))
         if (not isinstance(slug, str) or not PANEL_ID.fullmatch(slug) or slug in ids
                 or theme not in THEMES or not isinstance(tiles, list) or len(tiles) > MAX_TILES):
             raise ValueError("Invalid profile")
+        layout = profile.get("layout")
+        if "layout" in profile and (not isinstance(layout, dict) or layout.keys() != {"columns", "gap"}
+                or type(layout["columns"]) is not int or layout["columns"] not in LAYOUT_COLUMNS
+                or layout["gap"] not in LAYOUT_GAPS):
+            raise ValueError("Invalid panel layout")
         ids.add(slug)
         seen = set()
         result = []
         for tile in tiles:
+            size = tile.get("size", "normal") if isinstance(tile, dict) else "normal"
+            if size not in TILE_SIZES:
+                raise ValueError("Invalid tile size")
+            geometry = {"size": size} if size != "normal" else {}
             if isinstance(tile, dict) and tile.get("kind") == "lights":
-                if tile.keys() != {"kind", "entity_ids", "section", "label"} or tile["section"] not in SECTIONS:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size"} or tile["section"] not in SECTIONS:
                     raise ValueError("Invalid light overview")
                 entities = tile["entity_ids"]
                 if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
                         any(not isinstance(e,str) or not e.startswith("light.") or not entity_pattern.fullmatch(e) for e in entities)):
                     raise ValueError("Invalid light selection")
                 result.append({"kind":"lights", "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
-                               "label":clean_text(tile["label"],48,empty=True)})
+                               "label":clean_text(tile["label"],48,empty=True), **geometry})
                 continue
-            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual"}:
+            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
@@ -62,13 +74,13 @@ def clean_panels(raw, entity_pattern):
             if "visual" in tile and (kind != "toggle" or not isinstance(tile["visual"], str) or tile["visual"] not in TOGGLE_ICONS.values()):
                 raise ValueError("Invalid toggle icon")
             seen.add((entity, section))
-            item = {"entity_id": entity, "section": section, "label": clean_text(tile["label"], 48, empty=True)}
+            item = {"entity_id": entity, "section": section, "label": clean_text(tile["label"], 48, empty=True), **geometry}
             if kind != "value":
                 item["kind"] = kind
             if "visual" in tile:
                 item["visual"] = tile["visual"]
             result.append(item)
-        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result})
+        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"layout": layout} if layout else {})})
     return panels
 
 def tile_entities(tile):
@@ -98,8 +110,9 @@ def lights_status(tile, current, label):
 def display_payload(profile, current, label, history=None, *, controls=False):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
+        geometry = {"size": tile["size"]} if "size" in tile else {}
         if tile.get("kind") == "lights":
-            tiles.append(lights_status(tile, current, label))
+            tiles.append({**lights_status(tile, current, label), **geometry})
             continue
         row = current.get(tile["entity_id"], {})
         attrs = row.get("attributes") or {}
@@ -108,6 +121,7 @@ def display_payload(profile, current, label, history=None, *, controls=False):
             "section": tile["section"],
             "value": str(row.get("state", "unavailable"))[:96],
             "unit": str(attrs.get("unit_of_measurement") or "")[:24],
+            **geometry,
         }
         if tile.get("kind") == "graph":
             item["graph"] = (history or {}).get(tile["entity_id"], [])
@@ -119,7 +133,7 @@ def display_payload(profile, current, label, history=None, *, controls=False):
                 item["slot"] = slot
         tiles.append(item)
     # Wire data contains no entity IDs, internal URLs, tokens or control grants.
-    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles}
+    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"layout": profile["layout"]} if "layout" in profile else {})}
 
 def compact_history(groups, ids, start, end):
     """Use 30 equal time buckets, with one observed finite value per bucket."""

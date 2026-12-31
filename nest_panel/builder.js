@@ -56,6 +56,66 @@ function changed(rebuild=false) {
   dirty = true;
   if (rebuild) render(); else {get("save").disabled = busy || !token; renderPreview();}
 }
+let moving;
+function selectSize(tile,name) {
+  const size=document.createElement("select"), field=document.createElement("label");
+  size.setAttribute("aria-label","Størrelse for "+name);
+  size.replaceChildren(...[["normal","Normal"],["wide","Bred (2 felter)"],["full","Hel række"]].map(([value,label])=>new Option(label,value)));
+  size.value=tile.size||"normal";size.disabled=busy;
+  size.onchange=()=>{if(size.value==="normal")delete tile.size;else tile.size=size.value;changed();};
+  field.append("Størrelse",size);return field;
+}
+function moveCard(profile,from,to,after=false) {
+  const list=profile.tiles;
+  if (from===to || list[from]?.section !== list[to]?.section || !list[from] || !list[to]) return;
+  const target=list[to], tile=list.splice(from,1)[0];
+  list.splice(list.indexOf(target)+(after?1:0),0,tile);
+  changed(true);
+}
+function reorder(row,profile,index,name) {
+  const handle=document.createElement("span");
+  handle.className="drag-handle";handle.textContent="⠿";handle.draggable=!busy;
+  handle.title="Træk for at flytte "+name;handle.setAttribute("aria-label",handle.title);
+  row.dataset.tileIndex=String(index);
+  const peer=(dir)=>{
+    for(let i=index+dir;i>=0 && i<profile.tiles.length;i+=dir) {
+      if(profile.tiles[i].section===profile.tiles[index].section)return i;
+    }
+    return -1;
+  };
+  const button=(dir,text,description)=>{
+    const b=document.createElement("button"),to=peer(dir);
+    b.textContent=text;b.setAttribute("aria-label",description+" "+name);b.disabled=busy||to<0;
+    b.onclick=()=>moveCard(profile,index,to,dir>0);
+    return b;
+  };
+  function reset(){
+    moving=undefined;
+    document.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after"));
+  }
+  function mark(ev) {
+    document.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after"));
+    const bounds=row.getBoundingClientRect();
+    row.classList.add(ev.clientY>=bounds.top+bounds.height/2?"drop-after":"drop-before");
+  }
+  handle.ondragstart=ev=>{
+    if(busy){ev.preventDefault();return;}
+    moving={profile,index};
+    ev.dataTransfer.setData("text/plain",String(index));ev.dataTransfer.effectAllowed="move";
+  };
+  handle.ondragend=reset;
+  row.ondragover=ev=>{
+    if(!moving || moving.profile!==profile || moving.index===index || profile.tiles[moving.index]?.section!==profile.tiles[index].section)return;
+    ev.preventDefault();ev.dataTransfer.dropEffect="move";mark(ev);
+  };
+  row.ondrop=ev=>{
+    if(!moving || moving.profile!==profile)return;
+    ev.preventDefault();
+    const from=moving.index,after=row.classList.contains("drop-after");reset();
+    moveCard(profile,from,index,after);
+  };
+  return [handle,button(-1,"↑","Flyt op"),button(1,"↓","Flyt ned")];
+}
 function lightsEditor(tile,index,profile) {
   const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select");
   block.className="lights-editor";
@@ -105,7 +165,7 @@ function lightsEditor(tile,index,profile) {
   const heading=document.createElement("strong");heading.textContent="Lysoversigt";
   const remove=document.createElement("button");remove.textContent="Fjern lysoversigt";remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),field("Søg i lamper",filter),count,selections,list,remove);
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,"lysoversigten"),field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,"lysoversigten"),remove);
   return block;
 }
 function render() {
@@ -113,7 +173,8 @@ function render() {
   get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||"Nyt panel",row.id)));
   get("profiles").value = active||"";
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";
-  for (const id of ["profiles","name","theme","find","remove"]) get(id).disabled = !p || busy;
+  get("columns").value = String(p?.layout?.columns ?? 0); get("gap").value = p?.layout?.gap || "normal";
+  for (const id of ["profiles","name","theme","find","remove","columns","gap"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("add-lights").disabled = !p || p.tiles.length>=24 || busy;
   get("save").disabled = !token || busy || !dirty;
@@ -161,10 +222,9 @@ function render() {
     const button=(text,description,fn,disabled=false)=>{
       const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-label",description+" "+heading.textContent);b.disabled=busy||disabled;b.onclick=fn;return b;
     };
-    const move=offset=>{const j=index+offset;[p.tiles[index],p.tiles[j]]=[p.tiles[j],p.tiles[index]];changed(true);};
     row.append(heading,field("Visningsnavn",label),field("Fane",section),field("Korttype",kind),
       ...(tile.kind==="toggle"?[field("Ikon",icon)]:[]),
-      button("↑","Flyt op",()=>move(-1),index===0),button("↓","Flyt ned",()=>move(1),index===p.tiles.length-1),
+      selectSize(tile,heading.textContent),...reorder(row,p,index,heading.textContent),
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
   }));
@@ -180,6 +240,13 @@ get("name").oninput=e=>{
   current().name=e.target.value;get("profiles").selectedOptions[0].textContent=e.target.value||"Nyt panel";changed();
 };
 get("theme").onchange=e=>{current().theme=e.target.value;changed();};
+function applyLayout(){
+  const p=current(); if(!p)return;
+  const columns=Number(get("columns").value),gap=get("gap").value;
+  if (!columns && gap==="normal")delete p.layout;else p.layout={columns,gap};
+  changed();
+}
+get("columns").onchange=applyLayout;get("gap").onchange=applyLayout;
 get("find").oninput=catalogView;
 get("add-lights").onclick=()=>{
   const p=current();

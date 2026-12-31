@@ -42,3 +42,16 @@ class GraphHistoryTest(unittest.TestCase):
         item["kind"] = "value"
         with self.assertRaises(ValueError):
             clean_panels([profile],pattern)
+
+    def test_layout_and_card_size_are_validated_and_projected(self):
+        pattern = re.compile(r"light\.[a-z_]+")
+        item = {"entity_id":"light.test","section":"Hjem","label":"Lys","size":"wide"}
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[item],
+                   "layout":{"columns":4,"gap":"spacious"}}
+        parsed = clean_panels([profile],pattern)[0]
+        display = display_payload(parsed,{},lambda _,e:e)
+        self.assertEqual(display["layout"],{"columns":4,"gap":"spacious"})
+        self.assertEqual(display["tiles"][0]["size"],"wide")
+        profile["layout"]["columns"] = True
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)

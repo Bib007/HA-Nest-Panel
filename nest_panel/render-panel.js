@@ -60,11 +60,13 @@ function graph(points) {
 }
 function valid(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
-    ["warm","night"].includes(payload.theme) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
+    ["warm","night"].includes(payload.theme) &&
+    (payload.layout === undefined || (payload.layout && [0,2,3,4].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
     payload.tiles.every(tile => tile && sections.includes(tile.section) &&
       typeof tile.label === "string" && tile.label.length <= 120 &&
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
+      (tile.size === undefined || ["wide","full"].includes(tile.size)) &&
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
         tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
@@ -82,6 +84,8 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
     shown = payload;
     frame.dataset.theme = payload.theme;
     title.textContent = payload.name;
+    cards.dataset.columns = String(payload.layout?.columns || 0);
+    cards.dataset.gap = payload.layout?.gap || "normal";
     const visible = sections.filter(section => payload.tiles.some(tile => tile.section === section));
     if (!visible.includes(active)) active = visible[0];
     tabs.replaceChildren(...visible.map(section => {
@@ -94,6 +98,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
     cards.replaceChildren(...payload.tiles.filter(tile => tile.section === active).map(tile => {
       const card = document.createElement("article"), number = document.createElement("strong");
       card.className = "tile";
+      if (tile.size) card.dataset.size = tile.size;
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
       const hasIcon = !!tile.icon;

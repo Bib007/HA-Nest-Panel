@@ -6,10 +6,13 @@
 <div class="bar"><label for="profiles">Gemt panel <select id="profiles"></select></label><button id="new" disabled>Nyt panel</button><button id="remove" disabled>Fjern panel fra kladden</button></div>
 <label for="name">Panelnavn <input id="name" maxlength="40" placeholder="F.eks. Køkken"></label>
 <label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option></select></label>
-<div class="field-picker"><h2>1. Tilføj felter</h2><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button>
+<fieldset class="layout-options"><legend>Skærmlayout</legend>
+<label for="columns">Kort i bredden</label><select id="columns"><option value="0">Automatisk</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+<label for="gap">Afstand mellem kort</label><select id="gap"><option value="compact">Tæt</option><option value="normal">Normal</option><option value="spacious">Luftig</option></select>
+</fieldset><div class="field-picker"><h2>1. Tilføj felter</h2><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button>
 <label for="find">Søg efter navn eller entitet <input type="search" id="find" placeholder="F.eks. temperatur, køkken eller lys"></label>
 <p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></div>
-<div><h2>2. Tilpas felter og faner</h2><div id="items"></div></div>
+<div><h2>2. Tilpas felter og faner</h2><p>Træk i håndtaget for at flytte et kort, eller brug pilene inden for samme fane.</p><div id="items"></div></div>
 <div class="bar"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
 <p id="status" role="status">Indlæser…</p>
 </section><section class="preview" id="preview" aria-label="Forhåndsvisning"><div class="preview-bar"><strong>Forhåndsvisning</strong><small>Samme visning som på skærmen</small></div><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></section></div>
