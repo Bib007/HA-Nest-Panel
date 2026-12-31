@@ -30,12 +30,20 @@ def clean_panels(raw, entity_pattern):
         raise ValueError("Invalid profiles")
     panels, ids = [], set()
     for profile in raw:
-        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout", "schedule"}:
+        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout", "schedule", "sections"}:
             raise ValueError("Invalid profile")
         slug, theme, tiles = (profile[k] for k in ("id", "theme", "tiles"))
         if (not isinstance(slug, str) or not PANEL_ID.fullmatch(slug) or slug in ids
                 or theme not in THEMES or not isinstance(tiles, list) or len(tiles) > MAX_TILES):
             raise ValueError("Invalid profile")
+        sections = SECTIONS
+        if "sections" in profile:
+            sections = profile["sections"]
+            if not isinstance(sections, list) or not 1 <= len(sections) <= 10:
+                raise ValueError("Invalid sections")
+            sections = [clean_text(section,24) for section in sections]
+            if len({section.casefold() for section in sections}) != len(sections):
+                raise ValueError("Duplicate sections")
         layout = profile.get("layout")
         if "layout" in profile and (not isinstance(layout, dict) or layout.keys() != {"columns", "gap"}
                 or type(layout["columns"]) is not int or layout["columns"] not in LAYOUT_COLUMNS
@@ -58,7 +66,7 @@ def clean_panels(raw, entity_pattern):
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
             if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group"):
-                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control"} or tile["section"] not in SECTIONS:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert"} or tile["section"] not in sections:
                     raise ValueError("Invalid light overview")
                 group_control = tile.get("group_control", False)
                 if type(group_control) is not bool:
@@ -69,18 +77,22 @@ def clean_panels(raw, entity_pattern):
                 if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
                         any(not isinstance(e,str) or not e.startswith(prefixes) or not entity_pattern.fullmatch(e) for e in entities)):
                     raise ValueError("Invalid light selection")
+                tab_alert = tile.get("tab_alert", False)
+                if type(tab_alert) is not bool or tab_alert and kind != "lights":
+                    raise ValueError("Invalid tab alert")
                 name_limit = tile.get("name_limit", MAX_LIGHTS)
                 if type(name_limit) is not int or not 0 <= name_limit <= MAX_LIGHTS:
                     raise ValueError("Invalid light name limit")
                 result.append({"kind":kind, "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True), **geometry,
-                               **({"name_limit":name_limit} if kind == "lights" and name_limit != MAX_LIGHTS else {})})
+                               **({"name_limit":name_limit} if kind == "lights" and name_limit != MAX_LIGHTS else {}),
+                               **({"tab_alert":True} if tab_alert else {})})
                 continue
             if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
-                    or section not in SECTIONS or (entity, section) in seen):
+                    or section not in sections or (entity, section) in seen):
                 raise ValueError("Invalid tile")
             kind = tile.get("kind", "value")
             domain = entity.split(".", 1)[0]
@@ -98,7 +110,7 @@ def clean_panels(raw, entity_pattern):
             if "visual" in tile:
                 item["visual"] = tile["visual"]
             result.append(item)
-        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"layout": layout} if layout else {}), **({"schedule": sorted(schedule, key=lambda row: row["at"])} if schedule else {})})
+        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"sections":sections} if "sections" in profile else {}), **({"layout": layout} if layout else {}), **({"schedule": sorted(schedule, key=lambda row: row["at"])} if schedule else {})})
     return panels
 
 def tile_entities(tile):
@@ -123,7 +135,8 @@ def lights_status(tile, current, label):
     else:
         value = "Ingen lys valgt"
     return {"label":tile["label"] or "Lys der mangler at blive slukket", "section":tile["section"],
-            "value":value, "unit":"", "lights":{"on":on if len(on) <= tile.get("name_limit", MAX_LIGHTS) else [],"unknown":unknown}}
+            "value":value, "unit":"", "lights":{"on":on if len(on) <= tile.get("name_limit", MAX_LIGHTS) else [],"unknown":unknown},
+            **({"tabAlert":True} if tile.get("tab_alert") and (on or unknown) else {})}
 
 
 def light_group_status(tile, current):
@@ -177,7 +190,7 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
                 item["slot"] = slot
         tiles.append(item)
     # Wire data contains no entity IDs, internal URLs, tokens or control grants.
-    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"layout": profile["layout"]} if "layout" in profile else {}), **({"schedule": profile["schedule"]} if "schedule" in profile else {})}
+    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"sections":profile["sections"]} if "sections" in profile else {}), **({"layout": profile["layout"]} if "layout" in profile else {}), **({"schedule": profile["schedule"]} if "schedule" in profile else {})}
 
 def compact_history(groups, ids, start, end):
     """Use 30 equal time buckets, with one observed finite value per bucket."""

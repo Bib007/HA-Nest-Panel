@@ -14,7 +14,12 @@
 <p>Uden et skema bruges temaet ovenfor. Med et skema gælder sidst startede tema, også over midnat. Skærmens lokale tid bruges.</p>
 <div id="schedule-rows"></div><button id="add-schedule" type="button" disabled>Tilføj tidspunkt</button>
 <label for="theme-preview-time">Prøv design ved klokkeslæt (kun preview)</label><input id="theme-preview-time" type="time">
-</fieldset><div class="field-picker"><h2>1. Tilføj felter</h2><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button>
+</fieldset>
+<details><summary>Faner og rækkefølge</summary>
+<p>Navngiv, tilføj og flyt faner. Flyt først kortene fra faner, du vil fjerne.</p>
+<div id="section-rows"></div><button id="add-section" type="button" disabled>Tilføj fane</button></details>
+<div class="field-picker"><h2>1. Tilføj felter</h2><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button>
+<label for="catalog-section">Tilføj kort på <select id="catalog-section"></select></label>
 <label for="find">Søg efter navn eller entitet <input type="search" id="find" placeholder="F.eks. temperatur, køkken eller lys"></label>
 <p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></div>
 <div><h2>2. Tilpas felter og faner</h2><p>Træk i håndtaget for at flytte et kort, eller brug pilene inden for samme fane.</p><div id="items"></div></div>

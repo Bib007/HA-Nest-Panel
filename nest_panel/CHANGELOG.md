@@ -1,3 +1,7 @@
+# Ikke udgivet
+
+- Tilpas fanenavne og rækkefølge, tilføj samme enhed på flere faner, og giv lysoversigter en advarsel i topmenuen.
+
 # 0.11.0-beta.10
 
 - Ret dæmpet Cast-start på Nest-skærme, der rapporteres som slukkede i hvile. Vis, om lydstyrken faktisk blev bekræftet.

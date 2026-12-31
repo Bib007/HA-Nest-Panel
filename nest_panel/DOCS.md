@@ -29,3 +29,5 @@ Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstill
 **Flyt en opsætning:** Åbn eksport/import i panelbyggeren og kopiér teksten fra det valgte panel. Indsæt den i en installation med import, og gem den nye kladde. Entiteterne skal findes i den anden installation. Skærmadgang, Sluk alt og Godnat følger ikke med. Stabil 0.10.2 har ikke import.
 
 Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukke en fastlåst DashCast-visning ved genforbindelse** til før næste Cast. Det virker kun, når Home Assistant kan genkende DashCast, og respekterer stilleperioden. **Tjek genforbindelse** viser, om genforbindelsen er aktiv, venter eller har forsøgt igen. Den gælder kun den aktuelle Cast-session og overlever ikke en appgenstart.
+
+**Faner og rækkefølge:** Navngiv og flyt faner. Vælg fane før du tilføjer kort; samme entitet kan bruges på forskellige faner. På en lysoversigt kan du få en advarsel på fanen, når lys er tændt eller ikke svarer.

@@ -3,6 +3,8 @@ const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
 const current = ()=>profiles.find(p=>p.id===active);
+const sectionsOf = p=>p?.sections || sections;
+const chosenSection = p=>sectionsOf(p).includes(get("catalog-section").value)?get("catalog-section").value:sectionsOf(p)[0];
 const message = text=>{get("status").textContent=text;};
 const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
 const words = text=>text.toLocaleLowerCase("da").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_./-]+/g," ");
@@ -86,6 +88,7 @@ function renderPreview() {
   },180);
 }
 function catalogView() {
+  const target=chosenSection(current());
   const term = words(get("find").value.trim()), parts = term.split(/\s+/).filter(Boolean);
   const hits = catalog.filter(row=>parts.every(word=>words(row.name+" "+row.entity_id).includes(word)));
   if (term) hits.sort((a,b)=>Number(words(b.name).startsWith(term))-Number(words(a.name).startsWith(term)));
@@ -98,12 +101,12 @@ function catalogView() {
     text.textContent = row.name; id.textContent = row.entity_id; text.append(id);
     add.textContent = "+ Tilføj";
     add.setAttribute("aria-label","Tilføj "+row.name);
-    const exists = p.tiles.some(t=>t.entity_id===row.entity_id && t.section==="Hjem");
+    const exists = p.tiles.some(t=>t.entity_id===row.entity_id && t.section===target);
     add.disabled = exists || busy || p.tiles.length>=24;
     if (exists) add.textContent = "Tilføjet";
     add.onclick = ()=>{
-      p.tiles.push({entity_id:row.entity_id,section:"Hjem",label:""});
-      changed(true); message(row.name+" er tilføjet under Hjem.");
+      p.tiles.push({entity_id:row.entity_id,section:target,label:""});
+      changed(true); message(row.name+" er tilføjet under "+target+".");
     };
     li.append(text,add); return li;
   }));
@@ -180,7 +183,7 @@ function lightsEditor(tile,index,profile) {
   name.value=tile.label;name.maxLength=48;name.placeholder=isGroup?"F.eks. Køkkenlys":"Lys der mangler at blive slukket";
   name.setAttribute("aria-label","Navn på "+type);
   name.oninput=()=>{tile.label=name.value;changed();};
-  section.replaceChildren(...sections.map(s=>new Option(s,s)));section.value=tile.section;
+  section.replaceChildren(...sectionsOf(current()).map(s=>new Option(s,s)));section.value=tile.section;
   section.setAttribute("aria-label","Fane for "+type);
   section.onchange=()=>{tile.section=section.value;changed();};
   const limit=document.createElement("input"), hint=document.createElement("small");
@@ -228,11 +231,14 @@ function lightsEditor(tile,index,profile) {
       list.append(note);
     }
   };
+  const notice=document.createElement("input");
+  notice.type="checkbox";notice.checked=tile.tab_alert===true;notice.disabled=busy;
+  notice.onchange=()=>{if(notice.checked)tile.tab_alert=true;else delete tile.tab_alert;changed();};
   filter.oninput=update;update();
   const heading=document.createElement("strong");heading.textContent=isGroup?"Lysgruppe":"Lysoversigt";
   const remove=document.createElement("button");remove.textContent="Fjern "+type;remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),...(isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint]),field(isGroup?"Søg i lys og kontakter":"Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,type),...(isGroup?[]:[field("Vis navne ved højst så mange tændte lys",limit),hint,field("Vis en advarsel i topmenuen, hvis lys er tændt eller ikke svarer",notice)]),field(isGroup?"Søg i lys og kontakter":"Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,type),remove);
   return block;
 }
 function scheduleView(p) {
@@ -252,6 +258,46 @@ function scheduleView(p) {
     row.append(time,theme,remove);return row;
   }));
 }
+function sectionEditor(p) {
+  const list=sectionsOf(p), target=chosenSection(p), picker=get("catalog-section");
+  picker.replaceChildren(...list.map(s=>new Option(s,s)));picker.value=target;
+  picker.disabled=!p||busy;
+  get("add-section").disabled=!p||busy||list.length>=10;
+  get("section-rows").replaceChildren(...(p?list:[]).map((section,index)=>{
+    const row=document.createElement("div"), name=document.createElement("input");
+    row.className="bar section-editor";
+    name.value=section;name.maxLength=24;name.disabled=busy;
+    name.setAttribute("aria-label","Navn på fane "+(index+1));
+    name.onchange=()=>{
+      const next=name.value.trim();
+      if(!next||list.some((s,i)=>i!==index&&s.toLocaleLowerCase("da")===next.toLocaleLowerCase("da"))){
+        name.value=section;message("Giv fanen et unikt navn.");return;
+      }
+      p.sections=list.map((s,i)=>i===index?next:s);
+      for(const tile of p.tiles)if(tile.section===section)tile.section=next;
+      if(picker.value===section){picker.append(new Option(next,next));picker.value=next;}
+      changed(true);
+    };
+    const action=(label,fn,disabled)=>{
+      const button=document.createElement("button");button.type="button";button.textContent=label;
+      button.setAttribute("aria-label",label+" "+section);button.disabled=busy||disabled;button.onclick=fn;
+      return button;
+    };
+    function move(step){const a=[...list];[a[index],a[index+step]]=[a[index+step],a[index]];p.sections=a;changed(true);}
+    row.append(name,action("Op",()=>move(-1),index===0),action("Ned",()=>move(1),index===list.length-1),
+      action("Fjern fane",()=>{p.sections=list.filter(s=>s!==section);changed(true);},
+        list.length===1||p.tiles.some(t=>t.section===section)));
+    return row;
+  }));
+}
+get("catalog-section").onchange=catalogView;
+get("add-section").onclick=()=>{
+  const p=current(), existing=sectionsOf(p);
+  if(!p||busy||existing.length>=10)return;
+  let n=1;while(existing.some(s=>s.toLocaleLowerCase("da")==="fane "+n))n++;
+  p.sections=[...existing,"Fane "+n];changed(true);
+  get("section-rows").lastElementChild?.querySelector("input").select();
+};
 function render() {
   const p = current();
   get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||"Nyt panel",row.id)));
@@ -276,7 +322,7 @@ function render() {
     label.setAttribute("aria-label","Navn for "+heading.textContent);
     label.oninput=()=>{tile.label=label.value; changed();};
     section.setAttribute("aria-label","Fane for "+heading.textContent);
-    section.replaceChildren(...sections.map(s=>new Option(s,s))); section.value=tile.section;
+    section.replaceChildren(...sectionsOf(current()).map(s=>new Option(s,s))); section.value=tile.section;
     section.onchange=()=>{
       if(p.tiles.some(t=>t!==tile && t.entity_id===tile.entity_id && t.section===section.value)) {
         section.value=tile.section; message("Feltet findes allerede på den fane."); return;
@@ -315,7 +361,7 @@ function render() {
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
   }));
-  scheduleView(p); catalogView(); renderLightsOff(); renderPreview();
+  scheduleView(p); sectionEditor(p); catalogView(); renderLightsOff(); renderPreview();
 }
 get("profiles").onchange=e=>{active=e.target.value; offFind.value=""; render();};
 const newPanelId=()=>"panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -358,7 +404,7 @@ get("find").oninput=catalogView;
 function addLightsTile(kind) {
   const p=current();
   if (!p || busy || p.tiles.length>=24) return;
-  p.tiles.push({kind,entity_ids:[],section:"Hjem",label:""});
+  p.tiles.push({kind,entity_ids:[],section:chosenSection(p),label:""});
   changed(true);
   [...get("items").querySelectorAll(".lights-editor input[type=search]")].at(-1)?.focus();
 }

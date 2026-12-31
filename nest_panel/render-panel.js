@@ -130,7 +130,11 @@ function valid(payload) {
     (payload.schedule === undefined || (Array.isArray(payload.schedule) && payload.schedule.length <= 4 &&
       payload.schedule.every(row => row && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(row.at) && knownTheme(row.theme)))) &&
     (payload.layout === undefined || (payload.layout && [0,2,3,4].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
-    payload.tiles.every(tile => tile && sections.includes(tile.section) &&
+    (payload.sections===undefined || (Array.isArray(payload.sections) && payload.sections.length>0 &&
+      payload.sections.length<=10 && payload.sections.every(s=>typeof s==="string"&&s.length>0&&s.length<=24) &&
+      new Set(payload.sections).size===payload.sections.length)) &&
+    payload.tiles.every(tile => tile && (payload.sections||sections).includes(tile.section) &&
+      (tile.tabAlert===undefined || typeof tile.tabAlert==="boolean") &&
       typeof tile.label === "string" && tile.label.length <= 120 &&
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
@@ -158,11 +162,18 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
     title.textContent = payload.name;
     cards.dataset.columns = String(payload.layout?.columns || 0);
     cards.dataset.gap = payload.layout?.gap || "normal";
-    const visible = sections.filter(section => payload.tiles.some(tile => tile.section === section));
+    const visible = (payload.sections||sections).filter(section => payload.tiles.some(tile => tile.section === section));
     if (!visible.includes(active)) active = visible[0];
     tabs.replaceChildren(...visible.map(section => {
       const b = document.createElement("button");
       b.textContent = section;
+      const alerts=payload.tiles.filter(tile=>tile.section===section&&tile.tabAlert).length;
+      if(alerts){
+        const badge=document.createElement("small");
+        badge.className="tab-alert";badge.textContent=String(alerts);badge.setAttribute("aria-hidden","true");
+        b.append(badge);
+        b.setAttribute("aria-label",section+" · "+alerts+(alerts===1?" advarsel":" advarsler"));
+      }
       b.setAttribute("aria-pressed", String(section === active));
       b.onclick = () => {active = section; render(payload);};
       return b;
