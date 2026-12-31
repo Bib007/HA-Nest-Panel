@@ -3,7 +3,20 @@ const address = get("lan-address"), direct = get("direct-mode"), device = get("c
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
-const allow = get("allow-controls");
+const allow = get("allow-controls"), allowLink = get("allow-link-controls");
+const readPreference = key => { try {return localStorage.getItem("nest-panel:"+key);} catch {return null;} };
+const writePreference = (key,value) => {
+  try {
+    if (value) localStorage.setItem("nest-panel:"+key,value);
+    else localStorage.removeItem("nest-panel:"+key);
+  } catch { /* The current choice still works with storage disabled. */ }
+};
+const screenKey = () => panels.value && device.value ? "allow:"+panels.value+":"+device.value : null;
+function restoreScreenChoice() {
+  const key = screenKey();
+  allow.checked = !!key && readPreference(key)==="yes";
+}
+
 const post = (path, body) => fetch(path,{method:"POST",cache:"no-store",
   headers:{"Content-Type":"application/json","X-Panel-CSRF":csrf},body:JSON.stringify(body)});
 async function api(path, body) {
@@ -20,19 +33,25 @@ function currentAddress() {
   if (!local || Number(match[2])>65535) return null;
   return ip.join(".")+":"+match[2];
 }
+function noteForControls(hasControls) {
+  if (!hasControls) return "Gem mindst ét Tænd/sluk-felt eller én trykknap i panelet for at slå betjening til.";
+  if (!device.value) return "Vælg en Cast-skærm først. Valget huskes kun for dette panel og denne skærm.";
+  return allow.checked ? "Næste Cast til denne skærm får betjening. Valget huskes i denne browser." :
+    "Vil du bruge knapperne? Markér betjening før Cast. Den markering gælder ikke skærmlinks.";
+}
 function controls() {
   const value = currentAddress();
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
   const hasControls = savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
-  if (!hasControls) allow.checked = false;
-  allow.disabled = busy || !hasControls;
+  if (!hasControls) allow.checked = allowLink.checked = false;
+  allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
+  allowLink.disabled = busy || !hasControls;
+  const noteText = noteForControls(hasControls);
   const note = get("control-note");
   note.classList.toggle("control-reminder",Boolean(hasControls && !allow.checked));
-  note.textContent = !hasControls ? "Gem mindst ét Tænd/sluk-felt eller én trykknap i panelet for at slå betjening til." :
-    allow.checked ? "Betjening er tilladt på den næste Cast-session eller det næste skærmlink. Brug kun et betroet lokalnet." :
-    "Vil du bruge knapperne? Markér feltet, inden du caster eller laver et nyt link. Ellers er de grå.";
+  note.textContent = noteText;
   get("make-link").disabled = !enabled || busy || !panels.value || !value;
   get("stop-link").disabled = !enabled || busy || !panels.value;
   device.disabled = !screensLoaded || busy;
@@ -64,7 +83,17 @@ function watchPanel(panel) {
   }
   check();
 }
-address.oninput = controls; device.onchange = controls; allow.onchange = controls; panels.onchange = () => {allow.checked=false;clear();controls();};
+address.oninput = controls;
+device.onchange = () => {
+  if (device.value) writePreference("last-screen:"+panels.value,device.value);
+  restoreScreenChoice(); controls();
+};
+allow.onchange = () => {
+  const key = screenKey();
+  if (key) writePreference(key,allow.checked?"yes":"");
+  controls();
+};
+panels.onchange = () => {allowLink.checked=false;restoreScreenChoice();clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -73,9 +102,11 @@ get("lan-form").onsubmit = async event => {
 get("make-link").onclick = async () => {
   const panel = panels.value, value = currentAddress();
   if (!value) return;
+  const linkControls = allowLink.checked;
   busy = true; clear(); controls();
   try {
-    const {key} = await action(panel,"start",allow.checked);
+    const {key} = await action(panel,"start",linkControls);
+    allowLink.checked = false;
     if (panels.value !== panel) return;
     out.value = "http://"+value+"/display.html#screen="+key;
     get("open-link").href = out.value;
@@ -92,7 +123,8 @@ get("stop-link").onclick = async () => {
   finally {busy = false; controls();}
 };
 get("refresh-screens").onclick = async () => {
-  const previous = device.value;
+  const requestedPanel = panels.value;
+  const previous = device.value || readPreference("last-screen:"+requestedPanel);
   screensLoaded = false;
   device.replaceChildren(new Option("Indlæser skærme…","")); controls();
   get("refresh-screens").disabled = true;
@@ -106,7 +138,8 @@ get("refresh-screens").onclick = async () => {
       row.disabled = !screen.ready;
       device.append(row);
     }
-    if ([...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
+    if (panels.value === requestedPanel && previous && [...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
+    restoreScreenChoice();
     help.textContent = result.devices.length ? "Vælg en ledig skærm." : "Der blev ikke fundet nogen Cast-skærme.";
   } catch { help.textContent = "Kunne ikke finde skærme i Home Assistant."; }
   finally {
@@ -117,9 +150,10 @@ get("refresh-screens").onclick = async () => {
 get("send-cast").onclick = async () => {
   const panel = panels.value, target = device.value, value = currentAddress();
   if (!panel || !target || !value || !screensLoaded || busy) return;
+  const castControls = allow.checked;
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
-    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:allow.checked});
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls});
     if (panels.value !== panel) return;
     if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
     if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}

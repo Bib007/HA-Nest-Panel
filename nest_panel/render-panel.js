@@ -15,6 +15,30 @@ function bulb(lit) {
   if (lit) path("bulb-rays","M16 2v3M5 6l2 2m18 0 2-2M2 15h3m22 0h3");
   return icon;
 }
+const togglePaths = {
+  switch: "M5 10h22a6 6 0 0 1 0 12H5a6 6 0 0 1 0-12z",
+  fan: "M18 14c5-7 11-2 8 2-1 2-5 2-8 1m-2 2c-2 8-9 7-9 2 0-2 3-4 6-5m1-2c-6-4-4-10 0-9 2 0 3 4 3 8",
+  power: "M16 5v10m-5-7a9 9 0 1 0 10 0"
+};
+function toggleIcon(type,lit) {
+  if (type === "bulb") return bulb(lit);
+  const icon = document.createElementNS(svgNS,"svg");
+  icon.setAttribute("viewBox","0 0 32 32");
+  icon.setAttribute("aria-hidden","true");
+  icon.setAttribute("focusable","false");
+  icon.classList.add("bulb-icon");
+  const path = document.createElementNS(svgNS,"path");
+  path.setAttribute("d",togglePaths[type]);
+  icon.append(path);
+  if (type !== "power") {
+    const center = document.createElementNS(svgNS,"circle");
+    center.setAttribute("cx", type === "fan" ? "16" : lit ? "24" : "8");
+    center.setAttribute("cy","16");
+    center.setAttribute("r",type === "fan" ? "2" : "3");
+    icon.append(center);
+  }
+  return icon;
+}
 function graph(points) {
   const box = document.createElement("figure");
   box.className = "spark";
@@ -44,7 +68,7 @@ function valid(payload) {
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
         tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
-      (tile.icon === undefined || (tile.icon === "bulb" && tile.control === "toggle")) &&
+      (tile.icon === undefined || (["bulb","switch","fan","power"].includes(tile.icon) && tile.control === "toggle")) &&
       (tile.control === undefined || ["toggle","press"].includes(tile.control)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
@@ -72,9 +96,9 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       card.className = "tile";
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
-      const isBulb = tile.icon === "bulb";
-      const info = isBulb ? document.createElement("div") : card;
-      if (isBulb) {
+      const hasIcon = !!tile.icon;
+      const info = hasIcon ? document.createElement("div") : card;
+      if (hasIcon) {
         card.classList.add("light-tile");
         info.className = "light-info";
         card.append(info);
@@ -88,10 +112,11 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
         if (isToggle) button.setAttribute("aria-pressed", String(isOn));
         button.textContent = isToggle ? (isOn ? "Sluk" : "Tænd") : "Tryk";
         button.setAttribute("aria-label",button.textContent+" "+tile.label);
-        if (isBulb) {
+        if (hasIcon) {
           button.classList.add("light-action");
           button.dataset.lit = String(isOn);
-          button.replaceChildren(bulb(isOn));
+          button.dataset.icon = tile.icon;
+          button.replaceChildren(toggleIcon(tile.icon,isOn));
         }
         const stateOk = isToggle ? ["on","off"].includes(tile.value) : tile.value !== "unavailable";
         button.disabled = !perform || tile.slot === undefined || !stateOk || pending.has(tile.slot);

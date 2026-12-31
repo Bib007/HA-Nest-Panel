@@ -3,7 +3,7 @@
 Åbn **Nest Panel** i Home Assistants sidepanel. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
 
 - **Panelbygger:** Opret et panel pr. skærm, søg efter felter, og tilføj dem fra søgeresultaterne. Vælg fane, visningsnavn og korttype, og se det samme layout i forhåndsvisningen og på skærmen. Mini-grafer bruger de seneste seks timers registrerede målinger fra numeriske sensorer. Ved for lidt historik vises værdien stadig. Vælg **Tilføj lysoversigt** for at følge op til 48 lamper på ét kort. Kortet viser antal og navne på de tændte lys og markerer lys uden forbindelse separat.
-- **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/light-overview/CAST.md).
-- **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og deles ikke med lokale skærme. Betjening på nye paneler skal vælges pr. felt og pr. skærmlink.
+- **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/toggle-style/CAST.md).
+- **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og deles ikke med lokale skærme. Betjening skal vælges pr. felt og pr. skærm. Cast-valget huskes for det valgte panel og den valgte Cast-skærm i samme browser; for et almindeligt skærmlink skal betjening vælges særskilt.
 
 Eksisterende paneler og entiteter ændres ikke ved indlæsning. Nest Panel ændrer ingen Home Assistant-dashboards.

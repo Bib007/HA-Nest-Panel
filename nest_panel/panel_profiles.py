@@ -8,6 +8,7 @@ SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
 THEMES = ("warm", "night")
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
+TOGGLE_ICONS = {"light": "bulb", "switch": "switch", "fan": "fan", "input_boolean": "power"}
 MAX_PANELS = 8
 MAX_TILES = 24
 MAX_LIGHTS = 48
@@ -45,7 +46,7 @@ def clean_panels(raw, entity_pattern):
                 result.append({"kind":"lights", "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True)})
                 continue
-            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind"}:
+            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
@@ -58,10 +59,14 @@ def clean_panels(raw, entity_pattern):
                     or (kind == "toggle" and domain not in TOGGLE_DOMAINS)
                     or (kind == "press" and domain not in BUTTON_DOMAINS)):
                 raise ValueError("Invalid graph tile")
+            if "visual" in tile and (kind != "toggle" or not isinstance(tile["visual"], str) or tile["visual"] not in TOGGLE_ICONS.values()):
+                raise ValueError("Invalid toggle icon")
             seen.add((entity, section))
             item = {"entity_id": entity, "section": section, "label": clean_text(tile["label"], 48, empty=True)}
             if kind != "value":
                 item["kind"] = kind
+            if "visual" in tile:
+                item["visual"] = tile["visual"]
             result.append(item)
         panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result})
     return panels
@@ -108,8 +113,8 @@ def display_payload(profile, current, label, history=None, *, controls=False):
             item["graph"] = (history or {}).get(tile["entity_id"], [])
         if tile.get("kind") in ("toggle", "press"):
             item["control"] = tile["kind"]
-            if tile["kind"] == "toggle" and tile["entity_id"].startswith("light."):
-                item["icon"] = "bulb"
+            if tile["kind"] == "toggle":
+                item["icon"] = tile.get("visual") or TOGGLE_ICONS[tile["entity_id"].split(".",1)[0]]
             if controls:
                 item["slot"] = slot
         tiles.append(item)

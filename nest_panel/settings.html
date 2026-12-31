@@ -12,13 +12,14 @@
 <p id="settings-status" role="status"></p></section>
 <section class="box" id="screen-actions" hidden><h2>2. Vælg et gemt panel</h2>
 <label for="cast-panel">Panel</label><select id="cast-panel"></select>
-<label class="inline"><input type="checkbox" id="allow-controls"> Tillad betjening fra denne skærm</label>
-<p id="control-note">Skærmen kan kun betjene valgte tænd/sluk-felter og trykknapper. Brug kun et betroet lokalnet; alle med et aktivt betjeningslink kan bruge knapperne.</p>
+<label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
 <div class="bar"><button id="make-link" type="button" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div>
 <div id="lan-output" hidden><label>Skærmlink til DashCast<input id="lan-link" readonly></label><a id="open-link" target="_blank" rel="noopener noreferrer">Åbn panelet i ny fane</a></div>
 <div id="cast-controls" hidden>
 <label for="cast-device">Cast-skærm
 <select id="cast-device" disabled><option value="">Find skærme først</option></select></label>
+<label class="inline"><input type="checkbox" id="allow-controls" disabled> Tillad betjening fra denne skærm</label>
+<p id="control-note">Vælg en skærm først. Valget huskes i denne browser for dette panel og denne skærm.</p>
 <div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
 <p id="cast-help" role="status"></p></div>
 <p id="lan-status" role="status"></p></section><details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
