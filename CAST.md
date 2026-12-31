@@ -5,7 +5,7 @@
 1. Aktivér `lan_display` i appens konfiguration i Home Assistant. Under **Netværk** vælger du en værtsport til `8100/tcp`. Gem og genstart appen.
 2. Åbn **Nest Panel → Indstillinger**, indtast Home Assistants private IPv4-adresse og den valgte værtsport, og gem. **Test skærmport i ny fane** skal vise, at porten svarer. Hvis den ikke svarer, kontrollér adressen og porten inden casting.
 3. Vælg et gemt panel. **Opret skærmlink → Åbn panelet i ny fane** tester det faktiske panel via det lokale link.
-4. Til Nest Hub: Find og vælg en ledig skærm, og tryk **Cast panel**. Brug [Home Assistants Google Cast-integration](https://www.home-assistant.io/integrations/cast/) og [DashCast](https://github.com/AlexxIT/DashCast). Du skal ikke registrere en modtager hos Google.
+4. Til Nest Hub: Tryk **Find skærme**. Skærmvalget åbner først, når mindst én ledig skærm er indlæst. Vælg en ledig skærm, og tryk **Cast panel**. Brug [Home Assistants Google Cast-integration](https://www.home-assistant.io/integrations/cast/) og [DashCast](https://github.com/AlexxIT/DashCast). Du skal ikke registrere en modtager hos Google.
 
 ## Hvis Nest Hub kun viser DashCast-logoet
 

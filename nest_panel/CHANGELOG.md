@@ -1,3 +1,9 @@
+# 0.10.0 · testkandidat
+
+- Tilføj en lysoversigt med op til 48 valgte lamper, antal tændte, navne og særskilt status for lys, der ikke svarer.
+- Vis ikke “alle slukket”, hvis en valgt lampes tilstand er ukendt.
+- Lås skærmvalg og Cast, indtil appen har indlæst mindst én ledig skærm.
+
 # 0.9.0 · testkandidat
 
 - Tilføj tænd/sluk-felter til lys, kontakter, ventilatorer og tænd/sluk-hjælpere samt trykknapper.
