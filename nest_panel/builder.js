@@ -82,11 +82,16 @@ function render() {
       tile.section=section.value; changed(true);
     };
     kind.setAttribute("aria-label","Visning for "+heading.textContent);
-    kind.replaceChildren(new Option("Værdi","value"),new Option("Mini-graf","graph"));
-    kind.value=tile.kind||"value";
+    const options = [new Option("Værdi","value")];
+    const domain = tile.entity_id.split(".")[0];
     const numeric = catalog.find(r=>r.entity_id===tile.entity_id)?.numeric;
-    kind.disabled = busy || !numeric && tile.kind!=="graph";
-    kind.onchange=()=>{if(kind.value==="graph")tile.kind="graph"; else delete tile.kind; changed();};
+    if (numeric || tile.kind==="graph") options.push(new Option("Mini-graf","graph"));
+    if (["light","switch","fan","input_boolean"].includes(domain)) options.push(new Option("Tænd / sluk","toggle"));
+    if (["button","input_button"].includes(domain)) options.push(new Option("Trykknap","press"));
+    kind.replaceChildren(...options);
+    kind.value=tile.kind||"value";
+    kind.disabled = busy || options.length===1;
+    kind.onchange=()=>{if(kind.value==="value")delete tile.kind;else tile.kind=kind.value;changed();};
     label.disabled=section.disabled=busy;
     const field = (text,input)=>{const l=document.createElement("label");l.append(text,input);return l;};
     const button=(text,description,fn,disabled=false)=>{

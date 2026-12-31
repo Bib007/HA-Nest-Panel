@@ -16,6 +16,7 @@ class LanScreenTest(Base):
         self.enterContext(patch.object(server, "SCREENS", sessions))
         screen.sessions, screen.payload, screen.root = sessions, server.display_for, server.ROOT
         screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
+        screen.perform_action = server.perform_action
         worker = threading.Thread(target=screen.serve_forever)
         worker.start()
         self.addCleanup(worker.join)
@@ -23,10 +24,11 @@ class LanScreenTest(Base):
         self.addCleanup(screen.shutdown)
         return screen.server_port, now
 
-    def lan_request(self, port, path, key="", method="GET"):
+    def lan_request(self, port, path, key="", method="GET", body=None, headers=None):
         with_client = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
         try:
-            with_client.request(method, path, headers={"X-Nest-Screen": key})
+            with_client.request(method, path, None if body is None else json.dumps(body),
+                                headers={"X-Nest-Screen": key, "Content-Type": "application/json", **(headers or {})})
             response = with_client.getresponse()
             return response.status, response.read()
         finally:
@@ -135,6 +137,46 @@ class LanScreenTest(Base):
         self.assertEqual(result(), {"rendered": True, "stage": "data"})
         self.assertEqual(self.call("POST", "/api/lan/cast", {**body,"force":True}, headers)[0], 202)
         self.assertTrue(sent[-1]["force"])
+
+    def test_controls_require_both_profile_and_session_permission(self):
+        port, now = self.start_fixture()
+        server.OPTIONS.write_text('{"lan_display": true}')
+        self.ha.return_value.append({"entity_id":"input_button.test","state":"unknown","attributes":{}})
+        cfg = json.loads(self.call("GET", "/api/panels")[1])
+        headers = {"X-Panel-CSRF": cfg["csrf"]}
+        panel = {"id":"controls","name":"Fiktivt panel","theme":"warm","tiles":[
+            {"entity_id":"light.bedroom","label":"Testlys","section":"Lys","kind":"toggle"},
+            {"entity_id":"fan.bedroom","label":"Kun visning","section":"Lys"},
+            {"entity_id":"input_button.test","label":"Testtryk","section":"Lys","kind":"press"}]}
+        self.assertEqual(self.call("POST", "/api/panels", {"panels":[panel],"revision":cfg["revision"]}, headers)[0],200)
+        make = lambda controls: json.loads(self.call("POST","/api/lan",{"panel":"controls","action":"start","controls":controls},headers)[1])["key"]
+        action = lambda key, slot, intent, **extra: self.lan_request(port,"/api/screen/action",key,"POST",{"slot":slot,"action":intent},extra)[0]
+        read_key = make(False)
+        self.assertNotIn("slot", json.loads(self.lan_request(port,"/api/screen",read_key)[1])["tiles"][0])
+        self.assertEqual(action(read_key,0,"turn_on"),403)
+        key = make(True)
+        projection = json.loads(self.lan_request(port,"/api/screen",key)[1])
+        self.assertEqual(projection["tiles"][0]["slot"],0)
+        self.assertNotIn("slot",projection["tiles"][1])
+        self.assertEqual(projection["tiles"][2]["slot"],2)
+        self.assertNotIn("light.bedroom",json.dumps(projection))
+        self.ha.reset_mock()
+        self.assertEqual(action(key,1,"turn_on"),403)
+        self.assertEqual(action(key,2,"turn_on"),403)
+        self.assertEqual(action(key,0,"press"),403)
+        self.assertEqual(action(key,True,"turn_on"),400)
+        self.assertEqual(action(key,0,"turn_off",**{"Sec-Fetch-Site":"cross-site"}),403)
+        self.ha.assert_not_called()
+        self.assertEqual(action(key,0,"turn_off"),204)
+        self.assertEqual(action(key,0,"turn_off"),429)
+        self.ha.assert_called_once_with("services/light/turn_off", {"entity_id":"light.bedroom"})
+        now[0] += 1
+        self.assertEqual(action(key,0,"turn_on"),204)
+        self.assertEqual(action(key,2,"press"),204)
+        self.assertEqual(action(key,2,"press"),429)
+        self.assertEqual(sum(call.args[0]=="services/input_button/press" for call in self.ha.call_args_list),1)
+        self.assertEqual(self.call("POST","/api/lan",{"panel":"controls","action":"stop"},headers)[0],200)
+        self.assertEqual(action(key,0,"turn_off"),403)
 
 # Reuse the fixture, but do not run the inherited suite a second time.
 for name in vars(Base):

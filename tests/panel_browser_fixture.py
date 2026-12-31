@@ -9,6 +9,8 @@ import server
 server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
 cast_file = Path(str(state_file) + ".cast")
+light_file = Path(str(state_file) + ".light")
+button_file = Path(str(state_file) + ".button")
 def ha(path, data=None):
     if path.startswith("history/period/"):
         now = datetime.now(timezone.utc)
@@ -22,10 +24,19 @@ def ha(path, data=None):
         assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
         cast_file.write_text(data["url"])
         return []
+    if path in ("services/light/turn_on","services/light/turn_off"):
+        assert data == {"entity_id":"light.test"}
+        light_file.write_text("on" if path.endswith("turn_on") else "off")
+        return []
+    if path == "services/input_button/press":
+        assert data == {"entity_id":"input_button.test"}
+        button_file.write_text("pressed")
+        return []
     value = state_file.read_text() if state_file.exists() else "21.2"
     return [{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
-            {"entity_id":"light.test","state":"off","attributes":{"friendly_name":"Testlampe"}},
+            {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":{"friendly_name":"Testlampe"}},
+            {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
             {"entity_id":"sensor.test","state":value,"attributes":{"friendly_name":"Testtemperatur","unit_of_measurement":"°C"}}]
 server.ha = ha
 with TemporaryDirectory() as root:
@@ -37,5 +48,6 @@ with TemporaryDirectory() as root:
     screen = server.ThreadingHTTPServer(("127.0.0.1", 17844), server.ScreenHandler)
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
+    screen.perform_action = server.perform_action
     threading.Thread(target=screen.serve_forever, daemon=True).start()
     server.ThreadingHTTPServer(("127.0.0.1", 17843), server.Handler).serve_forever()

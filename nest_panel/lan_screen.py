@@ -1,10 +1,11 @@
-"""Separate read-only display endpoint. No Ingress or HA credentials."""
+"""Local screen projection with narrowly scoped, explicitly granted controls."""
 import hmac
 import ipaddress
 import json
 import re
 import secrets
 import time
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from threading import Lock
 from urllib.parse import urlsplit, parse_qs
@@ -12,17 +13,27 @@ from urllib.parse import urlsplit, parse_qs
 KEY = re.compile(r"[A-Za-z0-9_-]{43}")
 LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")))
 
+@dataclass
+class Session:
+    key: str
+    expiry: float
+    attempt: str | None
+    controls: bool = False
+    rendered: float | None = None
+    stage: str = "sent"
+    presses: dict = field(default_factory=dict)
+
 class ScreenSessions:
     def __init__(self, clock=time.monotonic):
         self.clock, self.lock = clock, Lock()
         self.sessions = {}
 
-    def start(self, panel, *, cast=False):
+    def start(self, panel, *, cast=False, controls=False):
         key = secrets.token_urlsafe(32)
         attempt = secrets.token_urlsafe(12) if cast else None
         with self.lock:
-            self.sessions = {p: v for p, v in self.sessions.items() if v[1] > self.clock()}
-            self.sessions[panel] = (key, self.clock() + 86400, None, attempt, "sent")
+            self.sessions = {p: v for p, v in self.sessions.items() if v.expiry > self.clock()}
+            self.sessions[panel] = Session(key, self.clock() + 86400, attempt, controls)
         return (key, attempt) if cast else key
 
     def stop(self, panel):
@@ -31,41 +42,62 @@ class ScreenSessions:
 
     def revoke(self, key):
         with self.lock:
-            for panel, (candidate, *_) in self.sessions.items():
-                if hmac.compare_digest(candidate, key):
+            for panel, session in self.sessions.items():
+                if hmac.compare_digest(session.key, key):
                     del self.sessions[panel]
                     return
 
-    def match(self, key, *, acknowledge=False, data=False):
+    def _find(self, key):
         if not KEY.fullmatch(key):
-            return None
+            return None, None
+        for panel, session in self.sessions.items():
+            if session.expiry > self.clock() and hmac.compare_digest(session.key, key):
+                return panel, session
+        return None, None
+
+    def match(self, key, *, acknowledge=False, data=False):
         with self.lock:
+            panel, session = self._find(key)
+            if session:
+                if acknowledge:
+                    session.rendered = self.clock()
+                if acknowledge or data:
+                    session.stage = "data"
+            return panel
+
+    def can_control(self, key):
+        with self.lock:
+            _, session = self._find(key)
+            return bool(session and session.controls)
+
+    def claim(self, key, slot, action):
+        with self.lock:
+            _, session = self._find(key)
+            if not session or not session.controls:
+                return False
             now = self.clock()
-            for panel, (candidate, expiry, rendered, attempt, stage) in self.sessions.items():
-                if expiry > now and hmac.compare_digest(candidate, key):
-                    if acknowledge:
-                        self.sessions[panel] = (candidate, expiry, now, attempt, "data")
-                    elif data:
-                        self.sessions[panel] = (candidate, expiry, rendered, attempt, "data")
-                    return panel
-        return None
+            command = (slot, action)
+            if now - session.presses.get(command, float("-inf")) < 0.8:
+                return False
+            session.presses[command] = now
+            return True
 
     def page_opened(self, attempt):
         if not re.fullmatch(r"[A-Za-z0-9_-]{16}", attempt):
             return
         with self.lock:
-            for panel, (key, expiry, rendered, expected, stage) in self.sessions.items():
-                if expected == attempt and expiry > self.clock() and stage == "sent":
-                    self.sessions[panel] = (key, expiry, rendered, expected, "page")
+            for session in self.sessions.values():
+                if session.attempt == attempt and session.expiry > self.clock() and session.stage == "sent":
+                    session.stage = "page"
                     return
 
     def status(self, panel):
         with self.lock:
-            _, expiry, rendered, _, stage = self.sessions.get(panel, (None, 0, None, None, "idle"))
+            session = self.sessions.get(panel)
             now = self.clock()
-            if expiry <= now:
+            if not session or session.expiry <= now:
                 return {"rendered": False, "stage": "idle"}
-            return {"rendered": rendered is not None and now - rendered < 30, "stage": stage}
+            return {"rendered": session.rendered is not None and now - session.rendered < 30, "stage": session.stage}
 
 class ScreenHandler(BaseHTTPRequestHandler):
     assets = {"/display.html": "text/html", "/display.js": "text/javascript", "/render-panel.js": "text/javascript", "/panel.css": "text/css"}
@@ -114,7 +146,7 @@ class ScreenHandler(BaseHTTPRequestHandler):
             if not panel:
                 return self.send_data(403)
         try:
-            payload = self.server.payload(panel)
+            payload = self.server.payload(panel, controls=self.server.sessions.can_control(key))
         except (OSError, ValueError, RuntimeError, KeyError):
             return self.send_data(503)
         with self.server.profile_lock:
@@ -128,6 +160,8 @@ class ScreenHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return self.send_data(403)
+        if self.path == "/api/screen/action":
+            return self.control()
         if self.path != "/api/screen/rendered":
             return self.send_data(404)
         if self.headers.get("Content-Length") not in (None, "0"):
@@ -137,3 +171,31 @@ class ScreenHandler(BaseHTTPRequestHandler):
             if self.server.sessions.match(key, acknowledge=True):
                 return self.send_data(204)
         return self.send_data(403)
+
+    def control(self):
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
+            return self.send_data(403)
+        key = self.headers.get("X-Nest-Screen", "")
+        if not self.server.sessions.can_control(key):
+            return self.send_data(403)
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 512 or self.headers.get_content_type() != "application/json":
+                return self.send_data(400)
+            body = json.loads(self.rfile.read(size))
+            if (not isinstance(body, dict) or body.keys() != {"slot", "action"}
+                    or type(body["slot"]) is not int or not 0 <= body["slot"] < 24
+                    or body["action"] not in ("turn_on", "turn_off", "press")):
+                return self.send_data(400)
+        except (ValueError, UnicodeError):
+            return self.send_data(400)
+        with self.server.profile_lock:
+            panel = self.server.sessions.match(key)
+            if not panel or not self.server.sessions.can_control(key):
+                return self.send_data(403)
+            try:
+                status = self.server.perform_action(panel, body["slot"], body["action"],
+                    lambda: self.server.sessions.claim(key, body["slot"], body["action"]))
+                return self.send_data(status)
+            except (OSError, ValueError, RuntimeError, KeyError):
+                return self.send_data(503)
