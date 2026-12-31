@@ -14,7 +14,7 @@ const assert=require('node:assert/strict');
    await page.getByRole('button',{name:'Tilføj Testtemperatur'}).click();
    await page.getByLabel('Navn for Testtemperatur').fill('Rumtemperatur');
    await page.getByLabel('Fane for Testtemperatur').selectOption('Klima');
-   await page.getByLabel('Tema').selectOption('night');
+   await page.locator('#theme').selectOption('night');
    await page.getByLabel('Kort i bredden').selectOption('4');
    await page.getByLabel('Afstand mellem kort').selectOption('spacious');
    await page.getByLabel('Størrelse for Testtemperatur').selectOption('wide');
