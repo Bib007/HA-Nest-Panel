@@ -212,8 +212,8 @@ function reorder(row,profile,index,name) {
   }
   function mark(ev) {
     document.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after"));
-    const bounds=row.getBoundingClientRect();
-    row.classList.add(ev.clientY>=bounds.top+bounds.height/2?"drop-after":"drop-before");
+    const target=ev.currentTarget, bounds=target.getBoundingClientRect();
+    target.classList.add(ev.clientY>=bounds.top+bounds.height/2?"drop-after":"drop-before");
   }
   handle.ondragstart=ev=>{
     if(busy){ev.preventDefault();return;}
@@ -228,7 +228,7 @@ function reorder(row,profile,index,name) {
   row.ondrop=ev=>{
     if(!moving || moving.profile!==profile)return;
     ev.preventDefault();
-    const from=moving.index,after=row.classList.contains("drop-after");reset();
+    const from=moving.index,after=ev.currentTarget.classList.contains("drop-after");reset();
     moveCard(profile,from,index,after);
   };
   return [handle,button(-1,"↑","Flyt op"),button(1,"↓","Flyt ned")];
@@ -513,7 +513,9 @@ function renderEditor(p){
     const title=document.createElement("span"), number=document.createElement("span");
     number.className="card-settings-number";number.textContent=String(position+1);
     title.textContent=cardEditorName(tile);summary.append(number,title);
-    card.append(summary,renderTileEditor(tile,index,p));
+    const editor=renderTileEditor(tile,index,p);
+    summary.ondragover=editor.ondragover;summary.ondrop=editor.ondrop;
+    card.append(summary,editor);
     card.ontoggle=()=>{
       if(!card.isConnected)return;
       if(card.open)expandedCards.add(tile);else expandedCards.delete(tile);

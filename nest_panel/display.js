@@ -132,13 +132,19 @@ function confirmPanelAction(night=false) {
   if(!night)for(const name of names){const row=document.createElement("li");row.textContent=name;list.append(row);}
   if(contactList){
     const summary=document.createElement("p");
-    summary.textContent=contactList.length?"Tjek disse vinduer og døre:":"Alle valgte vinduer og døre er lukkede.";
+    const open=contactList.filter(entry=>entry.state==="open"), missing=contactList.length-open.length;
+    summary.textContent=open.length?"Tjek disse åbne vinduer og døre:":missing?"Ingen bekræftede åbne vinduer eller døre.":"Alle valgte vinduer og døre er lukkede.";
     box.append(title,summary);
-    for(const entry of contactList){
+    if(missing){
+      const warning=document.createElement("small");
+      warning.textContent=missing===1?"1 kontakt svarer ikke.":missing+" kontakter svarer ikke.";
+      box.append(warning);
+    }
+    for(const entry of open){
       const row=document.createElement("li"), icon=document.createElement("span");
       icon.className="night-contact-icon";icon.dataset.state=entry.state;icon.setAttribute("aria-hidden","true");
-      icon.textContent=entry.state==="open"?"↗":"?";
-      row.append(icon,entry.name+": "+(entry.state==="open"?"Åben":"Intet svar"));list.append(row);
+      icon.textContent="↗";
+      row.append(icon,entry.name+": Åben");list.append(row);
     }
   }else box.append(title);
   const actions=document.createElement("div"),cancel=document.createElement("button"),confirm=document.createElement("button");

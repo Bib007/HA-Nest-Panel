@@ -174,10 +174,12 @@ async function openCard(page, name) {
    await admin.getByRole('button',{name:'Tilføj Testknap'}).click();
    await admin.getByLabel('Visning for Testknap').selectOption('press');
    const handle=admin.getByLabel('Træk for at flytte Testknap');
-   const target=admin.locator('.tile-row').filter({has:admin.getByLabel('Navn for Testlampe',{exact:true})});
-   await handle.dragTo(target,{targetPosition:{x:10,y:5}});
-   const order=await admin.locator('.tile-row>strong').allTextContents();
-   assert.ok(order.indexOf('Testknap')<order.indexOf('Testlampe'));
+   const target=admin.locator('#items>.card-settings>summary').filter({has:admin.getByText('Testlampe',{exact:true})});
+   await handle.dragTo(target,{targetPosition:{x:24,y:3}});
+   await admin.waitForFunction(()=>{
+     const names=[...document.querySelectorAll('#items>.card-settings>summary')].map(e=>e.lastElementChild.textContent);
+     return names.indexOf('Testknap')>=0&&names.indexOf('Testknap')<names.indexOf('Testlampe');
+   });
    await admin.getByRole('button',{name:'Tilføj lysoversigt'}).click();
    await admin.getByLabel('Søg i lamper').fill('væg');
    await admin.getByRole('checkbox',{name:'Stue væg',exact:true}).check();
