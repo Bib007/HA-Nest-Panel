@@ -52,7 +52,7 @@ function valid(payload) {
 }
 export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
   let active, shown;
-  const pending = new Set();
+  const pending = new Map();
   function render(payload) {
     if (!valid(payload)) return false;
     shown = payload;
@@ -95,10 +95,17 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
         }
         const stateOk = isToggle ? ["on","off"].includes(tile.value) : tile.value !== "unavailable";
         button.disabled = !perform || tile.slot === undefined || !stateOk || pending.has(tile.slot);
+        if (pending.has(tile.slot)) {
+          const message = document.createElement("small");
+          message.className = "control-hint";
+          message.setAttribute("role","status");
+          message.textContent = pending.get(tile.slot);
+          info.append(message);
+        }
         button.onclick = async () => {
           if (button.disabled || pending.has(tile.slot)) return;
-          pending.add(tile.slot);
-          button.disabled = true;
+          pending.set(tile.slot, isToggle ? (isOn ? "Slukker…" : "Tænder…") : "Sender…");
+          render(shown);
           try { await perform(tile.slot, isToggle ? (isOn ? "turn_off" : "turn_on") : "press"); }
           finally { pending.delete(tile.slot); if (shown) render(shown); }
         };

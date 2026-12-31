@@ -1,5 +1,7 @@
 # 0.10.1 · testkandidat
 
+- Vis «Tænder…» eller «Slukker…» med det samme. Læs derefter kun den valgte enhed, så bekræftelsen ikke venter på hele panelet.
+
 - Vis lysknapper som runde pæreikoner: neutral kontur, når lyset er slukket, og varm gul pære med stråler, når det er tændt.
 - Forklar, når et panel kun kan vises, og vis, hvor betjening slås til.
 - Gør det tydeligt i indstillingerne, at direkte visning kan afhjælpe manglende touch-respons på Nest Hub. Behold status som tekst og et tydeligt trykfelt.

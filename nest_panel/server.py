@@ -83,6 +83,18 @@ def display_for(panel_id, *, controls=False):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
     return render_profile(panel, screen_label, controls=controls) if panel else None
 
+def read_toggle(panel_id, slot):
+    panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
+    if panel is None or slot >= len(panel["tiles"]):
+        return None
+    tile = panel["tiles"][slot]
+    if tile.get("kind") != "toggle":
+        return None
+    entity = tile["entity_id"]
+    row = ha("states/" + entity)
+    state = row.get("state") if isinstance(row, dict) else None
+    return state if state in ("on", "off", "unavailable") else "unknown"
+
 def perform_action(panel_id, slot, action, claim):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
     if panel is None or slot >= len(panel["tiles"]):
@@ -182,7 +194,7 @@ def ha(path, payload=None):
         data=None if payload is None else json.dumps(payload).encode(),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=2 if path.startswith("history/period/") else 5) as response:
+    with urllib.request.urlopen(request, timeout=2 if path.startswith(("history/period/", "states/")) else 5) as response:
         return json.load(response)
 
 def available():
@@ -402,6 +414,6 @@ if __name__ == "__main__":
         screen = ThreadingHTTPServer(("0.0.0.0", SCREEN_PORT), ScreenHandler)
         screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
         screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
-        screen.perform_action = perform_action
+        screen.perform_action, screen.read_toggle = perform_action, read_toggle
         Thread(target=screen.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()
