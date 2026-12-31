@@ -647,6 +647,38 @@ async function openCard(page, name) {
    await admin.getByRole('button',{name:'Tilføj HA køkkengruppe',exact:true}).click();
    await admin.getByLabel('Visning for HA køkkengruppe').selectOption('toggle');
    await admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('button',{name:'Tænd HA køkkengruppe'}).waitFor();
+   await admin.getByRole('button',{name:'Nyt panel',exact:true}).click();
+   await admin.getByLabel('Panelnavn').fill('Rækker på én skærm');
+   await admin.getByLabel('Kort i bredden').selectOption('2');
+   await admin.getByLabel('Kort i højden').selectOption('3');
+   await admin.getByLabel('Vis kun lysgrupper fra Home Assistant').uncheck();
+   for(const name of ['Testtemperatur','Testlampe','Stue væg','Testkontakt','Testknap','Stuevindue','Havedør']){
+     await admin.getByLabel('Søg efter navn eller entitet').fill(name);
+     await admin.getByRole('button',{name:'Tilføj '+name,exact:true}).click();
+   }
+   const gridFits=el=>{
+     const tiles=[...el.querySelectorAll('.tile')];
+     el.scrollTop=0;
+     const bounds=el.getBoundingClientRect(), shown=tiles.slice(0,6).map(t=>t.getBoundingClientRect());
+     return tiles.length===7 && new Set(shown.map(t=>Math.round(t.top))).size===3 &&
+       shown.every(t=>t.top>=bounds.top-1&&t.bottom<=bounds.bottom+1) &&
+       tiles[6].getBoundingClientRect().top>=bounds.bottom-1 && el.scrollHeight>el.clientHeight;
+   };
+   const rowsPreview=admin.locator('#preview-cards[data-rows="3"][data-columns="2"]');
+   await rowsPreview.locator('.tile').nth(6).waitFor({state:'attached'});
+   assert.equal(await rowsPreview.evaluate(gridFits),true);
+   await admin.getByRole('button',{name:'Gem paneler'}).click();
+   await admin.getByText('Panelerne er gemt.').waitFor();
+   const rowsLink=await admin.getByRole('link',{name:'Åbn visning'}).getAttribute('href');
+   const rowView=await browser.newPage({viewport:{width:1024,height:600}});
+   await rowView.goto(new URL(rowsLink,admin.url()).href);
+   const liveRows=rowView.locator('#cards[data-rows="3"][data-columns="2"]');
+   await liveRows.locator('.tile').nth(6).waitFor({state:'attached'});
+   assert.equal(await liveRows.evaluate(gridFits),true);
+   assert.equal(await rowView.evaluate(()=>document.documentElement.scrollHeight),600);
+   await liveRows.evaluate(el=>el.scrollTop=el.scrollHeight);
+   assert.ok(await liveRows.evaluate(el=>el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1));
+   await rowView.close();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}

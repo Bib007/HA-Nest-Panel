@@ -1,3 +1,7 @@
+# Ikke udgivet
+
+- Vælg kort i højden separat fra kort i bredden. Faste rækker tilpasses skærmen, og ekstra kort kan rulles frem uden at flytte resten af panelet.
+
 # 0.11.0-beta.13
 
 - Vis både ikon og læsbar tekst på Sluk alt og Godnat, også ved 22 px i kompakt layout.

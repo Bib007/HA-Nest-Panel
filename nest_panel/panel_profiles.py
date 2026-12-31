@@ -61,9 +61,10 @@ def clean_panels(raw, entity_pattern):
                         or night["start"]==night["end"] or type(night["timeout"]) is not int or not 5 <= night["timeout"] <= 120):
                     raise ValueError("Invalid night screen")
         layout = profile.get("layout")
-        if "layout" in profile and (not isinstance(layout, dict) or not {"columns","gap"} <= layout.keys() <= {"columns","gap","compact_controls","button_height"}
+        if "layout" in profile and (not isinstance(layout, dict) or not {"columns","gap"} <= layout.keys() <= {"columns","gap","compact_controls","button_height","rows"}
                 or "compact_controls" in layout and type(layout["compact_controls"]) is not bool
                 or "button_height" in layout and (type(layout["button_height"]) is not int or not 22 <= layout["button_height"] <= 44)
+                or "rows" in layout and (type(layout["rows"]) is not int or not 1 <= layout["rows"] <= 6)
                 or type(layout["columns"]) is not int or layout["columns"] not in LAYOUT_COLUMNS
                 or layout["gap"] not in LAYOUT_GAPS):
             raise ValueError("Invalid panel layout")

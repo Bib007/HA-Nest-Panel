@@ -177,7 +177,8 @@ function valid(payload) {
       payload.schedule.every(row => row && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(row.at) && knownTheme(row.theme)))) &&
     (payload.layout === undefined || (payload.layout && [0,2,3,4,5,6].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap) &&
       (payload.layout.compact_controls===undefined || typeof payload.layout.compact_controls==="boolean") &&
-      (payload.layout.button_height===undefined || Number.isInteger(payload.layout.button_height) && payload.layout.button_height>=22 && payload.layout.button_height<=44))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
+      (payload.layout.button_height===undefined || Number.isInteger(payload.layout.button_height) && payload.layout.button_height>=22 && payload.layout.button_height<=44) &&
+      (payload.layout.rows===undefined || Number.isInteger(payload.layout.rows) && payload.layout.rows>=1 && payload.layout.rows<=6))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
     (payload.sections===undefined || (Array.isArray(payload.sections) && payload.sections.length>0 &&
       payload.sections.length<=10 && payload.sections.every(s=>typeof s==="string"&&s.length>0&&s.length<=24) &&
       new Set(payload.sections).size===payload.sections.length)) &&
@@ -272,6 +273,13 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
     if (arguments.length > 1) previewMinutes = minutes;
     frame.dataset.theme = themeAt(payload,previewMinutes);
     title.textContent = payload.name;
+    const rows=payload.layout?.rows||0;
+    frame.dataset.fixedRows=String(rows>0);
+    cards.dataset.rows=String(rows);
+    if(rows){
+      cards.style.setProperty("--screen-rows",rows);
+      cards.style.setProperty("--screen-row-gaps",rows-1);
+    }
     cards.dataset.columns = String(payload.layout?.columns || 0);
     cards.dataset.gap = payload.layout?.gap || "normal";
     cards.dataset.compactControls = frame.dataset.compactControls = String(payload.layout?.compact_controls===true);
@@ -443,6 +451,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         expand.onclick=()=>showOverview(tile);card.append(expand);
       }
       if (tile.graph) {
+        card.classList.add("graph-card");
         card.append(graph(tile.graph,tile.unit));
         if (tile.graph.length > 1) {
           const expand=document.createElement("button");
