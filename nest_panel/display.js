@@ -55,10 +55,50 @@ async function sendAction(slot, action) {
     if (--waiting === 0) setTimeout(()=>reload?.(),150);
   }
 }
+let offDialog;
+const lightsOff = get("lights-off");
+function updateOffButton() {
+  const lamps=snapshot?.lightsOff;
+  lightsOff.hidden=!(local && Array.isArray(lamps) && lamps.length>0 && lamps.length<=48 &&
+    lamps.every(name=>typeof name==="string" && name.length<=120));
+}
+lightsOff.onclick=()=>{
+  if(lightsOff.hidden||offDialog)return;
+  const box=document.createElement("dialog"),title=document.createElement("h2"),list=document.createElement("ul");
+  box.className="sensor-dialog";box.setAttribute("aria-labelledby","confirm-lights-off-title");
+  title.id="confirm-lights-off-title";title.textContent="Sluk de valgte lamper?";
+  for(const name of snapshot.lightsOff){const row=document.createElement("li");row.textContent=name;list.append(row);}
+  const actions=document.createElement("div"),cancel=document.createElement("button"),confirm=document.createElement("button");
+  actions.className="bar";cancel.textContent="Annullér";confirm.textContent="Bekræft: Sluk valgte lys";
+  const cleanup=()=>{box.remove();offDialog=null;if(!lightsOff.hidden)lightsOff.focus();};
+  const close=()=>typeof box.close==="function"?box.close():cleanup();
+  box.addEventListener("close",cleanup,{once:true});cancel.onclick=close;
+  confirm.onclick=async()=>{
+    if(confirm.disabled)return;
+    confirm.disabled=true;cancel.disabled=true;close();lightsOff.disabled=true;
+    const message=get("action-status");
+    message.textContent="Sender sluk til de valgte lamper…";
+    const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),6000);
+    try{
+      const response=await fetch("api/screen/lights-off",{method:"POST",cache:"no-store",redirect:"error",signal:abort.signal,
+        headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({confirm:true})});
+      if(!response.ok)throw new Error();
+      const {count}=await response.json();
+      message.textContent=count===1?"Sluk sendt til 1 lampe.":"Sluk sendt til "+count+" lamper.";
+      await reload?.();
+    }catch{message.textContent="Kunne ikke bekræfte sluk. Kontrollér lamperne, før du prøver igen.";}
+    finally{clearTimeout(timeout);lightsOff.disabled=false;}
+  };
+  actions.append(cancel,confirm);box.append(title,list,actions);document.body.append(box);offDialog=box;
+  if(typeof box.showModal==="function")box.showModal();else box.setAttribute("open","");
+  cancel.focus();
+};
 function clearScreen(message) {
   render.clear();
   last = null;
   snapshot = null;
+  if(offDialog){if(typeof offDialog.close==="function") offDialog.close();else {offDialog.remove();offDialog=null;}}
+  updateOffButton();
   get("title").textContent = "Nest Panel";
   get("tabs").replaceChildren();
   get("cards").replaceChildren();
@@ -87,6 +127,7 @@ if (local || (slug && /^[a-z0-9][a-z0-9-]{0,31}$/.test(slug))) {
       if (started !== changes) return;
       if (!render(payload)) throw new Error();
       snapshot = payload;
+      updateOffButton();
       last = true;
       if (local) requestAnimationFrame(() => requestAnimationFrame(() =>
         fetch("api/screen/rendered", {method:"POST", headers, cache:"no-store", redirect:"error", keepalive:true}).catch(() => {})));

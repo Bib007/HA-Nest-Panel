@@ -14,9 +14,11 @@ class LanScreenTest(Base):
         now = [0]
         sessions = server.ScreenSessions(clock=lambda: now[0])
         self.enterContext(patch.object(server, "SCREENS", sessions))
+        self.enterContext(patch.object(server, "OFF_LIGHTS", server.OPTIONS.with_name("lights-off.json")))
         screen.sessions, screen.payload, screen.root = sessions, server.display_for, server.ROOT
         screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
         screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
+        screen.perform_lights_off = server.perform_lights_off
         worker = threading.Thread(target=screen.serve_forever)
         worker.start()
         self.addCleanup(worker.join)
@@ -185,6 +187,32 @@ class LanScreenTest(Base):
         self.assertEqual(sum(call.args[0]=="services/input_button/press" for call in self.ha.call_args_list),1)
         self.assertEqual(self.call("POST","/api/lan",{"panel":"controls","action":"stop"},headers)[0],200)
         self.assertEqual(action(key,0,"turn_off"),403)
+
+    def test_sluk_alt_requires_configured_lights_permission_and_confirmation(self):
+        port, _now = self.start_fixture()
+        server.OPTIONS.write_text('{"lan_display": true}')
+        cfg = json.loads(self.call("GET", "/api/panels")[1])
+        headers = {"X-Panel-CSRF": cfg["csrf"]}
+        panel = {"id":"p","name":"Panel","theme":"warm","tiles":[]}
+        self.assertEqual(self.call("POST", "/api/panels", {"panels":[panel],"revision":cfg["revision"]}, headers)[0],200)
+        configure = lambda ids: self.call("POST","/api/lan/lights-off",{"panel":"p","lights":ids},headers)[0]
+        self.assertEqual(configure(["switch.bad"]),400)
+        self.assertEqual(configure(["light.bedroom"]),200)
+        start = lambda yes: json.loads(self.call("POST","/api/lan",{"panel":"p","action":"start","controls":yes},headers)[1])["key"]
+        readonly = start(False)
+        endpoint = "/api/screen/lights-off"
+        self.assertEqual(self.lan_request(port,endpoint,readonly,"POST",{"confirm":True})[0],403)
+        self.assertNotIn("lightsOff",json.loads(self.lan_request(port,"/api/screen",readonly)[1]))
+        allowed = start(True)
+        self.assertEqual(json.loads(self.lan_request(port,"/api/screen",allowed)[1])["lightsOff"],["Bedroom"])
+        self.ha.reset_mock()
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":False})[0],400)
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True,"lights":["light.other"]})[0],400)
+        self.ha.assert_not_called()
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True})[0],200)
+        self.ha.assert_called_once_with("services/light/turn_off",{"entity_id":["light.bedroom"]})
+        self.assertEqual(configure([]),200)
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True})[0],403)
 
 # Reuse the fixture, but do not run the inherited suite a second time.
 for name in vars(Base):

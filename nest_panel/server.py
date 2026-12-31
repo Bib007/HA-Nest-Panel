@@ -26,6 +26,7 @@ OPTIONS = Path("/data/options.json")
 SETTINGS = Path("/data/panel.json")
 PROFILES = Path("/data/panels.json")
 CAST_SETTINGS = Path("/data/cast-settings.json")
+OFF_LIGHTS = Path("/data/lights-off.json")
 HISTORY_CACHE = {}
 HISTORY_LOCK = Lock()
 PROFILE_LOCK = Lock()
@@ -79,9 +80,31 @@ def numeric_sensor(entity, row):
     except (ValueError, TypeError):
         return False
 
+def off_settings():
+    settings = read_json(OFF_LIGHTS)
+    return {p: ids for p, ids in settings.items() if PANEL_ID.fullmatch(p)
+            and isinstance(ids, list) and len(ids) <= 48
+            and all(isinstance(e, str) and e.startswith("light.") and ENTITY.fullmatch(e) for e in ids)}
+
 def display_for(panel_id, *, controls=False):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
-    return render_profile(panel, screen_label, controls=controls) if panel else None
+    if panel is None:
+        return None
+    ids = off_settings().get(panel_id, []) if controls else []
+    current = available()
+    result = render_profile(panel, screen_label, controls=controls, current=current)
+    if ids:
+        result["lightsOff"] = [screen_label(current.get(e,{}), e) for e in ids]
+    return result
+
+def perform_lights_off(panel_id, claim):
+    ids = off_settings().get(panel_id, [])
+    if not ids or not any(p["id"] == panel_id for p in stored_panels()):
+        return 403, 0
+    if not claim():
+        return 429, 0
+    ha("services/light/turn_off", {"entity_id": ids})
+    return 200, len(ids)
 
 def read_toggle(panel_id, slot):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
@@ -114,7 +137,7 @@ def perform_action(panel_id, slot, action, claim):
     return 204
 
 def panel_can_control(panel):
-    return any(t.get("kind") in ("toggle", "press") for t in panel["tiles"])
+    return bool(off_settings().get(panel["id"])) or any(t.get("kind") in ("toggle", "press") for t in panel["tiles"])
 
 def graphs_for(panel):
     ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))
@@ -139,8 +162,9 @@ def graphs_for(panel):
         HISTORY_CACHE[ids] = (now + (120 if result else 30), result, end.timestamp())
     return result, end.timestamp()
 
-def render_profile(panel, friendly_name, *, controls=False):
-    current = available()
+def render_profile(panel, friendly_name, *, controls=False, current=None):
+    if current is None:
+        current = available()
     history, until = graphs_for(panel)
     return display_payload(panel, current, friendly_name, history, controls=controls, history_until=until)
 
@@ -247,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
             if path == "/api/lan/status":
-                return self.reply(200, {"enabled": lan_enabled(), **read_json(CAST_SETTINGS)})
+                return self.reply(200, {"enabled": lan_enabled(), **read_json(CAST_SETTINGS), "offLights": off_settings()})
             if path == "/api/lan/devices":
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
@@ -289,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
@@ -307,6 +331,29 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Invalid preview")
                 panel = clean_panels([data["panel"]], ENTITY)[0]
                 return self.reply(200, render_profile(panel, label))
+            if self.path == "/api/lan/lights-off":
+                if data.keys() != {"panel","lights"} or not isinstance(data["panel"], str) or not PANEL_ID.fullmatch(data["panel"]):
+                    raise ValueError("Invalid light list")
+                ids = data["lights"]
+                if (not isinstance(ids,list) or len(ids) > 48 or any(not isinstance(e,str) or not e.startswith("light.") or not ENTITY.fullmatch(e) for e in ids)):
+                    raise ValueError("Invalid lights")
+                ids = list(dict.fromkeys(ids))
+                known = available() if ids else {}
+                panel = data["panel"]
+                with PROFILE_LOCK:
+                    if not any(p["id"] == panel for p in stored_panels()):
+                        return self.reply(404, {"error":"Panel not found"})
+                    settings = off_settings()
+                    if any(e not in known and e not in settings.get(panel, []) for e in ids):
+                        raise ValueError("Unknown light")
+                    if ids != settings.get(panel, []):
+                        if ids:
+                            settings[panel] = ids
+                        else:
+                            settings.pop(panel, None)
+                        persist_json(OFF_LIGHTS, settings)
+                        SCREENS.stop(panel)
+                return self.reply(200, {"lights": ids})
             if self.path == "/api/lan/settings":
                 if data.keys() != {"address", "force"} or not isinstance(data["force"], bool):
                     raise ValueError("Invalid display settings")
@@ -417,5 +464,6 @@ if __name__ == "__main__":
         screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
         screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
         screen.perform_action, screen.read_toggle = perform_action, read_toggle
+        screen.perform_lights_off = perform_lights_off
         Thread(target=screen.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()

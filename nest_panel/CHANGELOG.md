@@ -1,3 +1,9 @@
+# 0.11.0-beta.2
+
+- Mærk udgaven som **Nest Panel Beta** i appbutikken, byggeren, indstillingerne og på skærmen.
+- Åbn sensorgrafer i større visning med klokkeslæt, værdiskala og måleenhed.
+- Vælg lamper under Indstillinger → Sluk alt på dette panel. Skærmen viser lamperne og beder om bekræftelse før sluk. Andre enheder berøres ikke.
+
 # 0.11.0-beta.1
 
 - Vælg to, tre eller fire kort i bredden, afstand og kortbredder. Flyt kort inden for fanerne med træk og slip eller piletaster.

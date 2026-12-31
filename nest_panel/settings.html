@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nest Panel · Indstillinger</title><link rel="stylesheet" href="panel.css">
-<main class="settings"><nav class="app-nav"><a href="builder.html">Panelbygger</a><a href="settings.html" aria-current="page">Indstillinger</a></nav>
+<main class="settings"><nav class="app-nav"><a href="builder.html">Panelbygger</a><a href="settings.html" aria-current="page">Indstillinger</a><span class="beta-badge">BETA</span></nav>
 <h1>Indstillinger</h1><p>Her styrer du skærm og casting. Felterne i panelet vælger du i panelbyggeren.</p>
 <section class="box" style="margin-top:18px"><h2>1. Lokal skærmadresse</h2>
 <p id="lan-help">Angiv Home Assistants IP og den værtsport, du har sat til 8100/tcp i appens netværksindstillinger. Brug et betroet lokalnet; visningen bruger HTTP.</p>
@@ -22,5 +22,8 @@
 <p id="control-note">Vælg en skærm først. Valget huskes i denne browser for dette panel og denne skærm.</p>
 <div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
 <p id="cast-help" role="status"></p></div>
-<p id="lan-status" role="status"></p></section><details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
+<p id="lan-status" role="status"></p></section>
+<section class="box" id="lights-off-settings" hidden><h2>3. Sluk alt på dette panel</h2><p>Vælg de lamper, knappen må slukke. Skærmen spørger om bekræftelse først. Gemte ændringer lukker det tidligere skærmlink, så du skal starte Cast igen.</p>
+<label for="off-find">Søg efter lamper til Sluk alt</label><input id="off-find" type="search" placeholder="F.eks. stue"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
+<div class="bar"><button id="save-lights-off" type="button" disabled>Gem valg for Sluk alt</button></div><p id="off-status" role="status"></p></section><details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
 <script type="module" src="settings.js"></script></html>

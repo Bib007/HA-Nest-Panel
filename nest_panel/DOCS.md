@@ -1,8 +1,10 @@
-# Nest Panel
+# Nest Panel Beta
+
+Dette er testversionen fra `#preview`. Den almindelige version ligger på hovedgrenen.
 
 Åbn **Nest Panel** i Home Assistants sidepanel. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
 
-- **Panelbygger:** Opret et panel pr. skærm, søg efter felter, og tilføj dem fra søgeresultaterne. Vælg fane, visningsnavn og korttype, og se det samme layout i forhåndsvisningen og på skærmen. Mini-grafer bruger de seneste seks timers registrerede målinger fra numeriske sensorer. Ved for lidt historik vises værdien stadig. Vælg op til fire kolonner, kortbredder og afstand i **Skærmlayout**. Flyt kort inden for fanerne ved at trække i håndtaget eller bruge pilene. Under **Design i løbet af døgnet** kan du vælge op til fire daglige skift efter skærmens lokale tid. Vælg **Tilføj lysoversigt** for at følge op til 48 lamper på ét kort. Kortet viser antal og navne på de tændte lys og markerer lys uden forbindelse separat.
+- **Panelbygger:** Opret et panel pr. skærm, søg efter felter, og tilføj dem fra søgeresultaterne. Vælg fane, visningsnavn og korttype, og se det samme layout i forhåndsvisningen og på skærmen. Mini-grafer bruger de seneste seks timers registrerede målinger fra numeriske sensorer. Tryk **Forstør graf** for at se klokkeslæt, værdier og enhed. Ved for lidt historik vises værdien stadig. Vælg op til fire kolonner, kortbredder og afstand i **Skærmlayout**. Flyt kort inden for fanerne ved at trække i håndtaget eller bruge pilene. Under **Design i løbet af døgnet** kan du vælge op til fire daglige skift efter skærmens lokale tid. Vælg **Tilføj lysoversigt** for at følge op til 48 lamper på ét kort. Kortet viser antal og navne på de tændte lys og markerer lys uden forbindelse separat.
 - **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/toggle-style/CAST.md).
 - **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og deles ikke med lokale skærme. Betjening skal vælges pr. felt og pr. skærm. Cast-valget huskes for det valgte panel og den valgte Cast-skærm i samme browser; for et almindeligt skærmlink skal betjening vælges særskilt.
 

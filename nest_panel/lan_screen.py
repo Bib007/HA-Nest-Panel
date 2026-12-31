@@ -182,6 +182,8 @@ class ScreenHandler(BaseHTTPRequestHandler):
             return self.send_data(403)
         if self.path == "/api/screen/action":
             return self.control()
+        if self.path == "/api/screen/lights-off":
+            return self.lights_off()
         if self.path != "/api/screen/rendered":
             return self.send_data(404)
         if self.headers.get("Content-Length") not in (None, "0"):
@@ -217,5 +219,31 @@ class ScreenHandler(BaseHTTPRequestHandler):
                 status = self.server.perform_action(panel, body["slot"], body["action"],
                     lambda: self.server.sessions.claim(key, body["slot"], body["action"]))
                 return self.send_data(status)
+            except (OSError, ValueError, RuntimeError, KeyError):
+                return self.send_data(503)
+
+    def lights_off(self):
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
+            return self.send_data(403)
+        key = self.headers.get("X-Nest-Screen", "")
+        if not self.server.sessions.can_control(key):
+            return self.send_data(403)
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 128 or self.headers.get_content_type() != "application/json":
+                return self.send_data(400)
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body,dict) or body.keys() != {"confirm"} or body["confirm"] is not True:
+                return self.send_data(400)
+        except (ValueError, UnicodeError):
+            return self.send_data(400)
+        with self.server.profile_lock:
+            panel = self.server.sessions.match(key)
+            if not panel or not self.server.sessions.can_control(key):
+                return self.send_data(403)
+            try:
+                status, count = self.server.perform_lights_off(panel,
+                    lambda: self.server.sessions.claim(key, -1, "lights_off"))
+                return self.send_data(status,json.dumps({"count":count}).encode() if status == 200 else b"")
             except (OSError, ValueError, RuntimeError, KeyError):
                 return self.send_data(503)

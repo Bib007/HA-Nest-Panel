@@ -3,6 +3,7 @@ const address = get("lan-address"), direct = get("direct-mode"), device = get("c
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
+let offSaved = {}, offDraft = [], offCatalog = [], offBusy = false;
 const allow = get("allow-controls"), allowLink = get("allow-link-controls");
 const readPreference = key => { try {return localStorage.getItem("nest-panel:"+key);} catch {return null;} };
 const writePreference = (key,value) => {
@@ -44,7 +45,7 @@ function controls() {
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
-  const hasControls = savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
+  const hasControls = !!offSaved[panels.value]?.length || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   allowLink.disabled = busy || !hasControls;
@@ -93,7 +94,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {allowLink.checked=false;restoreScreenChoice();clear();controls();};
+panels.onchange = () => {allowLink.checked=false;restoreScreenChoice();clear();resetLights();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -162,15 +163,61 @@ get("send-cast").onclick = async () => {
   } catch {status.textContent = "Kunne ikke sende panelet til skærmen.";}
   finally {busy = false; controls();}
 };
+const offFind = get("off-find");
+function resetLights() {
+  offDraft = [...(offSaved[panels.value]||[])];
+  offFind.value = "";
+  get("off-status").textContent = "";
+  renderLights();
+}
+function renderLights() {
+  get("save-lights-off").disabled = offBusy || !panels.value ||
+    JSON.stringify(offDraft)===JSON.stringify(offSaved[panels.value]||[]);
+  const name = id=>offCatalog.find(row=>row.entity_id===id)?.name || "Ikke tilgængelig lampe";
+  get("off-count").textContent = offDraft.length+" valgt";
+  get("off-picked").replaceChildren(...offDraft.map(id=>{
+    const button=document.createElement("button");button.type="button";button.textContent=name(id)+" ×";
+    button.disabled=offBusy;button.onclick=()=>{offDraft=offDraft.filter(e=>e!==id);renderLights();};
+    return button;
+  }));
+  const q=offFind.value.trim().toLocaleLowerCase("da");
+  get("off-options").replaceChildren(...offCatalog.filter(row=>[row.name,row.entity_id].some(value=>value.toLocaleLowerCase("da").includes(q))).slice(0,30).map(row=>{
+    const label=document.createElement("label"), input=document.createElement("input");
+    input.type="checkbox";input.value=row.entity_id;input.checked=offDraft.includes(row.entity_id);
+    input.disabled=offBusy || !input.checked && offDraft.length>=48;
+    input.onchange=()=>{
+      offDraft=input.checked?[...offDraft,row.entity_id]:offDraft.filter(e=>e!==row.entity_id);
+      renderLights();
+      [...get("off-options").querySelectorAll("input")].find(el=>el.value===row.entity_id)?.focus();
+    };
+    label.append(row.name,input);return label;
+  }));
+}
+offFind.oninput=renderLights;
+get("save-lights-off").onclick=async()=>{
+  const panel=panels.value;
+  if(!panel||offBusy)return;
+  offBusy=true;renderLights();
+  try{
+    const result=await api("api/lan/lights-off",{panel,lights:offDraft});
+    offSaved[panel]=result.lights;
+    if(panels.value===panel){
+      offDraft=[...result.lights];clear();restoreScreenChoice();
+      get("off-status").textContent="Gemt. Start Cast igen for at bruge det nye valg.";
+    }
+  }catch{if(panels.value===panel)get("off-status").textContent="Kunne ikke gemme valget.";}
+  finally{offBusy=false;renderLights();controls();}
+};
 try {
-  const [settings, saved] = await Promise.all([api("api/lan/status"),api("api/panels")]);
+  const [settings,saved,entities] = await Promise.all([api("api/lan/status"),api("api/panels"),api("api/entities")]);
+  offSaved=settings.offLights||{}; offCatalog=entities.entities.filter(row=>row.entity_id.startsWith("light."));
   enabled = settings.enabled; csrf = saved.csrf; savedPanels = saved.panels;
   address.value = settings.address || ""; direct.checked = settings.force === true;
   panels.replaceChildren(...saved.panels.map(p=>new Option(p.name,p.id)));
   const selected = new URLSearchParams(location.search).get("panel");
   if (saved.panels.some(p=>p.id===selected)) panels.value = selected;
-  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = !enabled;
+  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = get("lights-off-settings").hidden = !enabled;
   if (!enabled) get("lan-help").textContent = "Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.";
   else if (!panels.value) status.textContent = "Gem et panel i panelbyggeren først.";
-  controls();
+  resetLights();controls();
 } catch {status.textContent = "Kunne ikke hente indstillingerne.";}

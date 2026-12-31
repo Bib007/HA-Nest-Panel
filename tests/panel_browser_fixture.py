@@ -9,6 +9,7 @@ import server
 server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
 cast_file = Path(str(state_file) + ".cast")
+off_file = Path(str(state_file) + ".off")
 light_file = Path(str(state_file) + ".light")
 button_file = Path(str(state_file) + ".button")
 def ha(path, data=None):
@@ -26,6 +27,10 @@ def ha(path, data=None):
         return []
     if path == "states/light.test":
         return {"state":light_file.read_text() if light_file.exists() else "off"}
+    if path == "services/light/turn_off" and isinstance(data.get("entity_id"),list):
+        import json
+        off_file.write_text(json.dumps(data["entity_id"]))
+        return []
     if path in ("services/light/turn_on","services/light/turn_off"):
         assert data == {"entity_id":"light.test"}
         light_file.write_text("on" if path.endswith("turn_on") else "off")
@@ -50,9 +55,11 @@ with TemporaryDirectory() as root:
     server.SETTINGS = Path(root) / "panel.json"
     server.PROFILES = Path(root) / "panels.json"
     server.CAST_SETTINGS = Path(root) / "cast-settings.json"
+    server.OFF_LIGHTS = Path(root) / "lights-off.json"
     screen = server.ThreadingHTTPServer(("127.0.0.1", 17844), server.ScreenHandler)
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
     screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
+    screen.perform_lights_off = server.perform_lights_off
     threading.Thread(target=screen.serve_forever, daemon=True).start()
     server.ThreadingHTTPServer(("127.0.0.1", 17843), server.Handler).serve_forever()
