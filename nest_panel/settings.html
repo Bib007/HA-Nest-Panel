@@ -12,8 +12,8 @@
 <p id="settings-status" role="status"></p></details>
 <details class="box settings-stage" id="screen-actions" open hidden><summary>2. Vælg panel og skærm</summary>
 <label for="cast-panel">Panel</label><select id="cast-panel"></select>
-<details id="cast-controls" class="cast-method" aria-label="Cast til Nest Hub" open hidden>
-<summary>2.1 Cast til Nest Hub</summary><button id="refresh-screens" type="button">Find skærme</button>
+<details id="cast-controls" class="cast-method" open hidden>
+<summary>2.1 Cast til Nest Hub</summary><section aria-label="Cast til Nest Hub"><button id="refresh-screens" type="button">Find skærme</button>
 <label for="cast-device">Cast-skærm
 <select id="cast-device" disabled><option value="">Find skærme først</option></select></label>
 <label class="inline"><input type="checkbox" id="allow-controls" disabled> Tillad betjening fra denne skærm</label>
@@ -36,11 +36,11 @@
 <details><summary>Genstart fra Home Assistant</summary>
 <p>Opret en knaphjælper i Home Assistant, vælg den her, og start Cast. Knappen kan hente panelet tilbage med et tryk. Den gælder kun for denne session og lukker ikke andre apps.</p>
 <div class="bar"><button id="find-restart-buttons" type="button">Find knaphjælpere</button><label for="restart-button">Knap til at genstarte Cast <select id="restart-button" disabled><option value="">Ingen knap</option></select></label></div>
-<p id="restart-status" role="status"></p></details></details>
-<details class="cast-method" aria-label="Skærmlink i browseren" open><summary>2.2 Åbn via skærmlink</summary><p>Brug dette på en lokal browser eller en anden skærm.</p><label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
+<p id="restart-status" role="status"></p></details></section></details>
+<details class="cast-method" open><summary>2.2 Åbn via skærmlink</summary><section aria-label="Skærmlink i browseren"><p>Brug dette på en lokal browser eller en anden skærm.</p><label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
 <div class="bar"><button id="make-link" type="button" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div>
 <div id="lan-output" hidden><label>Skærmlink til DashCast<input id="lan-link" readonly></label><a id="open-link" target="_blank" rel="noopener noreferrer">Åbn panelet i ny fane</a></div>
-</details>
+</section></details>
 <p id="lan-status" role="status"></p></details>
 <details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
 <script type="module" src="settings.js"></script></html>
