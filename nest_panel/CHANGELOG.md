@@ -1,5 +1,6 @@
 # 0.5.0 · testkandidat
 
+- Tilføj godkendt logo og app-ikon til Home Assistant.
 - Forbind et gemt panel til en særskilt HTTPS Cast-afsender.
 - Send kun skrivebeskyttede paneldata efter skærmvalg; ingen direkte HAOS-port.
 - Vis kun bekræftet casting efter kvittering fra modtageren.
