@@ -199,8 +199,8 @@ function showOverview(tile) {
   box.append(heading,grid,close);document.body.append(box);box.showModal();
 }
 
-export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
-  let active, shown;
+export function createPanelRenderer({frame,title,tabs,cards,status,perform,move}) {
+  let active, shown, dragged;
   const pending = new Map();
   let previewMinutes;
   function render(payload, minutes) {
@@ -227,9 +227,34 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       b.onclick = () => {active = section; render(payload);};
       return b;
     }));
-    cards.replaceChildren(...payload.tiles.filter(tile => tile.section === active).map(tile => {
+    cards.replaceChildren(...payload.tiles.map((tile,index)=>({tile,index})).filter(({tile}) => tile.section === active).map(({tile,index}) => {
       const card = document.createElement("article"), number = document.createElement("strong");
       card.className = "tile";
+      if(move){
+        card.draggable=true;card.classList.add("preview-draggable");
+        card.ondragstart=event=>{
+          if(event.target!==card){event.preventDefault();return;}
+          dragged={index,payload};
+          event.dataTransfer.setData("text/plain",String(index));event.dataTransfer.effectAllowed="move";
+        };
+        function resetDrag(){
+          dragged=undefined;
+          for(const node of cards.querySelectorAll(".preview-drop"))node.classList.remove("preview-drop");
+        }
+        card.ondragend=resetDrag;
+        card.ondragover=event=>{
+          if(dragged?.payload!==payload||dragged.index===index)return;
+          event.preventDefault();event.dataTransfer.dropEffect="move";card.classList.add("preview-drop");
+        };
+        card.ondragleave=event=>{if(!card.contains(event.relatedTarget))card.classList.remove("preview-drop");};
+        card.ondrop=event=>{
+          if(dragged?.payload!==payload||dragged.index===index)return;
+          event.preventDefault();
+          const from=dragged.index, bounds=card.getBoundingClientRect();
+          resetDrag();
+          move(from,index,event.clientX>bounds.left+bounds.width/2);
+        };
+      }
       if (tile.size) card.dataset.size = tile.size;
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");

@@ -35,3 +35,5 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Vinduer og døre:** Tilføj en oversigt med dine kontaktsensorer. Vælg *Vis alle binære sensorer*, hvis en dørkontakt mangler enhedsklasse. Åbne og ukendte sensorer tælles hver for sig. **Se detaljer** åbner en kortvisning for både vindues- og lysoversigter.
 
 **Ur og natvisning:** Vælg urtype og nattens tidsrum i panelbyggeren. Om natten viser skærmen kun uret. Tryk for at vise panelet, og brug cirklen i hjørnet til at se tiden tilbage. Tidsrummet følger skærmens lokale ur.
+
+**Nest-forhåndsvisning:** Byggeren gengiver 1024 × 600 skaleret efter den plads, du har. Flyt et kort inden for samme fane ved at trække det direkte i forhåndsvisningen. Slip til venstre eller højre på målkortet for at placere det før eller efter. Pileknapperne i kortlisten virker også.

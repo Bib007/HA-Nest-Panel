@@ -8,8 +8,21 @@ const chosenSection = p=>sectionsOf(p).includes(get("catalog-section").value)?ge
 const message = text=>{get("status").textContent=text;};
 const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
 const words = text=>text.toLocaleLowerCase("da").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_./-]+/g," ");
+let previewProfile, previewOrder=[];
 const preview = createPanelRenderer({frame:get("preview-frame"),title:get("preview-title"),tabs:get("preview-tabs"),
-  cards:get("preview-cards"),status:get("preview-status")});
+  cards:get("preview-cards"),status:get("preview-status"),move: (from,to,after)=>{
+    if(!busy && previewProfile===current() && previewOrder[from]===previewProfile.tiles[from] && previewOrder[to]===previewProfile.tiles[to])
+      moveCard(previewProfile,from,to,after);
+  }});
+const previewViewport=get("preview-viewport");
+function fitPreview(){
+  const scale=Math.min(1,previewViewport.clientWidth/1024);
+  if(!scale)return;
+  previewViewport.style.setProperty("--preview-scale",scale);
+  previewViewport.style.height=600*scale+"px";
+}
+new ResizeObserver(fitPreview).observe(previewViewport);
+fitPreview();
 const clock = ()=>updatePanelClock(get("preview-clock"),new Date(),current()?.clock?.style||"digital");
 clock(); setInterval(clock,1000);
 async function api(path, body) {
@@ -83,7 +96,9 @@ function renderPreview() {
         previewPanel.schedule=previewPanel.schedule.filter(row=>row.at && !times.has(row.at) && times.add(row.at));
       }
       const result = await api("api/preview",{panel:previewPanel});
-      if (request === previewRequest) preview(result,minute);
+      if (request === previewRequest) {
+        previewProfile=p;previewOrder=p.tiles.slice();preview(result,minute);
+      }
     } catch { if (request===previewRequest) get("preview-status").textContent="Preview kunne ikke opdateres."; }
   },180);
 }

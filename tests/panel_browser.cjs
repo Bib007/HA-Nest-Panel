@@ -441,6 +441,17 @@ const assert=require('node:assert/strict');
    await clockView.clock.fastForward(6000);
    await clockView.getByRole('button',{name:'Vis panelet'}).waitFor();
    await clockView.close();
+   await finalPreview.getByRole('button',{name:'Aften · 1 advarsel'}).click();
+   assert.equal(await finalPreview.locator('#preview-frame').evaluate(el=>el.offsetWidth),1024);
+   assert.equal(await finalPreview.locator('#preview-frame').evaluate(el=>el.offsetHeight),600);
+   const previewTiles=finalPreview.locator('.tile');
+   const originalFirst=await previewTiles.first().innerText();
+   const moved=previewTiles.nth(1);
+   const movedText=await moved.innerText();
+   const first=previewTiles.first();
+   await moved.dragTo(first,{targetPosition:{x:12,y:12}});
+   await previewTiles.first().getByText(movedText.split('\n')[0]).waitFor();
+   assert.notEqual(await previewTiles.first().innerText(),originalFirst);
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}
