@@ -16,11 +16,11 @@ Build one touch-friendly panel per room or screen. Display it on Google Nest Hub
 3. **DashCast (only for Nest Hub):** Install the [DashCast integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexxIT&repository=DashCast&category=integration) through Marketplace or HACS, then add it under **Settings → Devices & services**. It is not required for a normal browser. No custom Google Cast receiver registration is needed.
 4. **Privacy:** Administration stays behind Home Assistant Ingress. Local screen links are opt-in and should stay on a trusted LAN. Grant device control only on the intended screen.
 
-## In this beta
+## Beta 0.11.0-beta.11
 
-- Arrange cards in up to four columns and set the panel theme by time of day.
-- Expand a sensor graph to see its time and value axes.
-- Confirm **Sluk alt** for only the lights listed in the panel's settings.
-- Choose **Godnat** to switch off those same selected lights or request one existing automation. The screen asks for confirmation, and the automation still checks its conditions.
+- Organize custom tabs, reuse devices across tabs, and show alerts for lights and open contacts.
+- Build window and door overviews, preview the 1024 × 600 Nest layout, and move cards directly in the preview.
+- Pick clocks, a tap-to-wake night screen, card dimensions and themes.
+- Adjust supported lights and fans, and place Lights Off or Goodnight as cards. Goodnight can check contacts, show a message and switch themes.
 
 [Detailed Cast setup](CAST.md) · [Changelog](nest_panel/CHANGELOG.md) · [Issues](https://github.com/Bib007/HA-Nest-Panel/issues)

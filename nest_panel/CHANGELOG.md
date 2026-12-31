@@ -1,4 +1,4 @@
-# Ikke udgivet
+# 0.11.0-beta.11
 
 - Tilpas fanenavne og rækkefølge, tilføj samme enhed på flere faner, og giv lysoversigter en advarsel i topmenuen.
 - Tilføj vindues- og døroversigt med samlet status og valgfrie fanebeskeder. Giv lys- og vinduesoversigter en detaljeret kortvisning.
