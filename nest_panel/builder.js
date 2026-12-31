@@ -4,6 +4,7 @@ let profiles = [], catalog = [], token, revision, active, saved = new Set(), bus
 let timer, previewRequest = 0;
 const editorSections = new Map();
 const expandedCards = new WeakSet();
+let mountedCards = new Map();
 function addEditorTile(profile,tile){
   profile.tiles.push(tile);
   expandedCards.add(tile);
@@ -494,6 +495,10 @@ function render() {
   scheduleView(p); sectionEditor(p); catalogView(); renderLightsOff(); nightUI(); renderPreview();
 }
 function renderEditor(p){
+  for(const [tile,card] of mountedCards){
+    if(card.open)expandedCards.add(tile);else expandedCards.delete(tile);
+  }
+  mountedCards=new Map();
   const currentSection=editorSection(p);
   get("editor-tabs").replaceChildren(...(p?sectionsOf(p):[]).map((section,index)=>{
     const button=document.createElement("button");
@@ -521,10 +526,7 @@ function renderEditor(p){
       summary.append(handle);
     }
     card.append(summary,editor);
-    card.ontoggle=()=>{
-      if(!card.isConnected)return;
-      if(card.open)expandedCards.add(tile);else expandedCards.delete(tile);
-    };
+    mountedCards.set(tile,card);
     card.addEventListener("input",()=>{title.textContent=cardEditorName(tile);});
     return card;
   }));
