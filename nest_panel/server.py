@@ -1,4 +1,5 @@
-"""Ingress-only HA-Nest-Panel service."""
+"""HA-Nest-Panel administration and opt-in LAN screen listener."""
+import hashlib
 import hmac
 import json
 import os
@@ -8,14 +9,70 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from threading import Lock, Thread
+from urllib.parse import parse_qs, urlsplit
+
+from lan_screen import ScreenHandler, ScreenSessions
+
+from ipaddress import IPv4Address, IPv4Network
+
+from panel_profiles import PANEL_ID, clean_panels, display_payload
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
 SETTINGS = Path("/data/panel.json")
+PROFILES = Path("/data/panels.json")
+PROFILE_LOCK = Lock()
 INGRESS_IP = "172.30.32.2"
 CSRF = secrets.token_urlsafe(32)
 ENTITY = re.compile(r"(sensor|binary_sensor|light|fan|climate|cover|media_player|weather)\.[a-z0-9_]+")
 CONTROL = {"light", "fan"}
+SCREENS = ScreenSessions()
+SCREEN_PORT = 8100
+CAST_LOCK = Lock()
+PRIVATE_LAN = tuple(IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+CAST_ENTITIES = "{{ integration_entities('cast') | list | to_json }}"
+CAST_PLAYER = re.compile(r"media_player\.[a-z0-9_]+")
+
+def screen_address(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9.]{7,15}:[1-9][0-9]{0,4}", value):
+        raise ValueError("Invalid local display address")
+    host, port = value.split(":")
+    host = IPv4Address(host)
+    if int(port) > 65535 or not any(host in network for network in PRIVATE_LAN):
+        raise ValueError("Invalid local display address")
+    return f"{host}:{port}"
+
+def cast_devices():
+    services = ha("services")
+    ready = any(isinstance(row, dict) and row.get("domain") == "dash_cast"
+                and "load_url" in row.get("services", {}) for row in services)
+    if not ready:
+        return None
+    ids = ha("template", {"template": CAST_ENTITIES})
+    if not isinstance(ids, list):
+        raise ValueError("Unexpected Cast entity list")
+    states = available()
+    devices = {}
+    for entity in ids:
+        if not isinstance(entity, str) or not CAST_PLAYER.fullmatch(entity) or entity not in states:
+            continue
+        row = states[entity]
+        if (row.get("attributes") or {}).get("device_class") in ("speaker", "receiver"):
+            continue
+        devices[entity] = {"id": entity, "name": label(row, entity), "ready": row.get("state") in ("idle", "off")}
+    return devices
+
+
+def lan_enabled():
+    return read_json(OPTIONS).get("lan_display") is True
+
+def display_for(panel_id):
+    panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
+    return display_payload(panel, available(), screen_label) if panel else None
+
+def screen_label(row, _entity):
+    return str((row.get("attributes") or {}).get("friendly_name") or "Felt")[:120]
 
 def read_json(path):
     try:
@@ -38,15 +95,24 @@ def configured():
         return []
 
 def persist(entities):
-    with NamedTemporaryFile(mode="w", dir=SETTINGS.parent, delete=False) as handle:
+    persist_json(SETTINGS, {"entities": entities})
+
+def persist_json(target, value):
+    with NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as handle:
         temp = Path(handle.name)
         try:
-            json.dump({"entities": entities}, handle)
+            json.dump(value, handle)
             handle.flush()
             os.fsync(handle.fileno())
-            os.replace(temp, SETTINGS)
+            os.replace(temp, target)
         finally:
             temp.unlink(missing_ok=True)
+
+def stored_panels():
+    return clean_panels(read_json(PROFILES).get("panels", []), ENTITY)
+
+def panel_revision(panels):
+    return hashlib.sha256(json.dumps(panels, sort_keys=True).encode()).hexdigest()
 
 def ha(path, payload=None):
     token = os.environ.get("SUPERVISOR_TOKEN")
@@ -96,14 +162,40 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        path = self.path.partition("?")[0]
-        if path in ("/", "/index.html", "/setup.html", "/setup.js"):
+        url = urlsplit(self.path)
+        path = url.path
+        static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
+                  "/display.html", "/display.js", "/panel.css"}
+        if path in static:
             target = "index.html" if path == "/" else path.lstrip("/")
-            kind = "text/javascript" if target.endswith(".js") else "text/html"
+            kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")
             return self.send_data(200, (ROOT / target).read_bytes(), kind + "; charset=utf-8")
         try:
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
+            if path == "/api/lan/status":
+                return self.reply(200, {"enabled": lan_enabled()})
+            if path == "/api/lan/devices":
+                if not lan_enabled():
+                    return self.reply(403, {"error": "LAN screens disabled"})
+                devices = cast_devices()
+                return self.reply(200, {"available": devices is not None, "devices":
+                    sorted((devices or {}).values(), key=lambda row: (row["name"].casefold(), row["id"]))})
+            if path == "/api/panels":
+                panels = stored_panels()
+                return self.reply(200, {"panels": panels, "revision": panel_revision(panels), "csrf": CSRF})
+            if path == "/api/display":
+                try:
+                    query = parse_qs(url.query, max_num_fields=1)
+                except ValueError:
+                    return self.reply(400, {"error": "Invalid panel"})
+                ids = query.get("panel", [])
+                if len(ids) != 1 or not PANEL_ID.fullmatch(ids[0]):
+                    return self.reply(400, {"error": "Invalid panel"})
+                panel = next((p for p in stored_panels() if p["id"] == ids[0]), None)
+                if panel is None:
+                    return self.reply(404, {"error": "Panel not found"})
+                return self.reply(200, display_payload(panel, available(), label))
             if path == "/api/entities":
                 return self.reply(200, {"entities": [
                     {"entity_id": entity, "name": label(row, entity)}
@@ -124,18 +216,88 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
             return self.reply(403, {"error": "Invalid session"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 8192 or self.headers.get_content_type() != "application/json":
+            max_bytes = 65536 if self.path == "/api/panels" else 8192
+            if not 0 < size <= max_bytes or self.headers.get_content_type() != "application/json":
                 raise ValueError("Invalid request")
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError("Invalid request")
+            if self.path == "/api/lan/cast":
+                if data.keys() != {"panel", "device", "address"}:
+                    raise ValueError("Invalid cast request")
+                panel = data["panel"]
+                device = data["device"]
+                if not isinstance(panel, str) or not PANEL_ID.fullmatch(panel) or not isinstance(device, str) or not CAST_PLAYER.fullmatch(device):
+                    raise ValueError("Invalid cast target")
+                address = screen_address(data["address"])
+                if not lan_enabled():
+                    return self.reply(403, {"error": "LAN screens disabled"})
+                if not CAST_LOCK.acquire(blocking=False):
+                    return self.reply(409, {"error": "Cast request in progress"})
+                try:
+                    devices = cast_devices()
+                    if devices is None:
+                        return self.reply(424, {"error": "DashCast unavailable"})
+                    if not devices.get(device, {}).get("ready"):
+                        return self.reply(409, {"error": "Cast screen unavailable or in use"})
+                    with PROFILE_LOCK:
+                        if not any(p["id"] == panel for p in stored_panels()):
+                            return self.reply(404, {"error": "Panel not found"})
+                        key = SCREENS.start(panel)
+                    try:
+                        ha("services/dash_cast/load_url", {"entity_id": device, "force": False,
+                            "url": f"http://{address}/display.html#screen={key}"})
+                    except (OSError, RuntimeError, ValueError):
+                        SCREENS.revoke(key)
+                        return self.reply(503, {"error": "Cast request not confirmed"})
+                    return self.reply(202, {"sent": True})
+                finally:
+                    CAST_LOCK.release()
+            if self.path == "/api/lan":
+                if data.keys() != {"panel", "action"} or not isinstance(data["panel"], str) or not PANEL_ID.fullmatch(data["panel"]):
+                    raise ValueError("Invalid panel")
+                panel = data["panel"]
+                if data["action"] == "stop":
+                    with PROFILE_LOCK:
+                        SCREENS.stop(panel)
+                    return self.reply(200, {"ok": True})
+                if data["action"] == "status":
+                    return self.reply(200, {"rendered": lan_enabled() and SCREENS.rendered(panel)})
+                if data["action"] != "start":
+                    raise ValueError("Invalid action")
+                if not lan_enabled():
+                    return self.reply(403, {"error": "LAN screens disabled"})
+                with PROFILE_LOCK:
+                    if not any(p["id"] == panel for p in stored_panels()):
+                        return self.reply(404, {"error": "Panel not found"})
+                    key = SCREENS.start(panel)
+                return self.reply(200, {"key": key})
+            if self.path == "/api/panels":
+                if data.keys() != {"panels", "revision"}:
+                    raise ValueError("Invalid panels")
+                panels = clean_panels(data["panels"], ENTITY)
+                current = available()
+                with PROFILE_LOCK:
+                    previous = stored_panels()
+                    if data["revision"] != panel_revision(previous):
+                        return self.reply(409, {"error": "Panels were changed elsewhere"})
+                    old = {t["entity_id"] for p in previous for t in p["tiles"]}
+                    if any(t["entity_id"] not in current and t["entity_id"] not in old
+                           for panel in panels for t in panel["tiles"]):
+                        raise ValueError("Unknown entity")
+                    persist_json(PROFILES, {"panels": panels})
+                    current_profiles = {p["id"]: p for p in panels}
+                    for old_panel in previous:
+                        if current_profiles.get(old_panel["id"]) != old_panel:
+                            SCREENS.stop(old_panel["id"])
+                return self.reply(200, {"revision": panel_revision(panels)})
             if self.path == "/api/config":
                 if data.keys() != {"entities"}:
                     raise ValueError("Invalid settings")
@@ -163,4 +325,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, {"error": "Home Assistant unavailable"})
 
 if __name__ == "__main__":
+    if lan_enabled():
+        screen = ThreadingHTTPServer(("0.0.0.0", SCREEN_PORT), ScreenHandler)
+        screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
+        screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
+        Thread(target=screen.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()

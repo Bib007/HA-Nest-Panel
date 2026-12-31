@@ -1,9 +1,9 @@
 # Nest Panel
 
-Open **Nest Panel** in the Home Assistant sidebar, then **Indstillinger** to choose entities. Enable the sidebar entry on the app's Info page if needed. Configuration is saved in the app's own data directory and does not change any Home Assistant dashboards or entities. Existing entity choices from app options are used until updated here.
+Åbn **Nest Panel** i Home Assistants sidepanel, og vælg **Indstillinger → Panelbygger**. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
 
-The first panel is intended for the bedroom. Pick the actual bedroom entities by name. Light and fan on/off controls are limited to selected entities and require the existing control key (at least 16 characters, configured privately in app options). It is not sent by the server to the browser. The Supervisor token remains server-side.
+Opret et nyt panel til en vilkårlig skærm eller et rum. Vælg tema og felter, navngiv dem, og fordel dem på faner. Gem, og vælg **Åbn visning** for at se resultatet. Panelet gemmes i appens egne data; det ændrer ingen Home Assistant-dashboards eller entiteter.
 
-Version 0.3.0 is an Ingress-only development candidate. The HTTP service accepts only the Supervisor ingress proxy; the direct LAN port is removed. Do not expose the app directly or configure a port forward. Google Cast, physical-screen brightness, and multiple profiles are not implemented. This candidate does not send anything to a Nest Hub.
+Lokal skærmvisning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/builder-cast/CAST.md) for valg af port, Cast-knappen og skærmlinks uden Google-registrering. Cast-knappen kræver, at DashCast allerede er opsat i Home Assistant; en almindelig skærm med browser kan åbne linket uden DashCast. Appens administration kan kun nås via Ingress.
 
-To run the checks: `python -m unittest discover -s tests -v`. The GitHub workflow builds the app for amd64 and ARM64; a successful image build does not verify HAOS Ingress or a physical Nest Hub.
+Den oprindelige visning under Indstillinger kan stadig bruges. Dens lys- og ventilatorknapper kræver en separat betjeningsnøgle på mindst 16 tegn. Ingen styring er tilgængelig fra lokale skærmlinks.

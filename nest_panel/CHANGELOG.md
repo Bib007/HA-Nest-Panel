@@ -1,3 +1,31 @@
+# 0.7.0
+
+- Vælg en ledig Cast-skærm og send et gemt panel direkte fra byggeren.
+- Brug eksisterende DashCast, uden tvungen afspilning eller registrering hos Google.
+- Vis separat status for afsendelse og faktisk skærmvisning.
+- Behold lokalt skrivebeskyttet skærmlink som alternativ.
+
+# 0.6.0 · testkandidat
+
+- Tilføj frivillige, skrivebeskyttede LAN-skærmlinks til gemte paneler, uafhængigt af panelbyggerens fane.
+- Vis kvittering ved faktisk visning og tillad, at links lukkes med det samme.
+- Brug eksisterende DashCast til lokal visning uden registrering af egen Google-modtager.
+- Beskriv generel opsætning til forskellige rum og skærme. Ingen ændring af eksisterende paneler.
+
+# 0.5.0 · testkandidat
+
+- Tilføj godkendt logo og app-ikon til Home Assistant.
+- Forbind et gemt panel til en særskilt HTTPS Cast-afsender.
+- Send kun skrivebeskyttede paneldata efter skærmvalg; ingen direkte HAOS-port.
+- Vis kun bekræftet casting efter kvittering fra modtageren.
+- Fysisk Nest Hub-test og Google-registrering mangler.
+
+# 0.4.0 · testkandidat
+
+- Tilføj panelbygger med flere paneler, navne, temaer, faner og forhåndsvisning.
+- Tilføj en separat, skrivebeskyttet skærmvisning til gemte paneler.
+- Forbered en separat Google Cast-modtager. Casting fra appen er ikke aktiveret eller fysisk testet.
+
 # 0.3.0
 
 - Vælg entiteter i Home Assistant uden YAML; gem valget i appens data.

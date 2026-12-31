@@ -11,7 +11,24 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m unittest discover -s tests -v
-      - run: node --input-type=module --check < nest_panel/setup.js
+      - run: |
+          for f in nest_panel/*.js cast_receiver/*.js; do
+            node --input-type=module --check < "$f"
+          done
+          cmp nest_panel/panel.css cast_receiver/panel.css
+          node --test tests/test_cast.mjs
+      - name: Browser test with fictional data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nest-tests" --no-audit --no-fund playwright-core@1.58.2
+          export NEST_FIXTURE_STATE="$RUNNER_TEMP/nest-tests/fictional-state"
+          python tests/panel_browser_fixture.py &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for i in 1 2 3 4 5; do
+            curl -fsS http://127.0.0.1:17843/builder.html >/dev/null 2>&1 && break
+            sleep 0.3
+          done
+          NODE_PATH="$RUNNER_TEMP/nest-tests/node_modules" CHROME_BIN="$(command -v google-chrome)" node tests/panel_browser.cjs
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
