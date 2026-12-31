@@ -77,6 +77,54 @@ class LanScreenTest(Base):
         self.assertEqual(self.call("POST", "/api/panels", payload, headers)[0], 200)
         self.assertEqual(self.lan_request(port, "/api/screen", edited)[0], 403)
 
+    def test_cast_discovery_validates_target_and_never_forces_playback(self):
+        _port, _now = self.start_fixture()
+        server.OPTIONS.write_text('{"lan_display": true}')
+        cfg = json.loads(self.call("GET", "/api/panels")[1])
+        headers = {"X-Panel-CSRF": cfg["csrf"]}
+        panel = {"id": "test", "name": "Fiktivt panel", "theme": "night", "tiles": []}
+        self.assertEqual(self.call("POST", "/api/panels", {"panels": [panel], "revision": cfg["revision"]}, headers)[0], 200)
+        sent = []
+        enabled = True
+        players = [{"entity_id": "media_player.ready", "state": "idle", "attributes": {"friendly_name": "Nest Test"}},
+                   {"entity_id": "media_player.busy", "state": "playing"},
+                   {"entity_id": "media_player.other", "state": "idle"},
+                   {"entity_id": "media_player.audio", "state": "idle", "attributes": {"device_class": "speaker"}}]
+        def ha(path, data=None):
+            if path == "services":
+                return [{"domain": "dash_cast", "services": {"load_url": {}}}] if enabled else []
+            if path == "template":
+                self.assertEqual(data, {"template": server.CAST_ENTITIES})
+                return ["media_player.ready", "media_player.busy", "media_player.audio"]
+            if path == "states":
+                return players
+            if path == "services/dash_cast/load_url":
+                sent.append(data)
+                return []
+            self.fail(path)
+        self.ha.side_effect = ha
+        status, response = self.call("GET", "/api/lan/devices")
+        self.assertEqual(status, 200)
+        by_id = {d["id"]: d for d in json.loads(response)["devices"]}
+        self.assertEqual(set(by_id), {"media_player.ready", "media_player.busy"})
+        self.assertFalse(by_id["media_player.busy"]["ready"])
+        body = {"device": "media_player.ready", "address": "192.168.10.123:8100", "panel": "test"}
+        self.assertEqual(self.call("POST", "/api/lan/cast", body)[0], 403)
+        for address in ("127.0.0.1:8100", "8.8.8.8:80", "192.168.1.1:70000", "192.168.1.1:8100/api/config", "010.1.1.1:8100"):
+            self.assertEqual(self.call("POST", "/api/lan/cast", {**body,"address":address}, headers)[0], 400)
+        for device in ("media_player.busy", "media_player.other", "media_player.audio"):
+            self.assertEqual(self.call("POST", "/api/lan/cast", {**body,"device":device}, headers)[0], 409)
+        enabled = False
+        self.assertEqual(self.call("POST", "/api/lan/cast", body, headers)[0], 424)
+        self.assertEqual(sent, [])
+        enabled = True
+        self.assertEqual(self.call("POST", "/api/lan/cast", body, headers)[0], 202)
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0]["entity_id"], "media_player.ready")
+        self.assertFalse(sent[0]["force"])
+        self.assertRegex(sent[0]["url"], r"^http://192\.168\.10\.123:8100/display\.html#screen=[A-Za-z0-9_-]{43}$")
+        self.assertEqual(json.loads(self.call("POST", "/api/lan", {"panel": "test", "action": "status"}, headers)[1]), {"rendered": False})
+
 # Reuse the fixture, but do not run the inherited suite a second time.
 for name in vars(Base):
     if name.startswith("test_"):

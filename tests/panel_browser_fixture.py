@@ -7,9 +7,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nest_panel"))
 import server
 server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
-def ha(_path):
+cast_file = Path(str(state_file) + ".cast")
+def ha(path, data=None):
+    if path == "services":
+        return [{"domain":"dash_cast","services":{"load_url":{}}}]
+    if path == "template":
+        return ["media_player.test_hub", "media_player.test_busy"]
+    if path == "services/dash_cast/load_url":
+        assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
+        cast_file.write_text(data["url"])
+        return []
     value = state_file.read_text() if state_file.exists() else "21.2"
-    return [{"entity_id":"light.test","state":"off","attributes":{"friendly_name":"Testlampe"}},
+    return [{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
+            {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
+            {"entity_id":"light.test","state":"off","attributes":{"friendly_name":"Testlampe"}},
             {"entity_id":"sensor.test","state":value,"attributes":{"friendly_name":"Testtemperatur","unit_of_measurement":"°C"}}]
 server.ha = ha
 with TemporaryDirectory() as root:

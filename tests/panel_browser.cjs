@@ -56,6 +56,17 @@ const assert=require('node:assert/strict');
    await admin.getByRole('button',{name:'Luk skærmlink'}).click();
    await screen.getByText('Skærmlinket er lukket eller udløbet.').waitFor();
    assert.equal(await screen.locator('.tile').count(), 0);
+   await admin.getByLabel('Home Assistants lokale IP og skærmport').fill('192.168.1.10:17844');
+   await admin.getByRole('button',{name:'Find skærme'}).click();
+   await admin.getByLabel('Cast-skærm').selectOption({label:'Fiktiv Nest Hub'});
+   assert.equal(await admin.getByRole('option',{name:'Optaget skærm (optaget eller offline)'}).isDisabled(),true);
+   await admin.getByRole('button',{name:'Cast panel',exact:true}).click();
+   await admin.getByText('Venter på kvittering fra skærmen.').waitFor();
+   const sent = new URL(require('node:fs').readFileSync(process.env.NEST_FIXTURE_STATE + '.cast','utf8'));
+   sent.hostname = '127.0.0.1';
+   await screen.goto(sent.href);
+   await screen.getByText('23.4 °C').waitFor();
+   await admin.getByText('En skærm har bekræftet visningen.').waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, reload and switch between profiles.');
  } finally {await browser.close();}

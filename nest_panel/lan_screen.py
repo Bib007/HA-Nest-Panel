@@ -27,6 +27,13 @@ class ScreenSessions:
         with self.lock:
             self.sessions.pop(panel, None)
 
+    def revoke(self, key):
+        with self.lock:
+            for panel, (candidate, _, _) in self.sessions.items():
+                if hmac.compare_digest(candidate, key):
+                    del self.sessions[panel]
+                    return
+
     def match(self, key, *, acknowledge=False):
         if not KEY.fullmatch(key):
             return None

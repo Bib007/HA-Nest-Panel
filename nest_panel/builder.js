@@ -113,6 +113,7 @@ const lanAction = (action, panel) => api("api/lan", {
 });
 function refreshLanControls() {
   get("make-link").disabled = get("stop-link").disabled = !lanOn || !saved.has(active) || screenBusy;
+  get("send-cast").disabled = !lanOn || !saved.has(active) || screenBusy || !get("cast-device").value;
 }
 function clearLink() {
   watching = null;
@@ -123,30 +124,36 @@ async function watchScreen(panel, watch) {
   try {
     const {rendered} = await lanAction("status", panel);
     if (watching !== watch) return;
-    status.textContent = rendered ? "En skærm har bekræftet visningen." : "Linket er klar. Venter på skærmen.";
+    status.textContent = rendered ? "En skærm har bekræftet visningen." : "Venter på kvittering fra skærmen.";
   } catch { if (watching === watch) status.textContent = "Skærmens status kunne ikke hentes."; }
   if (watching === watch) setTimeout(() => watchScreen(panel, watch), 3000);
 }
-get("lan-address").oninput = () => get("lan-address").setCustomValidity("");
-get("lan-form").onsubmit = async event => {
-  event.preventDefault();
-  const address = get("lan-address"), value = address.value.trim();
-  const match = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(value);
-  let privateIP = false;
-  if (match) {
-    const [a,b,...rest] = match[1].split(".").map(Number);
-    privateIP = [a,b,...rest].every(n => n <= 255) && (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168));
-  }
+const address = get("lan-address");
+address.oninput = () => address.setCustomValidity("");
+function localAddress() {
+  const match = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(address.value.trim());
+  let ip = [];
+  if (match) ip = match[1].split(".").map(Number);
+  const [a,b] = ip;
+  const privateIP = ip.length === 4 && ip.every(n => n <= 255) &&
+    (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168));
   if (!privateIP || Number(match[2]) > 65535) {
     address.setCustomValidity("Indtast en lokal IPv4-adresse og port, f.eks. 192.168.1.10:8100.");
-    address.reportValidity(); return;
+    address.reportValidity(); return null;
   }
+  address.setCustomValidity("");
+  return ip.join(".") + ":" + match[2];
+}
+get("lan-form").onsubmit = async event => {
+  event.preventDefault();
+  const value = localAddress();
+  if (!value) return;
   const panel = active;
   screenBusy = true; clearLink(); refreshLanControls();
   try {
     const {key} = await lanAction("start", panel);
     if (active !== panel) return;
-    out.value = "http://" + match[1].split(".").map(Number).join(".") + ":" + match[2] + "/display.html#screen=" + key;
+    out.value = "http://" + value + "/display.html#screen=" + key;
     get("lan-output").hidden = false;
     watching = {};
     watchScreen(panel, watching);
@@ -169,9 +176,51 @@ get("save").addEventListener("click", () => {
   const waitSave = () => {if (busy) setTimeout(waitSave,100); else refreshLanControls();};
   waitSave();
 });
+const device = get("cast-device"), castHelp = get("cast-help");
+device.onchange = refreshLanControls;
+get("refresh-screens").onclick = async () => {
+  const previous = device.value;
+  device.replaceChildren(option("Vælg en skærm", ""));
+  refreshLanControls();
+  get("refresh-screens").disabled = true;
+  castHelp.textContent = "Leder efter Cast-skærme…";
+  try {
+    const {available, devices} = await api("api/lan/devices");
+    if (!available) {
+      castHelp.textContent = "Cast-knappen kræver DashCast-integrationen i Home Assistant. Du kan stadig bruge skærmlinket.";
+      return;
+    }
+    for (const screen of devices) {
+      const row = option(screen.name + (screen.ready ? "" : " (optaget eller offline)"), screen.id);
+      row.disabled = !screen.ready;
+      device.append(row);
+    }
+    if ([...device.options].some(o => o.value === previous && !o.disabled)) device.value = previous;
+    castHelp.textContent = devices.length ? "Vælg en ledig skærm." : "Der blev ikke fundet nogen Cast-skærme.";
+  } catch { castHelp.textContent = "Skærme kunne ikke hentes fra Home Assistant."; }
+  finally {get("refresh-screens").disabled = false; refreshLanControls();}
+};
+get("send-cast").onclick = async () => {
+  const panel = active, target = device.value, value = localAddress();
+  if (!value || !target || !saved.has(panel) || screenBusy) return;
+  screenBusy = true; clearLink(); refreshLanControls();
+  status.textContent = "Sender til den valgte skærm…";
+  try {
+    const response = await fetch("api/lan/cast", {method:"POST",
+      headers:{"Content-Type":"application/json","X-Panel-CSRF":token},
+      body:JSON.stringify({panel, device:target, address:value})});
+    if (active !== panel) return;
+    if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Find skærme igen."; return;}
+    if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
+    if (!response.ok) throw new Error();
+    watching = {};
+    watchScreen(panel, watching);
+  } catch { if (active === panel) status.textContent = "Kunne ikke sende panelet til skærmen."; }
+  finally {screenBusy = false; refreshLanControls();}
+};
 api("api/lan/status").then(({enabled}) => {
   lanOn = enabled;
-  get("lan-form").hidden = !enabled;
+  get("lan-form").hidden = get("cast-controls").hidden = !enabled;
   if (!enabled) get("lan-help").textContent = "Slå lokal skærmvisning til i appens konfiguration for at oprette et link.";
   refreshLanControls();
 }).catch(() => {get("lan-help").textContent = "Kunne ikke hente indstillingerne for lokale skærmlinks.";});

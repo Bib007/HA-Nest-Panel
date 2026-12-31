@@ -1,3 +1,10 @@
+# 0.7.0
+
+- Vælg en ledig Cast-skærm og send et gemt panel direkte fra byggeren.
+- Brug eksisterende DashCast, uden tvungen afspilning eller registrering hos Google.
+- Vis separat status for afsendelse og faktisk skærmvisning.
+- Behold lokalt skrivebeskyttet skærmlink som alternativ.
+
 # 0.6.0 · testkandidat
 
 - Tilføj frivillige, skrivebeskyttede LAN-skærmlinks til gemte paneler, uafhængigt af panelbyggerens fane.
