@@ -168,12 +168,14 @@ function valid(payload) {
     knownTheme(payload.theme) &&
     (payload.clock===undefined || (payload.clock && CLOCK_STYLES.includes(payload.clock.style) &&
       (payload.clock.size===undefined || (payload.clock.style==="analog" && CLOCK_SIZES.includes(payload.clock.size))) &&
-      (payload.clock.night===undefined || (payload.clock.night && CLOCK_TIME.test(payload.clock.night.start) &&
+      (payload.clock.night===undefined || (payload.clock.night &&
+        (payload.clock.night.style===undefined || CLOCK_STYLES.includes(payload.clock.night.style)) && CLOCK_TIME.test(payload.clock.night.start) &&
         CLOCK_TIME.test(payload.clock.night.end) && payload.clock.night.start!==payload.clock.night.end &&
         Number.isInteger(payload.clock.night.timeout) && payload.clock.night.timeout>=5 && payload.clock.night.timeout<=120)))) &&
     (payload.schedule === undefined || (Array.isArray(payload.schedule) && payload.schedule.length <= 4 &&
       payload.schedule.every(row => row && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(row.at) && knownTheme(row.theme)))) &&
-    (payload.layout === undefined || (payload.layout && [0,2,3,4].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
+    (payload.layout === undefined || (payload.layout && [0,2,3,4,5,6].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap) &&
+      (payload.layout.compact_controls===undefined || typeof payload.layout.compact_controls==="boolean"))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&
     (payload.sections===undefined || (Array.isArray(payload.sections) && payload.sections.length>0 &&
       payload.sections.length<=10 && payload.sections.every(s=>typeof s==="string"&&s.length>0&&s.length<=24) &&
       new Set(payload.sections).size===payload.sections.length)) &&
@@ -270,6 +272,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
     title.textContent = payload.name;
     cards.dataset.columns = String(payload.layout?.columns || 0);
     cards.dataset.gap = payload.layout?.gap || "normal";
+    cards.dataset.compactControls = String(payload.layout?.compact_controls===true);
     const visible = (payload.sections||sections).filter(section => payload.tiles.some(tile => tile.section === section));
     if (!visible.includes(active)) active = visible[0];
     tabs.replaceChildren(...visible.map(section => {
@@ -330,6 +333,11 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         const button=document.createElement("button");
         button.className="tile-action panel-action";
         button.textContent=tile.label;
+        if(tile.panelAction==="night"){
+          const moon=document.createElement("span");moon.textContent="☾";moon.setAttribute("aria-hidden","true");
+          button.classList.add("night-action");button.title=tile.label;button.setAttribute("aria-label",tile.label);
+          button.replaceChildren(moon);
+        }
         const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
         button.disabled=!performPanel||!Array.isArray(names)||(!names.length&&!(tile.panelAction==="night"&&payload.night?.mode==="notice"));
         button.onclick=()=>performPanel(tile.panelAction);

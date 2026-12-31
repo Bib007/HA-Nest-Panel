@@ -47,3 +47,13 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Godnat i byggeren:** Vælg særskilte lamper, en eksisterende automation eller kun Godnat-visning. Tjek valgte døre og vinduer før bekræftelse. En valgfri besked vises efter bekræftelse, og valgfrit tema gælder til næste planlagte temaskift; uden skema indtil skærmen genåbnes.
 
 **Home Assistant-lysgrupper:** En lysgruppe oprettet som en `light`-hjælper kan vælges som én entitet. Søg efter «lysgruppe», eller brug filteret **Vis kun lysgrupper fra Home Assistant**. Gruppen kan også vælges i lysoversigter og i lampelister. Generelle `group.*`-grupper med blandede enheder behandles ikke som lys.
+
+### Genstart Cast fra Home Assistant
+
+Opret en **Knap** under **Indstillinger → Enheder og tjenester → Hjælpere**.
+I Nest Panel vælger du panel og skærm, åbner **Genstart fra Home Assistant**,
+finder knaphjælperen og trykker **Cast panel**. Brug derefter knappen i Home
+Assistant. Appen tjekker den cirka hvert 15. sekund, efter at skærmen har bekræftet
+den første visning. En knap er knyttet til én session; start Cast igen efter en
+genstart af appen. Optagede skærme med andre apps, udløbne skærmlinks og en
+eventuel stilleperiode respekteres. Tryk under stilleperioden gemmes ikke til senere.

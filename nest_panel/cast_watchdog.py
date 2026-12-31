@@ -1,6 +1,7 @@
 """Opt-in recovery for a confirmed, app-owned Cast session."""
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 STALE_AFTER = 75
@@ -59,3 +60,31 @@ class Watch:
         return (last_seen is not None and monotonic_now - last_seen >= STALE_AFTER
                 and (self.recovered_after is None or last_seen > self.recovered_after)
                 and not self.quiet.includes(now))
+
+def button_stamp(row):
+    raw = row.get("state") if isinstance(row, dict) else None
+    if not isinstance(raw, str):
+        return None
+    try:
+        stamp = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo is not None else None
+
+
+@dataclass
+class RestartButton:
+    panel: str
+    attempt: str
+    entity: str
+    address: str
+    force: bool
+    quiet_sound: bool
+    quiet: QuietHours | None
+    stamp: datetime | None
+
+    def consume(self, stamp):
+        if stamp is None or self.stamp is not None and stamp <= self.stamp:
+            return False
+        self.stamp = stamp
+        return True

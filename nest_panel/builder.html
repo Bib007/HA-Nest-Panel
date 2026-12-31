@@ -10,7 +10,8 @@
 <label for="name">Panelnavn <input id="name" maxlength="40" placeholder="F.eks. Køkken"></label>
 <label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option><option value="day">Dagslys</option><option value="forest">Skov</option><option value="dim">Dæmpet</option><option value="ocean">Hav</option><option value="paper">Papir</option><option value="plum">Blomme</option></select></label>
 <fieldset class="layout-options"><legend>Skærmlayout</legend>
-<label for="columns">Kort i bredden</label><select id="columns"><option value="0">Automatisk</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+<label for="columns">Kort i bredden</label><select id="columns"><option value="0">Automatisk</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+<label class="inline"><input id="compact-controls" type="checkbox"> Lavere knapper og tættere kort</label>
 <label for="gap">Afstand mellem kort</label><select id="gap"><option value="compact">Tæt</option><option value="normal">Normal</option><option value="spacious">Luftig</option></select>
 </fieldset>
 <fieldset id="theme-schedule"><legend>Design i løbet af døgnet</legend>
@@ -23,6 +24,7 @@
 <div id="clock-size-field" hidden><label for="clock-size">Størrelse på analogt ur</label><select id="clock-size"><option value="small">Lille</option><option value="normal">Normal</option><option value="large">Stor</option></select></div>
 <label class="inline"><input type="checkbox" id="clock-night"> Vis kun uret om natten</label>
 <div id="clock-night-settings" hidden>
+<label for="clock-night-style">Ur i natvisning</label><select id="clock-night-style"><option value="">Samme som på panelet</option><option value="digital">Digitalt ur</option><option value="seconds">Digitalt med sekunder</option><option value="analog">Analogt ur</option></select>
 <label for="clock-night-start">Fra <input type="time" id="clock-night-start" value="22:00"></label>
 <label for="clock-night-end">Til <input type="time" id="clock-night-end" value="07:00"></label>
 <label for="clock-night-timeout">Sekunder før uret vises igen <input id="clock-night-timeout" type="number" value="15" min="5" max="120" step="1"></label>

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nest_panel"))
 import server
-from cast_watchdog import QuietHours, Watch
+from cast_watchdog import QuietHours, Watch, RestartButton, button_stamp
 from lan_screen import ScreenSessions
 
 class CastWatchdogTest(unittest.TestCase):
@@ -83,3 +83,41 @@ class CastWatchdogTest(unittest.TestCase):
             send.assert_called_once()
             self.screens.stop("panel")
             self.assertEqual(server.watchdog_status("panel"),"disabled")
+
+    def test_restart_button_needs_new_press_and_owned_session(self):
+        bindings = {self.watch.device:RestartButton("panel",self.attempt,"input_button.restart",
+            self.watch.address,True,False,self.quiet,self.day)}
+        entity = {"state":self.day.isoformat()}
+        with patch.multiple(server, CAST_BUTTONS=bindings, SCREENS=self.screens), \
+             patch.object(server,"lan_enabled",return_value=True), \
+             patch.object(server,"ha",return_value=entity) as ha, \
+             patch.object(server,"cast_devices",return_value={self.watch.device:{"ready":True}}) as cast, \
+             patch.object(server,"free_dashcast",return_value=True) as free, \
+             patch.object(server,"send_cast") as send:
+            server.restart_buttons_once(self.day)
+            send.assert_not_called()
+            self.screens.match(self.key, acknowledge=True)
+            entity["state"]=self.day.replace(minute=1).isoformat()
+            server.restart_buttons_once(self.day)
+            server.restart_buttons_once(self.day)
+            ha.assert_called_with("states/input_button.restart")
+            send.assert_called_once_with(self.watch.device,self.watch.address,True,self.key,self.attempt)
+            entity["state"]=self.day.replace(minute=2).isoformat()
+            cast.return_value[self.watch.device]={"ready":False}
+            server.restart_buttons_once(self.day)
+            free.assert_not_called()
+            send.assert_called_once()
+            entity["state"]=self.day.replace(minute=3).isoformat()
+            cast.return_value[self.watch.device]={"ready":False,"replaceable":True}
+            server.restart_buttons_once(self.day.replace(hour=0))
+            free.assert_not_called()
+            entity["state"]=self.day.replace(minute=4).isoformat()
+            server.restart_buttons_once(self.day)
+            free.assert_called_once_with(self.watch.device)
+            self.assertEqual(send.call_count,2)
+            self.screens.stop("panel")
+            entity["state"]=self.day.replace(minute=5).isoformat()
+            server.restart_buttons_once(self.day)
+            self.assertFalse(bindings)
+            self.assertEqual(send.call_count,2)
+        self.assertIsNone(button_stamp({"state":"unknown"}))

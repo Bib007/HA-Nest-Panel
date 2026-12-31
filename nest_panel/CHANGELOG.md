@@ -1,5 +1,9 @@
 # Ikke udgivet
 
+- Vis kun åbne eller utilgængelige kontakter før Godnat, og vis knappen som en måne.
+- Vælg urtype særskilt til natvisning; berør skærmen for at vågne, og lad timeren vende tilbage til uret.
+- Vælg lavere knapper, op til seks kort i bredden og nummererede kortindstillinger, der kan foldes sammen.
+- Knyt en Home Assistant-knaphjælper til en aktiv Cast-session.
 - Redigér kort under deres egen fane, og vælg højden på større sensorgrafer direkte på kortet.
 - Vælg størrelse på det analoge ur, og få lidt mere plads mellem uret og paneltitlen.
 - Indstil lysstyrken for de valgte, dæmpbare lamper i en lysgruppe uden at ændre kontakternes tilstand.

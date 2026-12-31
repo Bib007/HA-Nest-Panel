@@ -3,6 +3,13 @@ const address = get("lan-address"), direct = get("direct-mode"), device = get("c
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link"), replaceCast = get("replace-dashcast");
 const quietSound = get("quiet-sound"), soundStatus = get("quiet-sound-status");
+const restartButton=get("restart-button"), restartStatus=get("restart-status");
+let restartButtonsLoaded=false;
+const restartKey=()=>panels.value&&device.value?"restart:"+panels.value+":"+device.value:null;
+function restoreRestartChoice(){
+  const wanted=readPreference(restartKey()||"")||"";
+  restartButton.value=[...restartButton.options].some(o=>o.value===wanted)?wanted:"";
+}
 const watchdog = get("watch-cast"), watchReplace = get("watch-replace"), watchStatus = get("watch-status");
 const quietStart = get("quiet-start"), quietEnd = get("quiet-end");
 const watchNotes = {
@@ -66,6 +73,8 @@ function controls() {
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   quietSound.disabled = busy || !screensLoaded || !device.value;
   watchReplace.disabled = busy || !watchdog.checked;
+  restartButton.disabled=busy||!restartButtonsLoaded||!device.value;
+  get("find-restart-buttons").disabled=busy;
   get("check-watch").disabled = busy || !panels.value;
   allowLink.disabled = busy || !hasControls;
   const noteText = noteForControls(hasControls);
@@ -122,14 +131,14 @@ device.onchange = () => {
   watchdog.checked = watchReplace.checked = quietSound.checked = replaceCast.checked = false;
   soundStatus.textContent = "";
   if (device.value) writePreference("last-screen:"+panels.value,device.value);
-  restoreScreenChoice(); controls();
+  restoreScreenChoice();restoreRestartChoice(); controls();
 };
 allow.onchange = () => {
   const key = screenKey();
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();controls();};
+panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();restoreRestartChoice();clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -177,7 +186,7 @@ get("refresh-screens").onclick = async () => {
       device.append(row);
     }
     if (panels.value === requestedPanel && previous && [...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
-    restoreScreenChoice();
+    restoreScreenChoice();restoreRestartChoice();
     help.textContent = result.devices.length ? "Vælg en ledig skærm." : "Der blev ikke fundet nogen Cast-skærme.";
   } catch { help.textContent = "Kunne ikke finde skærme i Home Assistant."; }
   finally {
@@ -185,6 +194,17 @@ get("refresh-screens").onclick = async () => {
     get("refresh-screens").disabled = false; controls();
   }
 };
+get("find-restart-buttons").onclick=async()=>{
+  const button=get("find-restart-buttons");button.disabled=true;
+  try{
+    const result=await api("api/lan/restart-buttons");
+    restartButton.replaceChildren(new Option("Ingen knap",""),...result.buttons.map(row=>new Option(row.name,row.id)));
+    restartButtonsLoaded=true;restoreRestartChoice();
+    restartStatus.textContent=result.buttons.length?"Vælg en knaphjælper og start Cast.":"Der er ingen knaphjælpere i Home Assistant endnu.";
+  }catch{restartStatus.textContent="Kunne ikke hente knaphjælpere.";}
+  finally{controls();}
+};
+restartButton.onchange=()=>{const key=restartKey();if(key)writePreference(key,restartButton.value);};
 get("send-cast").onclick = async () => {
   const panel = panels.value, target = device.value, value = currentAddress();
   if (!panel || !target || !value || !screensLoaded || busy) return;
@@ -197,13 +217,14 @@ get("send-cast").onclick = async () => {
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
     soundStatus.textContent="";
-    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,quiet_sound:quietSound.checked,replace_dashcast:replace,...recovery});
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,quiet_sound:quietSound.checked,replace_dashcast:replace,...recovery,...(restartButton.value?{restart_button:restartButton.value}:{})});
     if (panels.value !== panel) return;
     if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
     if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
     if (!response.ok) throw new Error();
     replaceCast.checked=false;
     const result = await response.json();
+    restartStatus.textContent=result.restart_button?"Knaphjælperen er knyttet til denne Cast-session.":"";
     const soundNotes = {
       restored:"Lydstyrken blev sænket før Cast og gendannet bagefter.",
       "not-dimmed":"Skærmen bekræftede ikke, at lydstyrken blev sænket før Cast.",

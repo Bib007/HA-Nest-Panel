@@ -14,7 +14,7 @@ TOGGLE_ICONS = {"light": "bulb", "switch": "switch", "fan": "fan", "input_boolea
 MAX_PANELS = 8
 MAX_TILES = 24
 MAX_LIGHTS = 48
-LAYOUT_COLUMNS = (0, 2, 3, 4)
+LAYOUT_COLUMNS = (0, 2, 3, 4, 5, 6)
 LAYOUT_GAPS = ("compact", "normal", "spacious")
 TILE_SIZES = ("normal", "wide", "full")
 
@@ -53,12 +53,14 @@ def clean_panels(raw, entity_pattern):
                 raise ValueError("Invalid analog clock size")
             if "night" in clock:
                 night = clock["night"]
-                if (not isinstance(night, dict) or night.keys() != {"start","end","timeout"}
+                if (not isinstance(night, dict) or not {"start","end","timeout"} <= night.keys() <= {"start","end","timeout","style"}
+                        or "style" in night and night["style"] not in ("digital","seconds","analog")
                         or any(not isinstance(night[k],str) or not CLOCK_TIME.fullmatch(night[k]) for k in ("start","end"))
                         or night["start"]==night["end"] or type(night["timeout"]) is not int or not 5 <= night["timeout"] <= 120):
                     raise ValueError("Invalid night screen")
         layout = profile.get("layout")
-        if "layout" in profile and (not isinstance(layout, dict) or layout.keys() != {"columns", "gap"}
+        if "layout" in profile and (not isinstance(layout, dict) or not {"columns","gap"} <= layout.keys() <= {"columns","gap","compact_controls"}
+                or "compact_controls" in layout and type(layout["compact_controls"]) is not bool
                 or type(layout["columns"]) is not int or layout["columns"] not in LAYOUT_COLUMNS
                 or layout["gap"] not in LAYOUT_GAPS):
             raise ValueError("Invalid panel layout")

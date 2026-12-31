@@ -16,7 +16,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from lan_screen import ScreenHandler, ScreenSessions
-from cast_watchdog import QuietHours, Watch
+from cast_watchdog import QuietHours, Watch, RestartButton, button_stamp, STALE_AFTER
 from quiet_cast import quiet_cast
 
 from ipaddress import IPv4Address, IPv4Network
@@ -42,6 +42,8 @@ SCREENS = ScreenSessions()
 SCREEN_PORT = 8100
 CAST_LOCK = Lock()
 CAST_WATCHES = {}
+CAST_BUTTONS = {}
+CAST_BUTTON_ENTITY = re.compile(r"input_button\.[a-z0-9_]+")
 PRIVATE_LAN = tuple(IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 CAST_ENTITIES = "{{ integration_entities('cast') | list | to_json }}"
 CAST_PLAYER = re.compile(r"media_player\.[a-z0-9_]+")
@@ -118,6 +120,37 @@ def send_with_sound_option(panel, device, address, force, key, attempt, quiet_so
     return quiet_cast(ha, device, lambda: send_cast(device, address, force, key, attempt),
                       sleep, received_after_start)
 
+def restart_buttons_once(now):
+    if not CAST_LOCK.acquire(blocking=False):
+        return
+    try:
+        if not lan_enabled():
+            CAST_BUTTONS.clear()
+            return
+        for device, binding in list(CAST_BUTTONS.items()):
+            session = SCREENS.cast_watch(binding.panel, binding.attempt)
+            if session is None:
+                del CAST_BUTTONS[device]
+                continue
+            stamp = button_stamp(ha("states/" + binding.entity))
+            if not binding.consume(stamp):
+                continue
+            if binding.quiet and binding.quiet.includes(now):
+                continue
+            target = (cast_devices() or {}).get(device, {})
+            with PROFILE_LOCK:
+                session = SCREENS.cast_watch(binding.panel, binding.attempt)
+                if session is None or session[1] is None:
+                    continue
+                if not target.get("ready"):
+                    # Replace only a known DashCast receiver with a recent receipt for this exact session.
+                    if not target.get("replaceable") or SCREENS.clock() - session[1] >= STALE_AFTER or not free_dashcast(device):
+                        continue
+                send_with_sound_option(binding.panel, device, binding.address, binding.force,
+                                       session[0], binding.attempt, binding.quiet_sound)
+    finally:
+        CAST_LOCK.release()
+
 def watch_casts_once(now):
     if not CAST_LOCK.acquire(blocking=False):
         return
@@ -176,10 +209,12 @@ def watchdog_status(panel):
 def watch_casts():
     while True:
         sleep(15)
-        try:
-            watch_casts_once(datetime.now(timezone.utc))
-        except (OSError, ValueError, RuntimeError):
-            pass
+        now = datetime.now(timezone.utc)
+        for check in (restart_buttons_once,watch_casts_once):
+            try:
+                check(now)
+            except (OSError, ValueError, RuntimeError):
+                pass
 
 def lan_enabled():
     return read_json(OPTIONS).get("lan_display") is True
@@ -515,6 +550,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"enabled": lan_enabled(), **read_json(CAST_SETTINGS), "offLights": off_settings(), "nightPlans": {p:{**v} for p,v in night_settings().items()}})
             if path == "/api/lan/night-options":
                 return self.reply(200, {"automations": night_choices()})
+            if path == "/api/lan/restart-buttons":
+                return self.reply(200, {"buttons":[{"id":e,"name":label(row,e)}
+                    for e,row in sorted(available().items()) if CAST_BUTTON_ENTITY.fullmatch(e)]})
             if path == "/api/lan/devices":
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
@@ -645,7 +683,7 @@ class Handler(BaseHTTPRequestHandler):
                 persist_json(CAST_SETTINGS, settings)
                 return self.reply(200, settings)
             if self.path == "/api/lan/cast":
-                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog", "quiet_sound", "replace_dashcast"} or any(type(data.get(k, False)) is not bool for k in ("force", "controls", "quiet_sound", "replace_dashcast")):
+                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog", "quiet_sound", "replace_dashcast", "restart_button"} or any(type(data.get(k, False)) is not bool for k in ("force", "controls", "quiet_sound", "replace_dashcast")):
                     raise ValueError("Invalid cast request")
                 panel = data["panel"]
                 device = data["device"]
@@ -660,6 +698,15 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Invalid watchdog settings")
                     replace_stalled = settings.get("replace_stalled", False)
                     quiet = QuietHours.parse({k:v for k,v in settings.items() if k != "replace_stalled"})
+                button = data.get("restart_button")
+                stamp = None
+                if button is not None:
+                    if not isinstance(button, str) or not CAST_BUTTON_ENTITY.fullmatch(button):
+                        raise ValueError("Invalid restart button")
+                    row = ha("states/" + button)
+                    if not isinstance(row, dict) or row.get("entity_id") != button or row.get("state") == "unavailable":
+                        raise ValueError("Unknown or unavailable restart button")
+                    stamp = button_stamp(row)
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
                 if not CAST_LOCK.acquire(blocking=False):
@@ -690,10 +737,17 @@ class Handler(BaseHTTPRequestHandler):
                         SCREENS.revoke(key)
                         return self.reply(503, {"error": "Cast request not confirmed"})
                     CAST_WATCHES.pop(device, None)
+                    CAST_BUTTONS.pop(device, None)
+                    if button is not None:
+                        for old_device, binding in list(CAST_BUTTONS.items()):
+                            if binding.entity == button or binding.panel == panel:
+                                del CAST_BUTTONS[old_device]
+                        CAST_BUTTONS[device] = RestartButton(panel, attempt, button, address,
+                            data.get("force", False), data.get("quiet_sound", False), quiet, max(stamp or datetime.min.replace(tzinfo=timezone.utc),datetime.now(timezone.utc)))
                     if quiet:
                         CAST_WATCHES[device] = Watch(panel, device, attempt, address, data.get("force", False),
                                                      quiet, quiet_sound=data.get("quiet_sound", False), replace_stalled=replace_stalled)
-                    return self.reply(202, {"sent": True, "sound": sound})
+                    return self.reply(202, {"sent": True, "sound": sound, "restart_button":button is not None})
                 finally:
                     CAST_LOCK.release()
             if self.path == "/api/lan":

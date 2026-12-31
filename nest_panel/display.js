@@ -26,7 +26,7 @@ function syncNight(now){
   panelContent.hidden=sleeping;
   countdown.hidden=!night||sleeping||remain<=0;
   if(!countdown.hidden)countdown.style.setProperty("--remain",Math.min(1,remain/(config.timeout*1000))*360+"deg");
-  if(sleeping)updatePanelClock(get("sleep-clock"),now,snapshot.clock.style,snapshot.clock.size);
+  if(sleeping)updatePanelClock(get("sleep-clock"),now,config.style||snapshot.clock.style,snapshot.clock.size);
 }
 function keepAwake(){
   const now=new Date();
@@ -129,13 +129,16 @@ function confirmPanelAction(night=false) {
   const box=document.createElement("dialog"),title=document.createElement("h2"),list=document.createElement("ul");
   box.className="sensor-dialog";box.setAttribute("aria-labelledby","confirm-lights-off-title");
   title.id="confirm-lights-off-title";title.textContent=night?"Start Godnat?":"Sluk de valgte lamper?";
-  for(const name of names){const row=document.createElement("li");row.textContent=name;list.append(row);}
+  if(!night)for(const name of names){const row=document.createElement("li");row.textContent=name;list.append(row);}
   if(contactList){
     const summary=document.createElement("p");
     summary.textContent=contactList.length?"Tjek disse vinduer og døre:":"Alle valgte vinduer og døre er lukkede.";
     box.append(title,summary);
     for(const entry of contactList){
-      const row=document.createElement("li");row.textContent=entry.name+": "+(entry.state==="open"?"Åben":"Intet svar");list.append(row);
+      const row=document.createElement("li"), icon=document.createElement("span");
+      icon.className="night-contact-icon";icon.dataset.state=entry.state;icon.setAttribute("aria-hidden","true");
+      icon.textContent=entry.state==="open"?"↗":"?";
+      row.append(icon,entry.name+": "+(entry.state==="open"?"Åben":"Intet svar"));list.append(row);
     }
   }else box.append(title);
   const actions=document.createElement("div"),cancel=document.createElement("button"),confirm=document.createElement("button");
@@ -171,7 +174,7 @@ function confirmPanelAction(night=false) {
     }catch{message.textContent="Home Assistant bekræftede ikke handlingen. Kontrollér status, før du prøver igen.";}
     finally{clearTimeout(timeout);button.disabled=false;}
   };
-  actions.append(cancel,confirm);box.append(list,actions);document.body.append(box);offDialog=box;
+  actions.append(cancel,confirm);if(list.childElementCount)box.append(list);box.append(actions);document.body.append(box);offDialog=box;
   if(typeof box.showModal==="function")box.showModal();else box.setAttribute("open","");
   cancel.focus();
 }

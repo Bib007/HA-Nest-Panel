@@ -3,6 +3,16 @@ const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
 const editorSections = new Map();
+const expandedCards = new WeakSet();
+function addEditorTile(profile,tile){
+  profile.tiles.push(tile);
+  expandedCards.add(tile);
+  editSection(profile,tile.section);
+}
+function cardEditorName(tile){
+  return tile.label || (tile.kind==="lights"?"Lysoversigt":tile.kind==="openings"?"Vindues- og døroversigt":
+    tile.kind==="light_group"?"Lysgruppe":tile.kind==="panel_action"?(tile.action==="night"?"Godnat":"Sluk alt"):nameFor(tile.entity_id));
+}
 const current = ()=>profiles.find(p=>p.id===active);
 const sectionsOf = p=>p?.sections || sections;
 const chosenSection = p=>sectionsOf(p).includes(get("catalog-section").value)?get("catalog-section").value:sectionsOf(p)[0];
@@ -130,8 +140,7 @@ function catalogView() {
     add.disabled = exists || busy || p.tiles.length>=24;
     if (exists) add.textContent = "Tilføjet";
     add.onclick = ()=>{
-      p.tiles.push({entity_id:row.entity_id,section:target,label:""});
-      editSection(p,target);
+      addEditorTile(p,{entity_id:row.entity_id,section:target,label:""});
       changed(true); message(row.name+" er tilføjet under "+target+".");
     };
     li.append(text,add); return li;
@@ -359,10 +368,11 @@ function renderClockFields(p) {
   get("clock-size").value=config?.size||"normal";
   get("clock-size-field").hidden=config?.style!=="analog";
   get("clock-night-settings").hidden=!night;
+  get("clock-night-style").value=night?.style||"";
   get("clock-night-start").value=night?.start||"22:00";
   get("clock-night-end").value=night?.end||"07:00";
   get("clock-night-timeout").value=night?.timeout||15;
-  for(const id of ["clock-style","clock-size","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).disabled=!p||busy;
+  for(const id of ["clock-style","clock-size","clock-night","clock-night-style","clock-night-start","clock-night-end","clock-night-timeout"])get(id).disabled=!p||busy;
   clock();
 }
 function saveClockFields(){
@@ -376,12 +386,13 @@ function saveClockFields(){
       message("Natvisning kræver to forskellige klokkeslæt og 5–120 sekunder.");
       renderClockFields(p);return;
     }
-    p.clock={...clockConfig,night:{start,end,timeout}};
+    const nightStyle=get("clock-night-style").value;
+    p.clock={...clockConfig,night:{start,end,timeout,...(nightStyle?{style:nightStyle}:{})}};
   }else if(style==="digital")delete p.clock;
   else p.clock=clockConfig;
   renderClockFields(p);changed();
 }
-for(const id of ["clock-style","clock-size","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
+for(const id of ["clock-style","clock-size","clock-night","clock-night-style","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
 function panelActionEditor(tile,index,profile){
   const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select"), heading=document.createElement("strong");
   const label=tile.action==="night"?"Godnat":"Sluk alt";
@@ -467,7 +478,8 @@ function render() {
   get("profiles").value = active||"";
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";
   get("columns").value = String(p?.layout?.columns ?? 0); get("gap").value = p?.layout?.gap || "normal";
-  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","gap"]) get(id).disabled = !p || busy;
+  get("compact-controls").checked=p?.layout?.compact_controls===true;
+  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","gap","compact-controls"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("copy").disabled = !p || get("new").disabled;
   get("export-panel").disabled = !p || busy;
@@ -495,7 +507,26 @@ function renderEditor(p){
     return button;
   }));
   const items=(p?.tiles||[]).map((tile,index)=>({tile,index})).filter(({tile})=>tile.section===currentSection);
-  get("items").replaceChildren(...items.map(({tile,index})=>{
+  get("items").replaceChildren(...items.map(({tile,index},position)=>{
+    const card=document.createElement("details"), summary=document.createElement("summary");
+    card.className="card-settings";card.open=expandedCards.has(tile);
+    const title=document.createElement("span"), number=document.createElement("span");
+    number.className="card-settings-number";number.textContent=String(position+1);
+    title.textContent=cardEditorName(tile);summary.append(number,title);
+    card.append(summary,renderTileEditor(tile,index,p));
+    card.ontoggle=()=>{
+      if(!card.isConnected)return;
+      if(card.open)expandedCards.add(tile);else expandedCards.delete(tile);
+    };
+    card.addEventListener("input",()=>{title.textContent=cardEditorName(tile);});
+    return card;
+  }));
+  if(p&&!items.length){
+    const empty=document.createElement("p");empty.textContent="Ingen kort på fanen "+currentSection+".";
+    get("items").append(empty);
+  }
+}
+function renderTileEditor(tile,index,p){
     if (["lights","light_group","openings"].includes(tile.kind)) return lightsEditor(tile,index,p);
     if (tile.kind==="panel_action")return panelActionEditor(tile,index,p);
     const row = document.createElement("div"), heading = document.createElement("strong");
@@ -547,11 +578,6 @@ function renderEditor(p){
       selectSize(tile,heading.textContent),appearanceEditor(tile,heading.textContent),...reorder(row,p,index,heading.textContent),
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
-  }));
-  if(p&&!items.length){
-    const empty=document.createElement("p");empty.textContent="Ingen kort på fanen "+currentSection+".";
-    get("items").append(empty);
-  }
 }
 get("profiles").onchange=e=>{active=e.target.value; offFind.value=""; render();};
 const newPanelId=()=>"panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -578,7 +604,9 @@ get("theme").onchange=e=>{current().theme=e.target.value;changed();};
 function applyLayout(){
   const p=current(); if(!p)return;
   const columns=Number(get("columns").value),gap=get("gap").value;
-  if (!columns && gap==="normal")delete p.layout;else p.layout={columns,gap};
+  const compact=get("compact-controls").checked;
+  if (!columns && gap==="normal" && !compact)delete p.layout;
+  else p.layout={columns,gap,...(compact?{compact_controls:true}:{})};
   changed();
 }
 get("theme-preview-time").oninput=renderPreview;
@@ -589,14 +617,13 @@ get("add-schedule").onclick=()=>{
   const time=["07:00","21:00","12:00","18:00"].find(at=>!p.schedule.some(row=>row.at===at));
   p.schedule.push({at:time,theme:p.schedule.length?"dim":"day"});changed(true);
 };
-get("columns").onchange=applyLayout;get("gap").onchange=applyLayout;
+get("columns").onchange=get("gap").onchange=get("compact-controls").onchange=applyLayout;
 get("find").oninput=get("ha-groups-only").onchange=catalogView;
 function addLightsTile(kind) {
   const p=current();
   if (!p || busy || p.tiles.length>=24) return;
   const section=chosenSection(p);
-  p.tiles.push({kind,entity_ids:[],section,label:""});
-  editSection(p,section);
+  addEditorTile(p,{kind,entity_ids:[],section,label:""});
   changed(true);
   [...get("items").querySelectorAll(".lights-editor input[type=search]")].at(-1)?.focus();
 }
@@ -607,7 +634,7 @@ function addActionCard(action){
   const p=current();
   if(!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action===action))return;
   const section=chosenSection(p);
-  p.tiles.push({kind:"panel_action",action,label:"",section});editSection(p,section);changed(true);
+  addEditorTile(p,{kind:"panel_action",action,label:"",section});changed(true);
 }
 get("add-lights-off-card").onclick=()=>addActionCard("lights_off");
 get("add-night-card").onclick=()=>addActionCard("night");

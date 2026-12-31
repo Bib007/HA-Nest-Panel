@@ -59,6 +59,8 @@ def ha(path, data=None):
         import json
         night_file.write_text(json.dumps(data))
         return []
+    if path == "states/input_button.test":
+        return {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}}
     if path == "states/light.test":
         return {"state":light_file.read_text() if light_file.exists() else "off","attributes":light_attrs()}
     if path in ("services/homeassistant/turn_on","services/homeassistant/turn_off") and data.get("entity_id")==["light.wall","light.test","switch.test"]:
