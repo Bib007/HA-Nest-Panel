@@ -1,0 +1,17 @@
+name: Nest Panel
+version: '0.1.0'
+slug: nest_panel
+description: Lightweight bedroom dashboard
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:monitor-dashboard
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: Local display server
