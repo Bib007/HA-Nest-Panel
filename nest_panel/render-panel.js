@@ -234,6 +234,19 @@ function editLevel(tile,apply) {
   document.body.append(box);box.showModal();
 }
 
+function setPreviewDragImage(transfer, card, label) {
+  if(typeof transfer.setDragImage!=="function")return;
+  const ghost=document.createElement("div");
+  const width=Math.min(180,Math.max(1,Math.round(card.getBoundingClientRect().width)));
+  const colors=getComputedStyle(card);
+  ghost.className="preview-drag-image";ghost.textContent=label||"Kort";
+  ghost.setAttribute("aria-hidden","true");ghost.style.width=width+"px";
+  ghost.style.backgroundColor=colors.backgroundColor;ghost.style.color=colors.color;
+  document.body.append(ghost);
+  try{transfer.setDragImage(ghost,Math.round(width/2),Math.round(ghost.offsetHeight/2));}
+  finally{requestAnimationFrame(()=>ghost.remove());}
+}
+
 export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,performPanel,move}) {
   let active, shown, dragged;
   const pending = new Map();
@@ -271,6 +284,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
           if(event.target!==card){event.preventDefault();return;}
           dragged={index,payload};
           event.dataTransfer.setData("text/plain",String(index));event.dataTransfer.effectAllowed="move";
+          setPreviewDragImage(event.dataTransfer,card,tile.label);
         };
         function resetDrag(){
           dragged=undefined;

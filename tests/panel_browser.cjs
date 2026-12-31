@@ -482,7 +482,17 @@ const assert=require('node:assert/strict');
    const moved=previewTiles.nth(1);
    const movedText=await moved.innerText();
    const first=previewTiles.first();
+   await finalPreview.evaluate(()=>{
+     const original=DataTransfer.prototype.setDragImage;
+     DataTransfer.prototype.setDragImage=function(element,x,y){
+       window.previewDragImageWidth=element.getBoundingClientRect().width;
+       return original.call(this,element,x,y);
+     };
+   });
+   const movedWidth=await moved.evaluate(el=>Math.round(el.getBoundingClientRect().width));
    await moved.dragTo(first,{targetPosition:{x:12,y:12}});
+   assert.equal(await finalPreview.evaluate(()=>window.previewDragImageWidth),Math.min(180,movedWidth));
+   await finalPreview.locator('.preview-drag-image').waitFor({state:'detached'});
    await previewTiles.first().getByText(movedText.split('\n')[0]).waitFor();
    assert.notEqual(await previewTiles.first().innerText(),originalFirst);
    const groupProps=admin.locator('.lights-editor').filter({has:admin.getByLabel('Navn på lysgruppe')});

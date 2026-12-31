@@ -1,3 +1,9 @@
+# Ikke udgivet
+
+- Vælg størrelse på det analoge ur, og få lidt mere plads mellem uret og paneltitlen.
+- Indstil lysstyrken for de valgte, dæmpbare lamper i en lysgruppe uden at ændre kontakternes tilstand.
+- Flyt kort i forhåndsvisningen med en kompakt trækmarkør i stedet for det forstørrede kort.
+
 # 0.11.0-beta.11
 
 - Tilpas fanenavne og rækkefølge, tilføj samme enhed på flere faner, og giv lysoversigter en advarsel i topmenuen.
