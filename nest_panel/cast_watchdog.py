@@ -51,6 +51,8 @@ class Watch:
             return "active"
         if self.quiet.includes(now):
             return "quiet"
+        if self.outcome == "retrying" and self.recovered_after is not None and monotonic_now - self.recovered_after >= 40:
+            return "retry-failed"
         return self.outcome
 
     def can_recast(self, last_seen, monotonic_now, now):

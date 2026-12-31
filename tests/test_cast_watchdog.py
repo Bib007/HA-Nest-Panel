@@ -77,5 +77,9 @@ class CastWatchdogTest(unittest.TestCase):
             free.assert_called_once_with(self.watch.device)
             send.assert_called_once_with(self.watch.device, self.watch.address, True, self.key, self.attempt)
             self.assertEqual(server.watchdog_status("panel"),"retrying")
+            self.tick += 40
+            self.assertEqual(server.watchdog_status("panel"),"retry-failed")
+            server.watch_casts_once(self.day)
+            send.assert_called_once()
             self.screens.stop("panel")
             self.assertEqual(server.watchdog_status("panel"),"disabled")
