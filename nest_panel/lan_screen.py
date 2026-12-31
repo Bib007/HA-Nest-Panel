@@ -65,7 +65,12 @@ class ScreenHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        # DashCast's non-forced receiver embeds the display in a frame.
+        # Only the read-only HTML shell may be framed; its data still requires a screen key.
+        csp = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'"
+        if mime != "text/html":
+            csp += "; frame-ancestors 'none'"
+        self.send_header("Content-Security-Policy", csp)
         self.end_headers()
         if data:
             self.wfile.write(data)

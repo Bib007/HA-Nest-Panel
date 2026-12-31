@@ -64,8 +64,13 @@ const assert=require('node:assert/strict');
    await admin.getByText('Venter på kvittering fra skærmen.').waitFor();
    const sent = new URL(require('node:fs').readFileSync(process.env.NEST_FIXTURE_STATE + '.cast','utf8'));
    sent.hostname = '127.0.0.1';
-   await screen.goto(sent.href);
-   await screen.getByText('23.4 °C').waitFor();
+   await screen.goto('http://127.0.0.1:17843/display.html');
+   await screen.evaluate(src => {
+     const frame = document.createElement('iframe');
+     frame.src = src;
+     document.body.append(frame);
+   }, sent.href);
+   await screen.frameLocator('iframe').getByText('23.4 °C').waitFor();
    await admin.getByText('En skærm har bekræftet visningen.').waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, and cast with a simulated receiver.');
