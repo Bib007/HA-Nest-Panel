@@ -76,10 +76,10 @@ class ScreenSessions:
             if not session or not session.controls:
                 return False
             now = self.clock()
-            previous, sent_at = session.presses.get(slot, (None, float("-inf")))
-            if previous == action and now - sent_at < 0.8:
+            command = (slot, action)
+            if now - session.presses.get(command, float("-inf")) < 0.8:
                 return False
-            session.presses[slot] = (action, now)
+            session.presses[command] = now
             return True
 
     def page_opened(self, attempt):

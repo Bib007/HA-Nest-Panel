@@ -4,7 +4,7 @@ const clock = () => {get("clock").textContent = new Date().toLocaleTimeString("d
 clock(); setInterval(clock, 1000);
 
 const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction});
-let last = false, lastPayload, reload;
+let last = false, reload;
 // Reopening a renewed link may only change the fragment in the current document.
 window.addEventListener("hashchange", () => location.reload());
 const key = new URLSearchParams(location.hash.slice(1)).get("screen");
@@ -31,7 +31,6 @@ async function sendAction(slot, action) {
 function clearScreen(message) {
   render.clear();
   last = null;
-  lastPayload = undefined;
   get("title").textContent = "Nest Panel";
   get("tabs").replaceChildren();
   get("cards").replaceChildren();
@@ -52,14 +51,7 @@ if (local || (slug && /^[a-z0-9][a-z0-9-]{0,31}$/.test(slug))) {
       if (local && [403,404].includes(response.status)) {
         clearScreen("Skærmlinket er lukket eller udløbet."); repeat = false; return;
       }
-      if (!response.ok) throw new Error();
-      const raw = await response.text();
-      if (raw !== lastPayload) {
-        if (!render(JSON.parse(raw))) throw new Error();
-        lastPayload = raw;
-      } else if (!local && get("status").textContent.startsWith("Forbindelsen er afbrudt.")) {
-        render(JSON.parse(raw));
-      }
+      if (!response.ok || !render(await response.json())) throw new Error();
       last = true;
       if (local) requestAnimationFrame(() => requestAnimationFrame(() =>
         fetch("api/screen/rendered", {method:"POST", headers, cache:"no-store", redirect:"error", keepalive:true}).catch(() => {})));

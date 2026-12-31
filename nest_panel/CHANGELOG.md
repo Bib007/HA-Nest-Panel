@@ -2,7 +2,7 @@
 
 - Vis lysknapper som runde pæreikoner: neutral kontur, når lyset er slukket, og varm gul pære med stråler, når det er tændt.
 - Forklar, når et panel kun kan vises, og vis, hvor betjening slås til.
-- Håndtér tryk direkte på touchskærme, selv hvis Cast ikke omsætter trykket til et klik. Ignorér swipe og undgå dobbeltkommandoer.
+- Gør det tydeligt i indstillingerne, at direkte visning kan afhjælpe manglende touch-respons på Nest Hub. Behold status som tekst og et tydeligt trykfelt.
 
 # 0.10.0 · testkandidat
 
