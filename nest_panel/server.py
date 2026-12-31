@@ -27,6 +27,8 @@ SETTINGS = Path("/data/panel.json")
 PROFILES = Path("/data/panels.json")
 CAST_SETTINGS = Path("/data/cast-settings.json")
 OFF_LIGHTS = Path("/data/lights-off.json")
+NIGHT_SETTINGS = Path("/data/godnat.json")
+AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 HISTORY_CACHE = {}
 HISTORY_LOCK = Lock()
 PROFILE_LOCK = Lock()
@@ -86,6 +88,33 @@ def off_settings():
             and isinstance(ids, list) and len(ids) <= 48
             and all(isinstance(e, str) and e.startswith("light.") and ENTITY.fullmatch(e) for e in ids)}
 
+def night_settings():
+    settings = read_json(NIGHT_SETTINGS)
+    return {p: v for p, v in settings.items() if PANEL_ID.fullmatch(p) and isinstance(v,dict) and
+            (v == {"mode":"lights"} or (v.keys() == {"mode","automation","name"} and v.get("mode") == "automation"
+             and isinstance(v["automation"],str) and AUTOMATION.fullmatch(v["automation"])
+             and isinstance(v["name"],str) and len(v["name"]) <= 120))}
+
+def night_choices():
+    return [{"id":row["entity_id"], "name":label(row,row["entity_id"])}
+            for row in ha("states") if isinstance(row,dict) and isinstance(row.get("entity_id"),str)
+            and AUTOMATION.fullmatch(row["entity_id"])]
+
+def perform_night(panel_id, claim):
+    plan = night_settings().get(panel_id)
+    if not plan or not any(p["id"] == panel_id for p in stored_panels()):
+        return 403, 0
+    if plan["mode"] == "lights":
+        return perform_lights_off(panel_id, claim)
+    entity = plan["automation"]
+    current = ha("states/" + entity)
+    if not isinstance(current,dict) or current.get("state") != "on":
+        return 409, 0
+    if not claim():
+        return 429, 0
+    ha("services/automation/trigger", {"entity_id":entity, "skip_condition":False})
+    return 200, 1
+
 def display_for(panel_id, *, controls=False):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
     if panel is None:
@@ -95,6 +124,9 @@ def display_for(panel_id, *, controls=False):
     result = render_profile(panel, screen_label, controls=controls, current=current)
     if ids:
         result["lightsOff"] = [screen_label(current.get(e,{}), e) for e in ids]
+    plan = night_settings().get(panel_id) if controls else None
+    if plan and (ids or plan["mode"] == "automation"):
+        result["night"] = {"mode":plan["mode"],"names":result.get("lightsOff",[]) if plan["mode"]=="lights" else [plan["name"]]}
     return result
 
 def perform_lights_off(panel_id, claim):
@@ -137,7 +169,7 @@ def perform_action(panel_id, slot, action, claim):
     return 204
 
 def panel_can_control(panel):
-    return bool(off_settings().get(panel["id"])) or any(t.get("kind") in ("toggle", "press") for t in panel["tiles"])
+    return bool(off_settings().get(panel["id"])) or night_settings().get(panel["id"],{}).get("mode") == "automation" or any(t.get("kind") in ("toggle", "press") for t in panel["tiles"])
 
 def graphs_for(panel):
     ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))
@@ -271,7 +303,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
             if path == "/api/lan/status":
-                return self.reply(200, {"enabled": lan_enabled(), **read_json(CAST_SETTINGS), "offLights": off_settings()})
+                return self.reply(200, {"enabled": lan_enabled(), **read_json(CAST_SETTINGS), "offLights": off_settings(), "nightPlans": {p:{**v} for p,v in night_settings().items()}})
+            if path == "/api/lan/night-options":
+                return self.reply(200, {"automations": night_choices()})
             if path == "/api/lan/devices":
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
@@ -313,7 +347,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off", "/api/lan/night"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
@@ -331,6 +365,36 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Invalid preview")
                 panel = clean_panels([data["panel"]], ENTITY)[0]
                 return self.reply(200, render_profile(panel, label))
+            if self.path == "/api/lan/night":
+                if data.keys() != {"panel","mode","automation"} or not isinstance(data["panel"],str) or not PANEL_ID.fullmatch(data["panel"]):
+                    raise ValueError("Invalid night plan")
+                panel = data["panel"]
+                mode = data["mode"]
+                if mode not in ("off","lights","automation"):
+                    raise ValueError("Invalid night mode")
+                selected = {"mode":mode} if mode != "off" else None
+                if mode == "automation":
+                    entity = data["automation"]
+                    if not isinstance(entity,str) or not AUTOMATION.fullmatch(entity):
+                        raise ValueError("Invalid automation")
+                    option = next((item for item in night_choices() if item["id"] == entity),None)
+                    if option is None:
+                        return self.reply(404, {"error":"Automation not found"})
+                    selected = {"mode":mode,"automation":entity,"name":option["name"]}
+                with PROFILE_LOCK:
+                    if not any(p["id"] == panel for p in stored_panels()):
+                        return self.reply(404, {"error":"Panel not found"})
+                    if mode == "lights" and not off_settings().get(panel):
+                        return self.reply(409, {"error":"No lights selected"})
+                    settings = night_settings()
+                    if settings.get(panel) != selected:
+                        if selected:
+                            settings[panel] = selected
+                        else:
+                            settings.pop(panel,None)
+                        persist_json(NIGHT_SETTINGS,settings)
+                        SCREENS.stop(panel)
+                return self.reply(200, {"plan":selected})
             if self.path == "/api/lan/lights-off":
                 if data.keys() != {"panel","lights"} or not isinstance(data["panel"], str) or not PANEL_ID.fullmatch(data["panel"]):
                     raise ValueError("Invalid light list")
@@ -464,6 +528,6 @@ if __name__ == "__main__":
         screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
         screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
         screen.perform_action, screen.read_toggle = perform_action, read_toggle
-        screen.perform_lights_off = perform_lights_off
+        screen.perform_lights_off, screen.perform_night = perform_lights_off, perform_night
         Thread(target=screen.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()

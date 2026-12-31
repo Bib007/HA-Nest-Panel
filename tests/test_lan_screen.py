@@ -15,10 +15,11 @@ class LanScreenTest(Base):
         sessions = server.ScreenSessions(clock=lambda: now[0])
         self.enterContext(patch.object(server, "SCREENS", sessions))
         self.enterContext(patch.object(server, "OFF_LIGHTS", server.OPTIONS.with_name("lights-off.json")))
+        self.enterContext(patch.object(server, "NIGHT_SETTINGS", server.OPTIONS.with_name("godnat.json")))
         screen.sessions, screen.payload, screen.root = sessions, server.display_for, server.ROOT
         screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
         screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
-        screen.perform_lights_off = server.perform_lights_off
+        screen.perform_lights_off, screen.perform_night = server.perform_lights_off, server.perform_night
         worker = threading.Thread(target=screen.serve_forever)
         worker.start()
         self.addCleanup(worker.join)
@@ -212,6 +213,36 @@ class LanScreenTest(Base):
         self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True})[0],200)
         self.ha.assert_called_once_with("services/light/turn_off",{"entity_id":["light.bedroom"]})
         self.assertEqual(configure([]),200)
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True})[0],403)
+
+    def test_night_action_only_runs_the_saved_automation_with_conditions(self):
+        port, _now = self.start_fixture()
+        server.OPTIONS.write_text('{"lan_display": true}')
+        self.ha.return_value.append({"entity_id":"automation.test_night","state":"on","attributes":{"friendly_name":"Testnat"}})
+        cfg = json.loads(self.call("GET", "/api/panels")[1])
+        headers = {"X-Panel-CSRF": cfg["csrf"]}
+        panel = {"id":"p","name":"Panel","theme":"warm","tiles":[]}
+        self.assertEqual(self.call("POST", "/api/panels", {"panels":[panel],"revision":cfg["revision"]}, headers)[0],200)
+        configure = lambda mode,entity: self.call("POST","/api/lan/night",{"panel":"p","mode":mode,"automation":entity},headers)[0]
+        self.assertEqual(configure("automation","light.bad"),400)
+        self.assertEqual(configure("lights",""),409)
+        self.assertEqual(configure("automation","automation.test_night"),200)
+        start = lambda yes: json.loads(self.call("POST","/api/lan",{"panel":"p","action":"start","controls":yes},headers)[1])["key"]
+        readonly = start(False)
+        endpoint = "/api/screen/night"
+        self.assertEqual(self.lan_request(port,endpoint,readonly,"POST",{"confirm":True})[0],403)
+        self.assertNotIn("night",json.loads(self.lan_request(port,"/api/screen",readonly)[1]))
+        allowed = start(True)
+        self.assertEqual(json.loads(self.lan_request(port,"/api/screen",allowed)[1])["night"],{"mode":"automation","names":["Testnat"]})
+        self.ha.reset_mock()
+        rows = self.ha.return_value
+        self.ha.side_effect = lambda path,data=None: {"state":"on"} if path == "states/automation.test_night" else rows
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":False})[0],400)
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True,"automation":"automation.other"})[0],400)
+        self.ha.assert_not_called()
+        self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True})[0],200)
+        self.ha.assert_any_call("services/automation/trigger",{"entity_id":"automation.test_night","skip_condition":False})
+        self.assertEqual(configure("off",""),200)
         self.assertEqual(self.lan_request(port,endpoint,allowed,"POST",{"confirm":True})[0],403)
 
 # Reuse the fixture, but do not run the inherited suite a second time.

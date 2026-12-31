@@ -10,6 +10,7 @@ server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
 cast_file = Path(str(state_file) + ".cast")
 off_file = Path(str(state_file) + ".off")
+night_file = Path(str(state_file) + ".night")
 light_file = Path(str(state_file) + ".light")
 button_file = Path(str(state_file) + ".button")
 def ha(path, data=None):
@@ -24,6 +25,12 @@ def ha(path, data=None):
     if path == "services/dash_cast/load_url":
         assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
         cast_file.write_text(data["url"])
+        return []
+    if path == "states/automation.test_night":
+        return {"state":"on"}
+    if path == "services/automation/trigger":
+        import json
+        night_file.write_text(json.dumps(data))
         return []
     if path == "states/light.test":
         return {"state":light_file.read_text() if light_file.exists() else "off"}
@@ -43,6 +50,7 @@ def ha(path, data=None):
     return [{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
             {"entity_id":"media_player.test_spare","state":"idle","attributes":{"friendly_name":"Anden skærm"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
+            {"entity_id":"automation.test_night","state":"on","attributes":{"friendly_name":"Fiktiv godnat"}},
             {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":{"friendly_name":"Testlampe"}},
             {"entity_id":"switch.test","state":"off","attributes":{"friendly_name":"Testkontakt"}},
             {"entity_id":"light.wall","state":"on","attributes":{"friendly_name":"Stue væg"}},
@@ -56,10 +64,11 @@ with TemporaryDirectory() as root:
     server.PROFILES = Path(root) / "panels.json"
     server.CAST_SETTINGS = Path(root) / "cast-settings.json"
     server.OFF_LIGHTS = Path(root) / "lights-off.json"
+    server.NIGHT_SETTINGS = Path(root) / "godnat.json"
     screen = server.ThreadingHTTPServer(("127.0.0.1", 17844), server.ScreenHandler)
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
     screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
-    screen.perform_lights_off = server.perform_lights_off
+    screen.perform_lights_off, screen.perform_night = server.perform_lights_off, server.perform_night
     threading.Thread(target=screen.serve_forever, daemon=True).start()
     server.ThreadingHTTPServer(("127.0.0.1", 17843), server.Handler).serve_forever()

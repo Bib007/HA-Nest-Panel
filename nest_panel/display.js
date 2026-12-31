@@ -56,43 +56,48 @@ async function sendAction(slot, action) {
   }
 }
 let offDialog;
-const lightsOff = get("lights-off");
-function updateOffButton() {
-  const lamps=snapshot?.lightsOff;
-  lightsOff.hidden=!(local && Array.isArray(lamps) && lamps.length>0 && lamps.length<=48 &&
-    lamps.every(name=>typeof name==="string" && name.length<=120));
+const lightsOff = get("lights-off"), nightAction=get("night-action");
+const validNames=names=>Array.isArray(names)&&names.length>0&&names.length<=48&&names.every(name=>typeof name==="string"&&name.length<=120);
+function updateOffButton(){
+  lightsOff.hidden=!(local&&validNames(snapshot?.lightsOff));
+  nightAction.hidden=!(local&&["lights","automation"].includes(snapshot?.night?.mode)&&validNames(snapshot?.night?.names));
 }
-lightsOff.onclick=()=>{
-  if(lightsOff.hidden||offDialog)return;
+function confirmPanelAction(night=false) {
+  const button=night?nightAction:lightsOff;
+  if(button.hidden||offDialog)return;
+  const mode=night?snapshot.night.mode:"lights", names=night?snapshot.night.names:snapshot.lightsOff;
   const box=document.createElement("dialog"),title=document.createElement("h2"),list=document.createElement("ul");
   box.className="sensor-dialog";box.setAttribute("aria-labelledby","confirm-lights-off-title");
-  title.id="confirm-lights-off-title";title.textContent="Sluk de valgte lamper?";
-  for(const name of snapshot.lightsOff){const row=document.createElement("li");row.textContent=name;list.append(row);}
+  title.id="confirm-lights-off-title";title.textContent=night?"Start Godnat?":"Sluk de valgte lamper?";
+  for(const name of names){const row=document.createElement("li");row.textContent=name;list.append(row);}
   const actions=document.createElement("div"),cancel=document.createElement("button"),confirm=document.createElement("button");
-  actions.className="bar";cancel.textContent="Annullér";confirm.textContent="Bekræft: Sluk valgte lys";
-  const cleanup=()=>{box.remove();offDialog=null;if(!lightsOff.hidden)lightsOff.focus();};
+  actions.className="bar";cancel.textContent="Annullér";confirm.textContent=night?"Bekræft: Godnat":"Bekræft: Sluk valgte lys";
+  const cleanup=()=>{box.remove();offDialog=null;if(!button.hidden)button.focus();};
   const close=()=>typeof box.close==="function"?box.close():cleanup();
   box.addEventListener("close",cleanup,{once:true});cancel.onclick=close;
   confirm.onclick=async()=>{
     if(confirm.disabled)return;
-    confirm.disabled=true;cancel.disabled=true;close();lightsOff.disabled=true;
+    confirm.disabled=true;cancel.disabled=true;close();button.disabled=true;
     const message=get("action-status");
-    message.textContent="Sender sluk til de valgte lamper…";
+    message.textContent=night?"Sender Godnat…":"Sender sluk til de valgte lamper…";
     const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),6000);
     try{
-      const response=await fetch("api/screen/lights-off",{method:"POST",cache:"no-store",redirect:"error",signal:abort.signal,
+      const response=await fetch(night?"api/screen/night":"api/screen/lights-off",{method:"POST",cache:"no-store",redirect:"error",signal:abort.signal,
         headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({confirm:true})});
       if(!response.ok)throw new Error();
       const {count}=await response.json();
-      message.textContent=count===1?"Sluk sendt til 1 lampe.":"Sluk sendt til "+count+" lamper.";
+      message.textContent=mode==="automation"?"Godnat er sendt til Home Assistant.":
+        count===1?"Sluk sendt til 1 lampe.":"Sluk sendt til "+count+" lamper.";
       await reload?.();
-    }catch{message.textContent="Kunne ikke bekræfte sluk. Kontrollér lamperne, før du prøver igen.";}
-    finally{clearTimeout(timeout);lightsOff.disabled=false;}
+    }catch{message.textContent="Home Assistant bekræftede ikke handlingen. Kontrollér status, før du prøver igen.";}
+    finally{clearTimeout(timeout);button.disabled=false;}
   };
   actions.append(cancel,confirm);box.append(title,list,actions);document.body.append(box);offDialog=box;
   if(typeof box.showModal==="function")box.showModal();else box.setAttribute("open","");
   cancel.focus();
-};
+}
+lightsOff.onclick=()=>confirmPanelAction();
+nightAction.onclick=()=>confirmPanelAction(true);
 function clearScreen(message) {
   render.clear();
   last = null;

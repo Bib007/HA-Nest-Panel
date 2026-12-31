@@ -3,7 +3,7 @@ const address = get("lan-address"), direct = get("direct-mode"), device = get("c
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
 let csrf, enabled = false, busy = false, watch, savedPanels = [], screensLoaded = false;
-let offSaved = {}, offDraft = [], offCatalog = [], offBusy = false;
+let offSaved = {}, offDraft = [], offCatalog = [], offBusy = false, nightPlans = {}, nightBusy = false;
 const allow = get("allow-controls"), allowLink = get("allow-link-controls");
 const readPreference = key => { try {return localStorage.getItem("nest-panel:"+key);} catch {return null;} };
 const writePreference = (key,value) => {
@@ -45,7 +45,7 @@ function controls() {
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
-  const hasControls = !!offSaved[panels.value]?.length || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
+  const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   allowLink.disabled = busy || !hasControls;
@@ -94,7 +94,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {allowLink.checked=false;restoreScreenChoice();clear();resetLights();controls();};
+panels.onchange = () => {allowLink.checked=false;restoreScreenChoice();clear();resetLights();resetNight();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -204,20 +204,61 @@ get("save-lights-off").onclick=async()=>{
     if(panels.value===panel){
       offDraft=[...result.lights];clear();restoreScreenChoice();
       get("off-status").textContent="Gemt. Start Cast igen for at bruge det nye valg.";
+      nightUI();
     }
   }catch{if(panels.value===panel)get("off-status").textContent="Kunne ikke gemme valget.";}
   finally{offBusy=false;renderLights();controls();}
 };
+const nightMode=get("night-mode"), nightAutomation=get("night-automation"), nightStatus=get("night-status");
+function nightUI(){
+  get("night-picker").hidden=nightMode.value!=="automation";
+  get("save-night").disabled=!panels.value || nightBusy || (nightMode.value==="automation"&&!nightAutomation.value) ||
+    (nightMode.value==="lights"&&!offSaved[panels.value]?.length);
+  if(nightMode.value==="lights"&&!offSaved[panels.value]?.length)nightStatus.textContent="Vælg lamper under Sluk alt først.";
+}
+function resetNight(){
+  const plan=nightPlans[panels.value];
+  nightMode.value=plan?.mode||"off";
+  nightAutomation.replaceChildren(new Option("Vælg automation",""));
+  if(plan?.automation){nightAutomation.append(new Option(plan.name,plan.automation));nightAutomation.value=plan.automation;}
+  nightStatus.textContent="";
+  nightUI();
+}
+nightMode.onchange=()=>{nightStatus.textContent="";nightUI();};
+nightAutomation.onchange=nightUI;
+get("find-automations").onclick=async()=>{
+  const panel=panels.value, previous=nightAutomation.value, button=get("find-automations");
+  button.disabled=true;
+  try{
+    const options=(await api("api/lan/night-options")).automations;
+    if(panel!==panels.value)return;
+    nightAutomation.replaceChildren(new Option("Vælg automation",""),...options.map(a=>new Option(a.name,a.id)));
+    if(options.some(a=>a.id===previous))nightAutomation.value=previous;
+    nightStatus.textContent=options.length?"":"Ingen automationer fundet.";
+  }catch{if(panel===panels.value)nightStatus.textContent="Kunne ikke hente automationerne.";}
+  finally{button.disabled=false;nightUI();}
+};
+get("save-night").onclick=async()=>{
+  if(nightBusy)return;
+  const panel=panels.value;
+  nightBusy=true;nightUI();
+  try{
+    const result=await api("api/lan/night",{panel,mode:nightMode.value,automation:nightAutomation.value});
+    nightPlans[panel]=result.plan;
+    if(panel===panels.value){clear();restoreScreenChoice();nightStatus.textContent="Godnat er gemt. Start Cast igen.";}
+  }catch{if(panel===panels.value)nightStatus.textContent="Kunne ikke gemme Godnat.";}
+  finally{nightBusy=false;nightUI();controls();}
+};
 try {
   const [settings,saved,entities] = await Promise.all([api("api/lan/status"),api("api/panels"),api("api/entities")]);
-  offSaved=settings.offLights||{}; offCatalog=entities.entities.filter(row=>row.entity_id.startsWith("light."));
+  offSaved=settings.offLights||{}; nightPlans=settings.nightPlans||{}; offCatalog=entities.entities.filter(row=>row.entity_id.startsWith("light."));
   enabled = settings.enabled; csrf = saved.csrf; savedPanels = saved.panels;
   address.value = settings.address || ""; direct.checked = settings.force === true;
   panels.replaceChildren(...saved.panels.map(p=>new Option(p.name,p.id)));
   const selected = new URLSearchParams(location.search).get("panel");
   if (saved.panels.some(p=>p.id===selected)) panels.value = selected;
-  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = get("lights-off-settings").hidden = !enabled;
+  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = get("lights-off-settings").hidden = get("night-settings").hidden = !enabled;
   if (!enabled) get("lan-help").textContent = "Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.";
   else if (!panels.value) status.textContent = "Gem et panel i panelbyggeren først.";
-  resetLights();controls();
+  resetLights();resetNight();controls();
 } catch {status.textContent = "Kunne ikke hente indstillingerne.";}

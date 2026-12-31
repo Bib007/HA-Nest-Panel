@@ -261,6 +261,27 @@ const assert=require('node:assert/strict');
    await confirmation.getByRole('button',{name:'Bekræft: Sluk valgte lys'}).click();
    await screen.getByText('Sluk sendt til 1 lampe.').waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.off','utf8')),['light.wall']);
+   await admin.getByLabel('Når du trykker Godnat').selectOption('automation');
+   await admin.getByRole('button',{name:'Find automationer'}).click();
+   await admin.getByLabel('Godnat-automation').selectOption({label:'Fiktiv godnat'});
+   await admin.getByRole('button',{name:'Gem Godnat'}).click();
+   await admin.getByText('Godnat er gemt. Start Cast igen.').waitFor();
+   await admin.getByLabel('Tillad betjening via skærmlink').check();
+   await admin.getByRole('button',{name:'Opret skærmlink'}).click();
+   await admin.getByLabel('Skærmlink til DashCast').waitFor();
+   const nightURL=new URL(await admin.getByLabel('Skærmlink til DashCast').inputValue());
+   nightURL.hostname='127.0.0.1';
+   await screen.goto(nightURL.href);
+   await screen.getByRole('button',{name:'Godnat',exact:true}).click();
+   const nightDialog=screen.getByRole('dialog',{name:'Start Godnat?'});
+   await nightDialog.getByText('Fiktiv godnat').waitFor();
+   await nightDialog.getByRole('button',{name:'Annullér'}).click();
+   assert.equal(fs.existsSync(process.env.NEST_FIXTURE_STATE+'.night'),false);
+   await screen.getByRole('button',{name:'Godnat',exact:true}).click();
+   await nightDialog.getByRole('button',{name:'Bekræft: Godnat'}).click();
+   await screen.getByText('Godnat er sendt til Home Assistant.').waitFor();
+   assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.night','utf8')),
+     {entity_id:'automation.test_night',skip_condition:false});
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}
