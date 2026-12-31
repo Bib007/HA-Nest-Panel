@@ -108,6 +108,8 @@ def display_payload(profile, current, label, history=None, *, controls=False):
             item["graph"] = (history or {}).get(tile["entity_id"], [])
         if tile.get("kind") in ("toggle", "press"):
             item["control"] = tile["kind"]
+            if tile["kind"] == "toggle" and tile["entity_id"].startswith("light."):
+                item["icon"] = "bulb"
             if controls:
                 item["slot"] = slot
         tiles.append(item)

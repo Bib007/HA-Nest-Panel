@@ -138,6 +138,8 @@ class ScreenHandler(BaseHTTPRequestHandler):
                 except ValueError:
                     return self.send_data(400)
             return self.send_data(200, (self.server.root / url.path[1:]).read_bytes(), self.assets[url.path])
+        if url.path == "/api/screen/state":
+            return self.toggle_state(url.query)
         if self.path != "/api/screen":
             return self.send_data(404)
         key = self.headers.get("X-Nest-Screen", "")
@@ -156,6 +158,24 @@ class ScreenHandler(BaseHTTPRequestHandler):
                 return self.send_data(404)
             self.server.sessions.match(key, data=True)
             return self.send_data(200, json.dumps(payload).encode())
+
+    def toggle_state(self, query):
+        match = re.fullmatch(r"slot=([0-9]|1[0-9]|2[0-3])", query)
+        if not match:
+            return self.send_data(400)
+        key = self.headers.get("X-Nest-Screen", "")
+        with self.server.profile_lock:
+            panel = self.server.sessions.match(key)
+            if not panel or not self.server.sessions.can_control(key):
+                return self.send_data(403)
+        try:
+            state = self.server.read_toggle(panel, int(match[1]))
+        except (OSError, ValueError, RuntimeError, KeyError):
+            return self.send_data(503)
+        with self.server.profile_lock:
+            if state is None or self.server.sessions.match(key) != panel or not self.server.sessions.can_control(key):
+                return self.send_data(403)
+            return self.send_data(200,json.dumps({"value":state}).encode())
 
     def do_POST(self):
         if not self.allowed():

@@ -7,10 +7,10 @@
 3. Vælg et gemt panel. **Opret skærmlink → Åbn panelet i ny fane** tester det faktiske panel via det lokale link.
 4. Til Nest Hub: Tryk **Find skærme**. Skærmvalget åbner først, når mindst én ledig skærm er indlæst. Vælg en ledig skærm, og tryk **Cast panel**. Brug [Home Assistants Google Cast-integration](https://www.home-assistant.io/integrations/cast/) og [DashCast](https://github.com/AlexxIT/DashCast). Du skal ikke registrere en modtager hos Google.
 
-## Hvis Nest Hub kun viser DashCast-logoet
+## Hvis Nest Hub kun viser DashCast-logoet eller ikke reagerer på tryk
 
 - Hvis skærmporten eller det lokale link heller ikke åbner på din telefon, er det ikke bekræftet, at skærmen kan nå appen. Brug et betroet lokalnet og den samme korrekte adresse.
-- Hvis det lokale panel åbner i browseren, så afslut den gamle DashCast-session. Under **Indstillinger** kan du vælge **Åbn siden direkte på skærmen**. Det bruger DashCasts alternative visning i stedet for den normale indlejring. Vælg så den ledige skærm igen. Appen forsøger aldrig automatisk at tage skærmen tilbage.
+- Hvis det lokale panel åbner i browseren, så afslut den gamle DashCast-session. Under **Indstillinger** kan du vælge **Åbn siden direkte på skærmen**. Det bruger DashCasts alternative visning i stedet for den normale indlejring. Brug også direkte visning, hvis panelet vises, men lysknappen ikke reagerer på touch. Vælg så den ledige skærm igen. Appen forsøger aldrig automatisk at tage skærmen tilbage.
 - Et pling er kun tegn på, at modtageren startede. Status i indstillingerne skelner mellem modtaget skærmside, hentede paneldata og bekræftet visning.
 
 Når panelet vises, kan du lukke byggeren. **Luk skærmlink** tilbagekalder adgangen og rydder panelet ved næste opdatering; stop selve Cast-sessionen i Google Home. Linket udløber efter 24 timer og ved genstart, sletning eller ændring af panelet. Et nyt link til samme panel erstatter det gamle.

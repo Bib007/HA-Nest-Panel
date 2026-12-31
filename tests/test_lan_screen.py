@@ -16,7 +16,7 @@ class LanScreenTest(Base):
         self.enterContext(patch.object(server, "SCREENS", sessions))
         screen.sessions, screen.payload, screen.root = sessions, server.display_for, server.ROOT
         screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
-        screen.perform_action = server.perform_action
+        screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
         worker = threading.Thread(target=screen.serve_forever)
         worker.start()
         self.addCleanup(worker.join)
@@ -160,6 +160,14 @@ class LanScreenTest(Base):
         self.assertNotIn("slot",projection["tiles"][1])
         self.assertEqual(projection["tiles"][2]["slot"],2)
         self.assertNotIn("light.bedroom",json.dumps(projection))
+        self.assertEqual(self.lan_request(port,"/api/screen/state?slot=0",read_key)[0],403)
+        self.assertEqual(self.lan_request(port,"/api/screen/state?slot=1",key)[0],403)
+        self.assertEqual(self.lan_request(port,"/api/screen/state?slot=2",key)[0],403)
+        self.assertEqual(self.lan_request(port,"/api/screen/state?slot=0&entity=light.any",key)[0],400)
+        with patch.object(server,"ha",return_value={"state":"on","entity_id":"light.bedroom"}) as state_read:
+            state, body = self.lan_request(port,"/api/screen/state?slot=0",key)
+            self.assertEqual((state,json.loads(body)),(200,{"value":"on"}))
+            state_read.assert_called_once_with("states/light.bedroom")
         self.ha.reset_mock()
         self.assertEqual(action(key,1,"turn_on"),403)
         self.assertEqual(action(key,2,"turn_on"),403)

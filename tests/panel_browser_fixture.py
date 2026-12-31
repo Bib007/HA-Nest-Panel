@@ -24,6 +24,8 @@ def ha(path, data=None):
         assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
         cast_file.write_text(data["url"])
         return []
+    if path == "states/light.test":
+        return {"state":light_file.read_text() if light_file.exists() else "off"}
     if path in ("services/light/turn_on","services/light/turn_off"):
         assert data == {"entity_id":"light.test"}
         light_file.write_text("on" if path.endswith("turn_on") else "off")
@@ -49,6 +51,6 @@ with TemporaryDirectory() as root:
     screen = server.ThreadingHTTPServer(("127.0.0.1", 17844), server.ScreenHandler)
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
-    screen.perform_action = server.perform_action
+    screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
     threading.Thread(target=screen.serve_forever, daemon=True).start()
     server.ThreadingHTTPServer(("127.0.0.1", 17843), server.Handler).serve_forever()
