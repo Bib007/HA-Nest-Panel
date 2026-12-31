@@ -23,11 +23,9 @@
 <div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
 <p id="cast-help" role="status"></p></div>
 <p id="lan-status" role="status"></p></section>
-<section class="box" id="lights-off-settings" hidden><h2>3. Sluk alt på dette panel</h2><p>Vælg de lamper, knappen må slukke. Skærmen spørger om bekræftelse først. Gemte ændringer lukker det tidligere skærmlink, så du skal starte Cast igen.</p>
-<label for="off-find">Søg efter lamper til Sluk alt</label><input id="off-find" type="search" placeholder="F.eks. stue"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
-<div class="bar"><button id="save-lights-off" type="button" disabled>Gem valg for Sluk alt</button></div><p id="off-status" role="status"></p></section><section class="box" id="night-settings" hidden><h2>4. Godnat på dette panel</h2>
+<section class="box" id="night-settings" hidden><h2>3. Godnat på dette panel</h2>
 <p>Vælg en enkel handling, eller brug en eksisterende Home Assistant-automation. Dens betingelser bliver stadig kontrolleret.</p>
-<label for="night-mode">Når du trykker Godnat</label><select id="night-mode"><option value="off">Ingen Godnat-knap</option><option value="lights">Sluk lamperne valgt under Sluk alt</option><option value="automation">Kør en eksisterende automation</option></select>
+<label for="night-mode">Når du trykker Godnat</label><select id="night-mode"><option value="off">Ingen Godnat-knap</option><option value="lights">Sluk lamperne valgt i panelbyggeren</option><option value="automation">Kør en eksisterende automation</option></select>
 <div id="night-picker" hidden><label for="night-automation">Godnat-automation</label><select id="night-automation"></select><button id="find-automations" type="button">Find automationer</button></div>
 <button id="save-night" type="button">Gem Godnat</button><p id="night-status" role="status"></p></section>
 <details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>

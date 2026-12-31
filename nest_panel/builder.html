@@ -20,5 +20,8 @@
 <div><h2>2. Tilpas felter og faner</h2><p>Træk i håndtaget for at flytte et kort, eller brug pilene inden for samme fane.</p><div id="items"></div></div>
 <div class="bar"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
 <p id="status" role="status">Indlæser…</p>
+<fieldset id="lights-off-settings"><legend>Sluk alt</legend><p>Vælg de lamper, knappen skal slukke på dette panel. Uden valgte lamper vises knappen ikke. Skærmen beder altid om bekræftelse.</p><p id="off-help"></p>
+<label for="off-find">Søg efter lamper til Sluk alt</label><input id="off-find" type="search" placeholder="F.eks. stue"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
+<div class="bar"><button id="save-lights-off" type="button" disabled>Gem valg for Sluk alt</button></div><p id="off-status" role="status"></p></fieldset>
 </section><section class="preview" id="preview" aria-label="Forhåndsvisning"><div class="preview-bar"><strong>Forhåndsvisning</strong><small>Samme visning som på skærmen</small></div><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></section></div>
 </main><script type="module" src="builder.js"></script></html>

@@ -12,4 +12,6 @@ Eksisterende paneler og entiteter ændres ikke ved indlæsning. Nest Panel ændr
 
 ## Godnat
 
+Vælg lamper under **Panelbygger → Sluk alt**, og tryk **Gem valg for Sluk alt**. Fjern alle valgte lamper for at fjerne knappen. Start Cast igen efter en ændring.
+
 Vælg i Indstillinger, om **Godnat** slukker lamperne fra Sluk alt eller bruger én eksisterende Home Assistant-automation. Skærmen beder om bekræftelse. Aktive automationer kører kun, hvis deres betingelser er opfyldt.

@@ -1,3 +1,7 @@
+# 0.11.0-beta.4
+
+- Flyt Sluk alt til panelbyggeren. Gem lampevalget for hvert panel; tidligere valg og bekræftelsen på skærmen bevares.
+
 # 0.11.0-beta.3
 
 - Tilføj Godnat med bekræftelse: sluk de valgte lys, eller brug en eksisterende automation uden at springe dens betingelser over.

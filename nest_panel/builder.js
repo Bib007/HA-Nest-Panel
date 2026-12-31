@@ -16,6 +16,55 @@ async function api(path, body) {
   if (!response.ok) throw new Error();
   return response.json();
 }
+let offSaved = {}, offReady = false, offBusy = false;
+const offDrafts = new Map(), offFeedback = new Map(), offFind = get("off-find");
+function renderLightsOff() {
+  const panel = active, enabled = saved.has(panel) && offReady, draft = offDrafts.get(panel) || offSaved[panel] || [];
+  const locked = !enabled || busy || offBusy;
+  get("off-help").textContent = !offReady ? "Lampevalget er ikke indlæst." :
+    !enabled ? "Gem panelet først for at vælge lamper." : "";
+  get("off-status").textContent = offFeedback.get(panel) || "";
+  offFind.disabled = locked;
+  get("off-count").textContent = enabled ? draft.length+" valgt" : "";
+  get("save-lights-off").disabled = locked || JSON.stringify(draft) === JSON.stringify(offSaved[panel] || []);
+  function update(ids) {
+    offDrafts.set(panel,ids);
+    offFeedback.delete(panel);
+    renderLightsOff();
+  }
+  get("off-picked").replaceChildren(...(enabled ? draft : []).map(id=>{
+    const button=document.createElement("button");
+    button.type="button"; button.textContent=nameFor(id)+" ×";
+    button.disabled=locked; button.onclick=()=>update(draft.filter(e=>e!==id));
+    return button;
+  }));
+  const terms=words(offFind.value.trim()).split(/\s+/).filter(Boolean);
+  get("off-options").replaceChildren(...(enabled ? catalog : []).filter(row=>
+    row.entity_id.startsWith("light.") && terms.every(term=>words(row.name+" "+row.entity_id).includes(term))).slice(0,30).map(row=>{
+    const label=document.createElement("label"), input=document.createElement("input");
+    input.type="checkbox"; input.value=row.entity_id; input.checked=draft.includes(row.entity_id);
+    input.disabled=locked || !input.checked && draft.length>=48;
+    input.onchange=()=>{
+      update(input.checked ? [...draft,row.entity_id] : draft.filter(e=>e!==row.entity_id));
+      [...get("off-options").querySelectorAll("input")].find(el=>el.value===row.entity_id)?.focus();
+    };
+    label.append(row.name,input); return label;
+  }));
+}
+offFind.oninput=renderLightsOff;
+get("save-lights-off").onclick=async()=>{
+  const panel=active, lights=offDrafts.get(panel);
+  if (!offReady || !saved.has(panel) || !lights || busy || offBusy) return;
+  offBusy=true; renderLightsOff();
+  try {
+    const result=await api("api/lan/lights-off",{panel,lights});
+    offSaved[panel]=result.lights;
+    offDrafts.delete(panel);
+    offFeedback.set(panel,"Gemt. Start Cast igen for at bruge det nye valg.");
+  } catch {offFeedback.set(panel,"Kunne ikke gemme valget.");}
+  finally {offBusy=false;renderLightsOff();}
+};
+
 function renderPreview() {
   const p = current(), request = ++previewRequest;
   clearTimeout(timer);
@@ -252,9 +301,9 @@ function render() {
       button("Fjern","Fjern",()=>{p.tiles.splice(index,1);changed(true);}));
     return row;
   }));
-  scheduleView(p); catalogView(); renderPreview();
+  scheduleView(p); catalogView(); renderLightsOff(); renderPreview();
 }
-get("profiles").onchange=e=>{active=e.target.value; render();};
+get("profiles").onchange=e=>{active=e.target.value; offFind.value=""; render();};
 get("new").onclick=()=>{
   const id="panel-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("");
   profiles.push({id,name:"Nyt panel",theme:"warm",tiles:[]}); active=id; changed(true);get("name").focus();get("name").select();
@@ -300,7 +349,8 @@ get("save").onclick=async()=>{
 };
 render();
 try {
-  const [settings, entities]=await Promise.all([api("api/panels"),api("api/entities")]);
+  const [settings, entities, lan]=await Promise.all([api("api/panels"),api("api/entities"),api("api/lan/status").catch(()=>null)]);
+  offReady=!!lan; offSaved=lan?.offLights || {};
   token=settings.csrf;revision=settings.revision;profiles=settings.panels;catalog=entities.entities;
   saved=new Set(profiles.map(p=>p.id));active=profiles[0]?.id;render();message(profiles.length?"":"Tryk Nyt panel for at komme i gang.");
 } catch {message("Forbindelsen til Home Assistant kunne ikke oprettes.");}
