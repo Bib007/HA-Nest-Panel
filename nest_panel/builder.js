@@ -25,7 +25,7 @@ function fitPreview(){
 }
 new ResizeObserver(fitPreview).observe(previewViewport);
 fitPreview();
-const clock = ()=>updatePanelClock(get("preview-clock"),new Date(),current()?.clock?.style||"digital");
+const clock = ()=>updatePanelClock(get("preview-clock"),new Date(),current()?.clock?.style||"digital",current()?.clock?.size);
 clock(); setInterval(clock,1000);
 async function api(path, body) {
   const response = await fetch(path,body ? {method:"POST",cache:"no-store",
@@ -344,28 +344,32 @@ get("add-section").onclick=()=>{
 function renderClockFields(p) {
   const config=p?.clock, night=config?.night;
   get("clock-style").value=config?.style||"digital";get("clock-night").checked=!!night;
+  get("clock-size").value=config?.size||"normal";
+  get("clock-size-field").hidden=config?.style!=="analog";
   get("clock-night-settings").hidden=!night;
   get("clock-night-start").value=night?.start||"22:00";
   get("clock-night-end").value=night?.end||"07:00";
   get("clock-night-timeout").value=night?.timeout||15;
-  for(const id of ["clock-style","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).disabled=!p||busy;
+  for(const id of ["clock-style","clock-size","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).disabled=!p||busy;
   clock();
 }
 function saveClockFields(){
   const p=current();if(!p||busy)return;
   const style=get("clock-style").value;
+  const size=get("clock-size").value;
+  const clockConfig={style,...(style==="analog"&&size!=="normal"?{size}:{})};
   if(get("clock-night").checked){
     const start=get("clock-night-start").value,end=get("clock-night-end").value,timeout=get("clock-night-timeout").valueAsNumber;
     if(!start||!end||start===end||!Number.isInteger(timeout)||timeout<5||timeout>120){
       message("Natvisning kræver to forskellige klokkeslæt og 5–120 sekunder.");
       renderClockFields(p);return;
     }
-    p.clock={style,night:{start,end,timeout}};
+    p.clock={...clockConfig,night:{start,end,timeout}};
   }else if(style==="digital")delete p.clock;
-  else p.clock={style};
+  else p.clock=clockConfig;
   renderClockFields(p);changed();
 }
-for(const id of ["clock-style","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
+for(const id of ["clock-style","clock-size","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
 function panelActionEditor(tile,index,profile){
   const block=document.createElement("section"), name=document.createElement("input"), section=document.createElement("select"), heading=document.createElement("strong");
   const label=tile.action==="night"?"Godnat":"Sluk alt";

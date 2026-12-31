@@ -7,6 +7,17 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "nest_panel"))
 from panel_profiles import clean_panels, compact_history, display_payload
 
 class GraphHistoryTest(unittest.TestCase):
+    def test_analog_clock_size(self):
+        pattern = re.compile(r"^[a-z_]+\.[a-z_]+$")
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[]}
+        for size in ("small","normal","large"):
+            profile["clock"] = {"style":"analog","size":size}
+            self.assertEqual(clean_panels([profile],pattern)[0]["clock"], profile["clock"])
+        for invalid in ({"style":"digital","size":"large"},{"style":"analog","size":"enormous"}):
+            profile["clock"] = invalid
+            with self.assertRaises(ValueError):
+                clean_panels([profile],pattern)
+
     def test_graph_is_optional_and_old_tiles_are_kept(self):
         pattern = re.compile(r"(sensor|light)\.[a-z_]+")
         item = {"entity_id":"sensor.test","section":"Klima","label":"Test"}

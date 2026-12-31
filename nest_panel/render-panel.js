@@ -1,16 +1,18 @@
 const CLOCK_STYLES = ["digital","seconds","analog"];
+const CLOCK_SIZES = ["small","normal","large"];
 const CLOCK_TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 export function nightClockActive(night, now) {
   if(!night)return false;
   const time=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
   return night.start<night.end ? night.start<=time&&time<night.end : time>=night.start||time<night.end;
 }
-export function updatePanelClock(el, now, style="digital") {
+export function updatePanelClock(el, now, style="digital", size="normal") {
   const format={hour:"2-digit",minute:"2-digit",...(style==="seconds"?{second:"2-digit"}:{})};
   const text=now.toLocaleTimeString("da-DK",format);
   if(style!=="analog"){
     if(el.textContent!==text||el.dataset.style!==style)el.textContent=text;
     el.dataset.style=style;
+    delete el.dataset.clockSize;
     el.removeAttribute("role");el.removeAttribute("aria-label");return;
   }
   if(el.dataset.style!=="analog"){
@@ -19,6 +21,7 @@ export function updatePanelClock(el, now, style="digital") {
     }));
     el.dataset.style=style;el.setAttribute("role","img");
   }
+  el.dataset.clockSize=CLOCK_SIZES.includes(size)?size:"normal";
   el.setAttribute("aria-label",text);
   el.style.setProperty("--hour-turn",((now.getHours()%12)+now.getMinutes()/60)*30+"deg");
   el.style.setProperty("--minute-turn",now.getMinutes()*6+"deg");
@@ -153,6 +156,7 @@ function valid(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
     knownTheme(payload.theme) &&
     (payload.clock===undefined || (payload.clock && CLOCK_STYLES.includes(payload.clock.style) &&
+      (payload.clock.size===undefined || (payload.clock.style==="analog" && CLOCK_SIZES.includes(payload.clock.size))) &&
       (payload.clock.night===undefined || (payload.clock.night && CLOCK_TIME.test(payload.clock.night.start) &&
         CLOCK_TIME.test(payload.clock.night.end) && payload.clock.night.start!==payload.clock.night.end &&
         Number.isInteger(payload.clock.night.timeout) && payload.clock.night.timeout>=5 && payload.clock.night.timeout<=120)))) &&

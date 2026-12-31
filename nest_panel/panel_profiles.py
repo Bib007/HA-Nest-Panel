@@ -47,8 +47,10 @@ def clean_panels(raw, entity_pattern):
                 raise ValueError("Duplicate sections")
         clock = profile.get("clock",{})
         if "clock" in profile:
-            if not isinstance(clock, dict) or not {"style"} <= clock.keys() <= {"style","night"} or clock["style"] not in ("digital","seconds","analog"):
+            if not isinstance(clock, dict) or not {"style"} <= clock.keys() <= {"style","night","size"} or clock["style"] not in ("digital","seconds","analog"):
                 raise ValueError("Invalid clock")
+            if "size" in clock and (clock["style"] != "analog" or clock["size"] not in ("small","normal","large")):
+                raise ValueError("Invalid analog clock size")
             if "night" in clock:
                 night = clock["night"]
                 if (not isinstance(night, dict) or night.keys() != {"start","end","timeout"}

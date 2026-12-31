@@ -26,7 +26,7 @@ function syncNight(now){
   panelContent.hidden=sleeping;
   countdown.hidden=!night||sleeping||remain<=0;
   if(!countdown.hidden)countdown.style.setProperty("--remain",Math.min(1,remain/(config.timeout*1000))*360+"deg");
-  if(sleeping)updatePanelClock(get("sleep-clock"),now,snapshot.clock.style);
+  if(sleeping)updatePanelClock(get("sleep-clock"),now,snapshot.clock.style,snapshot.clock.size);
 }
 function keepAwake(){
   const now=new Date();
@@ -40,7 +40,7 @@ panelContent.addEventListener("pointerdown",keepAwake);
 panelContent.addEventListener("keydown",keepAwake);
 const clock = () => {
   const now=new Date();
-  updatePanelClock(get("clock"),now,snapshot?.clock?.style||"digital");
+  updatePanelClock(get("clock"),now,snapshot?.clock?.style||"digital",snapshot?.clock?.size);
   if (snapshot) document.body.dataset.theme=goodnightTheme&&now.getTime()<goodnightUntil?goodnightTheme:
     themeAt(snapshot,now.getHours()*60+now.getMinutes());
   syncNight(now);
