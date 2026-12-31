@@ -23,11 +23,12 @@
 <label for="theme-preview-time">Prøv design ved klokkeslæt (kun preview)</label><input id="theme-preview-time" type="time">
 </fieldset>
 <details><summary>Ur og natvisning</summary>
-<label for="clock-style">Urtype</label><select id="clock-style"><option value="digital">Digitalt ur</option><option value="seconds">Digitalt med sekunder</option><option value="analog">Analogt ur</option></select>
+<label for="clock-style">Ur på normal skærm</label><select id="clock-style"><option value="digital">Digitalt ur</option><option value="seconds">Digitalt med sekunder</option><option value="analog">Analogt ur</option></select>
 <div id="clock-size-field" hidden><label for="clock-size">Størrelse på analogt ur</label><select id="clock-size"><option value="small">Lille</option><option value="normal">Normal</option><option value="large">Stor</option></select></div>
+<div class="night-clock-choice"><label for="clock-night-style">Ur på natskærmen</label><select id="clock-night-style"><option value="">Samme som normal skærm</option><option value="digital">Digitalt ur</option><option value="seconds">Digitalt med sekunder</option><option value="analog">Analogt ur</option></select>
+<p>Du kan vælge uret først og slå natvisning til bagefter.</p><div class="night-clock-sample" aria-hidden="true">Eksempel <span id="night-clock-sample" class="clock"></span></div></div>
 <label class="inline"><input type="checkbox" id="clock-night"> Vis kun uret om natten</label>
 <div id="clock-night-settings" hidden>
-<label for="clock-night-style">Ur i natvisning</label><select id="clock-night-style"><option value="">Samme som på panelet</option><option value="digital">Digitalt ur</option><option value="seconds">Digitalt med sekunder</option><option value="analog">Analogt ur</option></select>
 <label for="clock-night-start">Fra <input type="time" id="clock-night-start" value="22:00"></label>
 <label for="clock-night-end">Til <input type="time" id="clock-night-end" value="07:00"></label>
 <label for="clock-night-timeout">Sekunder før uret vises igen <input id="clock-night-timeout" type="number" value="15" min="5" max="120" step="1"></label>

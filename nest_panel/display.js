@@ -26,7 +26,7 @@ function syncNight(now){
   panelContent.hidden=sleeping;
   countdown.hidden=!night||sleeping||remain<=0;
   if(!countdown.hidden)countdown.style.setProperty("--remain",Math.min(1,remain/(config.timeout*1000))*360+"deg");
-  if(sleeping)updatePanelClock(get("sleep-clock"),now,config.style||snapshot.clock.style,snapshot.clock.size);
+  if(sleeping)updatePanelClock(get("sleep-clock"),now,snapshot.clock.night_style||config.style||snapshot.clock.style,snapshot.clock.size);
 }
 function keepAwake(){
   const now=new Date();

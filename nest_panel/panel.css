@@ -85,3 +85,5 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 @media(max-width:390px){.display .cards[data-columns="5"],.display .cards[data-columns="6"]{grid-template-columns:minmax(0,1fr)}}
 
 .card-settings>summary>.drag-handle{margin-left:auto;padding-inline:.35rem}.card-settings>summary:has(>.drag-handle)::after{margin-left:.1rem}
+
+.night-clock-choice{margin:.6rem 0;padding:.6rem;border:1px solid #574c43;border-radius:8px}.night-clock-sample{display:flex;align-items:center;gap:.65rem;color:var(--muted);font-size:.875rem;min-height:44px}.night-clock-sample>.clock{font-size:1.15rem;flex-shrink:0}

@@ -1,4 +1,6 @@
-# Ikke udgivet
+# 0.11.0-beta.13
+
+- Vælg ur på normal skærm og natskærm hver for sig, også før natvisning er slået til. Se et lille eksempel af natskærmens ur i byggeren.
 
 - Justér knaphøjden fra 22 til 44 px i kompakt layout. Dette sænker også kortenes standardhøjde, så der er plads til flere rækker.
 

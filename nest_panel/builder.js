@@ -44,7 +44,11 @@ function fitPreview(){
 }
 new ResizeObserver(fitPreview).observe(previewViewport);
 fitPreview();
-const clock = ()=>updatePanelClock(get("preview-clock"),new Date(),current()?.clock?.style||"digital",current()?.clock?.size);
+const clock = ()=>{
+  const now=new Date(), config=current()?.clock;
+  updatePanelClock(get("preview-clock"),now,config?.style||"digital",config?.size);
+  updatePanelClock(get("night-clock-sample"),now,config?.night_style||config?.night?.style||config?.style||"digital",config?.size);
+};
 clock(); setInterval(clock,1000);
 async function api(path, body) {
   const response = await fetch(path,body ? {method:"POST",cache:"no-store",
@@ -369,7 +373,7 @@ function renderClockFields(p) {
   get("clock-size").value=config?.size||"normal";
   get("clock-size-field").hidden=config?.style!=="analog";
   get("clock-night-settings").hidden=!night;
-  get("clock-night-style").value=night?.style||"";
+  get("clock-night-style").value=config?.night_style||night?.style||"";
   get("clock-night-start").value=night?.start||"22:00";
   get("clock-night-end").value=night?.end||"07:00";
   get("clock-night-timeout").value=night?.timeout||15;
@@ -380,16 +384,16 @@ function saveClockFields(){
   const p=current();if(!p||busy)return;
   const style=get("clock-style").value;
   const size=get("clock-size").value;
-  const clockConfig={style,...(style==="analog"&&size!=="normal"?{size}:{})};
+  const nightStyle=get("clock-night-style").value;
+  const clockConfig={style,...(style==="analog"&&size!=="normal"?{size}:{}),...(nightStyle?{night_style:nightStyle}:{})};
   if(get("clock-night").checked){
     const start=get("clock-night-start").value,end=get("clock-night-end").value,timeout=get("clock-night-timeout").valueAsNumber;
     if(!start||!end||start===end||!Number.isInteger(timeout)||timeout<5||timeout>120){
       message("Natvisning kræver to forskellige klokkeslæt og 5–120 sekunder.");
       renderClockFields(p);return;
     }
-    const nightStyle=get("clock-night-style").value;
-    p.clock={...clockConfig,night:{start,end,timeout,...(nightStyle?{style:nightStyle}:{})}};
-  }else if(style==="digital")delete p.clock;
+    p.clock={...clockConfig,night:{start,end,timeout}};
+  }else if(style==="digital"&&!nightStyle)delete p.clock;
   else p.clock=clockConfig;
   renderClockFields(p);changed();
 }

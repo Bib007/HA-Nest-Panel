@@ -167,6 +167,7 @@ function valid(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
     knownTheme(payload.theme) &&
     (payload.clock===undefined || (payload.clock && CLOCK_STYLES.includes(payload.clock.style) &&
+      (payload.clock.night_style===undefined || CLOCK_STYLES.includes(payload.clock.night_style)) &&
       (payload.clock.size===undefined || (payload.clock.style==="analog" && CLOCK_SIZES.includes(payload.clock.size))) &&
       (payload.clock.night===undefined || (payload.clock.night &&
         (payload.clock.night.style===undefined || CLOCK_STYLES.includes(payload.clock.night.style)) && CLOCK_TIME.test(payload.clock.night.start) &&

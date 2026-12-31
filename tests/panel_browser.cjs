@@ -37,6 +37,10 @@ async function openCard(page, name) {
    assert.equal(await preview.locator('.cards').getAttribute('data-columns'),'4');
    assert.equal(await preview.locator('.cards').getAttribute('data-gap'),'spacious');
    await preview.locator('.tile[data-size="wide"]').waitFor();
+   await page.getByText('Ur og natvisning',{exact:true}).click();
+   await page.getByLabel('Ur på natskærmen').selectOption('analog');
+   assert.equal(await page.getByLabel('Vis kun uret om natten').isChecked(),false);
+   await page.locator('#night-clock-sample[data-style="analog"]').waitFor();
    await page.getByRole('button',{name:'Gem paneler'}).click();
    await page.getByText('Panelerne er gemt.').waitFor();
    await page.getByRole('link',{name:'Åbn visning'}).click();
@@ -53,6 +57,10 @@ async function openCard(page, name) {
    await expanded.waitFor({state:'detached'});
    assert.equal(await page.getByRole('button',{name:'Klima'}).getAttribute('aria-pressed'),'true');
    await page.goto('http://127.0.0.1:17843/builder.html');
+   await page.getByText('Ur og natvisning',{exact:true}).click();
+   assert.equal(await page.getByLabel('Ur på normal skærm').inputValue(),'digital');
+   assert.equal(await page.getByLabel('Ur på natskærmen').inputValue(),'analog');
+   assert.equal(await page.getByLabel('Vis kun uret om natten').isChecked(),false);
    const savedSummary=page.locator('#items .card-settings>summary').getByText('Rumtemperatur',{exact:true});
    await savedSummary.waitFor();
    assert.equal(await savedSummary.evaluate(el=>el.closest('details').open),false);
@@ -490,7 +498,7 @@ async function openCard(page, name) {
    await windowDetails.getByText('Intet svar',{exact:true}).waitFor();
    await windowDetails.getByRole('button',{name:'Luk oversigt'}).click();
    await admin.getByText('Ur og natvisning',{exact:true}).click();
-   await admin.getByLabel('Urtype').selectOption('analog');
+   await admin.getByLabel('Ur på normal skærm').selectOption('analog');
    const previewClock=admin.locator('#preview-clock');
    await admin.locator('#preview-clock[data-clock-size="normal"]').waitFor();
    const normalWidth=await previewClock.evaluate(el=>el.offsetWidth);
@@ -499,8 +507,9 @@ async function openCard(page, name) {
    await admin.getByLabel('Størrelse på analogt ur').selectOption('large');
    await admin.waitForFunction(normal=>document.querySelector('#preview-clock[data-clock-size="large"]')?.offsetWidth>normal,normalWidth);
    assert.equal(await admin.locator('#preview-frame header').evaluate(el=>getComputedStyle(el).columnGap),'18px');
+   await admin.getByLabel('Ur på natskærmen').selectOption('seconds');
+   await admin.locator('#night-clock-sample[data-style="seconds"]').waitFor();
    await admin.getByLabel('Vis kun uret om natten').check();
-   await admin.getByLabel('Ur i natvisning').selectOption('seconds');
    await admin.getByLabel('Kort i bredden').selectOption('6');
    await admin.getByLabel('Lavere knapper og tættere kort').check();
    await admin.getByLabel('Knaphøjde i kompakt layout').fill('22');

@@ -17,6 +17,15 @@ class GraphHistoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 clean_panels([profile],pattern)
 
+    def test_separate_night_clock_is_preserved_without_enabling_night_mode(self):
+        pattern = re.compile(r"^[a-z_]+\.[a-z_]+$")
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[],
+                   "clock":{"style":"digital","night_style":"analog"}}
+        self.assertEqual(clean_panels([profile],pattern)[0],profile)
+        profile["clock"]["night_style"] = "alien"
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)
+
     def test_analog_clock_size(self):
         pattern = re.compile(r"^[a-z_]+\.[a-z_]+$")
         profile = {"id":"p","name":"Panel","theme":"warm","tiles":[]}
