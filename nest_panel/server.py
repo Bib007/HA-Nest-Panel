@@ -605,8 +605,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {"ok": True})
                 if data["action"] == "status":
                     if not lan_enabled():
-                        return self.reply(200, {"rendered": False, "stage": "idle", "watchdog":"disabled"})
-                    return self.reply(200, {**SCREENS.status(panel),"watchdog":watchdog_status(panel)})
+                        return self.reply(200, {"rendered": False, "stage": "idle"})
+                    status = SCREENS.status(panel)
+                    recovery = watchdog_status(panel)
+                    if recovery != "disabled":
+                        status["watchdog"] = recovery
+                    return self.reply(200, status)
                 if data["action"] != "start":
                     raise ValueError("Invalid action")
                 if not lan_enabled():

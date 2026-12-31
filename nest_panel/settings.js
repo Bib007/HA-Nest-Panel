@@ -95,7 +95,7 @@ function watchPanel(panel) {
     try {
       const result = await action(panel,"status");
       if (watch !== id) return;
-      if (result.watchdog !== "disabled") showWatch(result.watchdog);
+      if (result.watchdog) showWatch(result.watchdog);
       const elapsed = Date.now()-started > 16000;
       if (result.rendered) status.textContent = "En skærm har bekræftet visningen.";
       else if (result.stage === "idle") {
@@ -114,7 +114,7 @@ get("check-watch").onclick=async()=>{
   const panel=panels.value;
   try {
     const result=await action(panel,"status");
-    if (panels.value===panel) showWatch(result.watchdog);
+    if (panels.value===panel) showWatch(result.watchdog||"disabled");
   } catch {if(panels.value===panel)watchStatus.textContent="Kunne ikke hente status for genforbindelse.";}
 };
 replaceCast.onchange = controls;
