@@ -1,5 +1,5 @@
 name: Nest Panel
-version: '0.1.0'
+version: '0.2.0'
 slug: nest_panel
 description: Lightweight bedroom dashboard
 arch:
@@ -12,13 +12,15 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:monitor-dashboard
 ports:
-  8099/tcp: 8099
+  8099/tcp: null
 ports_description:
   8099/tcp: Local display server
 
 homeassistant_api: true
 options:
   entities: []
+  control_key: ''
 schema:
   entities:
     - str
+  control_key: str
