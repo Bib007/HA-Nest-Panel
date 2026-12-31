@@ -15,6 +15,14 @@
 <div id="schedule-rows"></div><button id="add-schedule" type="button" disabled>Tilføj tidspunkt</button>
 <label for="theme-preview-time">Prøv design ved klokkeslæt (kun preview)</label><input id="theme-preview-time" type="time">
 </fieldset>
+<details><summary>Ur og natvisning</summary>
+<label for="clock-style">Urtype</label><select id="clock-style"><option value="digital">Digitalt ur</option><option value="seconds">Digitalt med sekunder</option><option value="analog">Analogt ur</option></select>
+<label class="inline"><input type="checkbox" id="clock-night"> Vis kun uret om natten</label>
+<div id="clock-night-settings" hidden>
+<label for="clock-night-start">Fra <input type="time" id="clock-night-start" value="22:00"></label>
+<label for="clock-night-end">Til <input type="time" id="clock-night-end" value="07:00"></label>
+<label for="clock-night-timeout">Sekunder før uret vises igen <input id="clock-night-timeout" type="number" value="15" min="5" max="120" step="1"></label>
+</div></details>
 <details><summary>Faner og rækkefølge</summary>
 <p>Navngiv, tilføj og flyt faner. Flyt først kortene fra faner, du vil fjerne.</p>
 <div id="section-rows"></div><button id="add-section" type="button" disabled>Tilføj fane</button></details>

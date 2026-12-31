@@ -1,4 +1,4 @@
-import {createPanelRenderer, sections, themes, themeAt} from "./render-panel.js";
+import {createPanelRenderer, sections, themes, themeAt, updatePanelClock} from "./render-panel.js";
 const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
@@ -10,7 +10,7 @@ const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
 const words = text=>text.toLocaleLowerCase("da").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_./-]+/g," ");
 const preview = createPanelRenderer({frame:get("preview-frame"),title:get("preview-title"),tabs:get("preview-tabs"),
   cards:get("preview-cards"),status:get("preview-status")});
-const clock = ()=>{get("preview-clock").textContent=new Date().toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"});};
+const clock = ()=>updatePanelClock(get("preview-clock"),new Date(),current()?.clock?.style||"digital");
 clock(); setInterval(clock,1000);
 async function api(path, body) {
   const response = await fetch(path,body ? {method:"POST",cache:"no-store",
@@ -302,8 +302,34 @@ get("add-section").onclick=()=>{
   p.sections=[...existing,"Fane "+n];changed(true);
   get("section-rows").lastElementChild?.querySelector("input").select();
 };
+function renderClockFields(p) {
+  const config=p?.clock, night=config?.night;
+  get("clock-style").value=config?.style||"digital";get("clock-night").checked=!!night;
+  get("clock-night-settings").hidden=!night;
+  get("clock-night-start").value=night?.start||"22:00";
+  get("clock-night-end").value=night?.end||"07:00";
+  get("clock-night-timeout").value=night?.timeout||15;
+  for(const id of ["clock-style","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).disabled=!p||busy;
+  clock();
+}
+function saveClockFields(){
+  const p=current();if(!p||busy)return;
+  const style=get("clock-style").value;
+  if(get("clock-night").checked){
+    const start=get("clock-night-start").value,end=get("clock-night-end").value,timeout=get("clock-night-timeout").valueAsNumber;
+    if(!start||!end||start===end||!Number.isInteger(timeout)||timeout<5||timeout>120){
+      message("Natvisning kræver to forskellige klokkeslæt og 5–120 sekunder.");
+      renderClockFields(p);return;
+    }
+    p.clock={style,night:{start,end,timeout}};
+  }else if(style==="digital")delete p.clock;
+  else p.clock={style};
+  renderClockFields(p);changed();
+}
+for(const id of ["clock-style","clock-night","clock-night-start","clock-night-end","clock-night-timeout"])get(id).onchange=saveClockFields;
 function render() {
   const p = current();
+  renderClockFields(p);
   get("profiles").replaceChildren(...profiles.map(row=>new Option(row.name||"Nyt panel",row.id)));
   get("profiles").value = active||"";
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";

@@ -30,7 +30,7 @@ def clean_panels(raw, entity_pattern):
         raise ValueError("Invalid profiles")
     panels, ids = [], set()
     for profile in raw:
-        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout", "schedule", "sections"}:
+        if not isinstance(profile, dict) or not {"id", "name", "theme", "tiles"} <= profile.keys() <= {"id", "name", "theme", "tiles", "layout", "schedule", "sections", "clock"}:
             raise ValueError("Invalid profile")
         slug, theme, tiles = (profile[k] for k in ("id", "theme", "tiles"))
         if (not isinstance(slug, str) or not PANEL_ID.fullmatch(slug) or slug in ids
@@ -44,6 +44,16 @@ def clean_panels(raw, entity_pattern):
             sections = [clean_text(section,24) for section in sections]
             if len({section.casefold() for section in sections}) != len(sections):
                 raise ValueError("Duplicate sections")
+        clock = profile.get("clock",{})
+        if "clock" in profile:
+            if not isinstance(clock, dict) or not {"style"} <= clock.keys() <= {"style","night"} or clock["style"] not in ("digital","seconds","analog"):
+                raise ValueError("Invalid clock")
+            if "night" in clock:
+                night = clock["night"]
+                if (not isinstance(night, dict) or night.keys() != {"start","end","timeout"}
+                        or any(not isinstance(night[k],str) or not CLOCK_TIME.fullmatch(night[k]) for k in ("start","end"))
+                        or night["start"]==night["end"] or type(night["timeout"]) is not int or not 5 <= night["timeout"] <= 120):
+                    raise ValueError("Invalid night screen")
         layout = profile.get("layout")
         if "layout" in profile and (not isinstance(layout, dict) or layout.keys() != {"columns", "gap"}
                 or type(layout["columns"]) is not int or layout["columns"] not in LAYOUT_COLUMNS
@@ -112,7 +122,7 @@ def clean_panels(raw, entity_pattern):
             if "visual" in tile:
                 item["visual"] = tile["visual"]
             result.append(item)
-        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"sections":sections} if "sections" in profile else {}), **({"layout": layout} if layout else {}), **({"schedule": sorted(schedule, key=lambda row: row["at"])} if schedule else {})})
+        panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result, **({"clock":clock} if clock else {}), **({"sections":sections} if "sections" in profile else {}), **({"layout": layout} if layout else {}), **({"schedule": sorted(schedule, key=lambda row: row["at"])} if schedule else {})})
     return panels
 
 def tile_entities(tile):
@@ -222,7 +232,7 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
                 item["slot"] = slot
         tiles.append(item)
     # Wire data contains no entity IDs, internal URLs, tokens or control grants.
-    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"sections":profile["sections"]} if "sections" in profile else {}), **({"layout": profile["layout"]} if "layout" in profile else {}), **({"schedule": profile["schedule"]} if "schedule" in profile else {})}
+    return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles, **({"clock":profile["clock"]} if "clock" in profile else {}), **({"sections":profile["sections"]} if "sections" in profile else {}), **({"layout": profile["layout"]} if "layout" in profile else {}), **({"schedule": profile["schedule"]} if "schedule" in profile else {})}
 
 def compact_history(groups, ids, start, end):
     """Use 30 equal time buckets, with one observed finite value per bucket."""

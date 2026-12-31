@@ -1,3 +1,28 @@
+const CLOCK_STYLES = ["digital","seconds","analog"];
+const CLOCK_TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+export function nightClockActive(night, now) {
+  if(!night)return false;
+  const time=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+  return night.start<night.end ? night.start<=time&&time<night.end : time>=night.start||time<night.end;
+}
+export function updatePanelClock(el, now, style="digital") {
+  const format={hour:"2-digit",minute:"2-digit",...(style==="seconds"?{second:"2-digit"}:{})};
+  const text=now.toLocaleTimeString("da-DK",format);
+  if(style!=="analog"){
+    if(el.textContent!==text||el.dataset.style!==style)el.textContent=text;
+    el.dataset.style=style;
+    el.removeAttribute("role");el.removeAttribute("aria-label");return;
+  }
+  if(el.dataset.style!=="analog"){
+    el.replaceChildren(...["hour","minute"].map(kind=>{
+      const hand=document.createElement("span");hand.className="clock-hand "+kind;return hand;
+    }));
+    el.dataset.style=style;el.setAttribute("role","img");
+  }
+  el.setAttribute("aria-label",text);
+  el.style.setProperty("--hour-turn",((now.getHours()%12)+now.getMinutes()/60)*30+"deg");
+  el.style.setProperty("--minute-turn",now.getMinutes()*6+"deg");
+}
 export const sections = ["Hjem","Lys","Klima","Energi","Musik","Mere"];
 export const themes = {warm:"Varmt mørkt",night:"Nat",day:"Dagslys",forest:"Skov",dim:"Dæmpet"};
 const knownTheme = name => Object.prototype.hasOwnProperty.call(themes,name);
@@ -127,6 +152,10 @@ function expandGraph(tile, opener, theme) {
 function valid(payload) {
   return payload && payload.version === 1 && typeof payload.name === "string" && payload.name.length <= 40 &&
     knownTheme(payload.theme) &&
+    (payload.clock===undefined || (payload.clock && CLOCK_STYLES.includes(payload.clock.style) &&
+      (payload.clock.night===undefined || (payload.clock.night && CLOCK_TIME.test(payload.clock.night.start) &&
+        CLOCK_TIME.test(payload.clock.night.end) && payload.clock.night.start!==payload.clock.night.end &&
+        Number.isInteger(payload.clock.night.timeout) && payload.clock.night.timeout>=5 && payload.clock.night.timeout<=120)))) &&
     (payload.schedule === undefined || (Array.isArray(payload.schedule) && payload.schedule.length <= 4 &&
       payload.schedule.every(row => row && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(row.at) && knownTheme(row.theme)))) &&
     (payload.layout === undefined || (payload.layout && [0,2,3,4].includes(payload.layout.columns) && ["compact","normal","spacious"].includes(payload.layout.gap))) && Array.isArray(payload.tiles) && payload.tiles.length <= 24 &&

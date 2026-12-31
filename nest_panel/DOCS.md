@@ -33,3 +33,5 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Faner og rækkefølge:** Navngiv og flyt faner. Vælg fane før du tilføjer kort; samme entitet kan bruges på forskellige faner. På en lysoversigt kan du få en advarsel på fanen, når lys er tændt eller ikke svarer.
 
 **Vinduer og døre:** Tilføj en oversigt med dine kontaktsensorer. Vælg *Vis alle binære sensorer*, hvis en dørkontakt mangler enhedsklasse. Åbne og ukendte sensorer tælles hver for sig. **Se detaljer** åbner en kortvisning for både vindues- og lysoversigter.
+
+**Ur og natvisning:** Vælg urtype og nattens tidsrum i panelbyggeren. Om natten viser skærmen kun uret. Tryk for at vise panelet, og brug cirklen i hjørnet til at se tiden tilbage. Tidsrummet følger skærmens lokale ur.

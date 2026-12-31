@@ -2,6 +2,7 @@
 
 - Tilpas fanenavne og rækkefølge, tilføj samme enhed på flere faner, og giv lysoversigter en advarsel i topmenuen.
 - Tilføj vindues- og døroversigt med samlet status og valgfrie fanebeskeder. Giv lys- og vinduesoversigter en detaljeret kortvisning.
+- Tilføj tre urtyper og en natvisning, der viser uret igen efter en valgt tid uden berøring.
 
 # 0.11.0-beta.10
 

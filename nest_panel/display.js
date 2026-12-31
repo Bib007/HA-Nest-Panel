@@ -1,12 +1,38 @@
-import {createPanelRenderer, themeAt} from "./render-panel.js";
+import {createPanelRenderer, themeAt, updatePanelClock, nightClockActive} from "./render-panel.js";
 const get = id => document.getElementById(id);
 
 const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction});
 let last = false, reload, snapshot, changes = 0, waiting = 0, fullAbort;
+const sleepScreen=get("sleep-screen"), panelContent=get("panel-content"), countdown=get("sleep-countdown");
+let awakeUntil=0, wasNight=false;
+function syncNight(now){
+  const config=snapshot?.clock?.night;
+  const night=nightClockActive(config,now);
+  if(!night||!wasNight)awakeUntil=0;
+  wasNight=night;
+  const remain=awakeUntil-now.getTime();
+  const sleeping=night&&remain<=0&&!document.querySelector("dialog[open]");
+  sleepScreen.hidden=!sleeping;
+  panelContent.hidden=sleeping;
+  countdown.hidden=!night||sleeping||remain<=0;
+  if(!countdown.hidden)countdown.style.setProperty("--remain",Math.min(1,remain/(config.timeout*1000))*360+"deg");
+  if(sleeping)updatePanelClock(get("sleep-clock"),now,snapshot.clock.style);
+}
+function keepAwake(){
+  const now=new Date();
+  if(wasNight&&snapshot?.clock?.night){
+    awakeUntil=now.getTime()+snapshot.clock.night.timeout*1000;
+    syncNight(now);
+  }
+}
+sleepScreen.onclick=()=>{keepAwake();get("tabs").querySelector("button")?.focus({preventScroll:true});};
+panelContent.addEventListener("pointerdown",keepAwake);
+panelContent.addEventListener("keydown",keepAwake);
 const clock = () => {
   const now=new Date();
-  get("clock").textContent=now.toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"});
+  updatePanelClock(get("clock"),now,snapshot?.clock?.style||"digital");
   if (snapshot) document.body.dataset.theme=themeAt(snapshot,now.getHours()*60+now.getMinutes());
+  syncNight(now);
 };
 clock(); setInterval(clock,1000);
 // Reopening a renewed link may only change the fragment in the current document.
@@ -103,6 +129,7 @@ function clearScreen(message) {
   render.clear();
   last = null;
   snapshot = null;
+  syncNight(new Date());
   if(offDialog){if(typeof offDialog.close==="function") offDialog.close();else {offDialog.remove();offDialog=null;}}
   updateOffButton();
   get("title").textContent = "Nest Panel";
@@ -133,6 +160,7 @@ if (local || (slug && /^[a-z0-9][a-z0-9-]{0,31}$/.test(slug))) {
       if (started !== changes) return;
       if (!render(payload)) throw new Error();
       snapshot = payload;
+      clock();
       updateOffButton();
       last = true;
       if (local) requestAnimationFrame(() => requestAnimationFrame(() =>
