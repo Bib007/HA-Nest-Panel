@@ -39,3 +39,5 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Nest-forhåndsvisning:** Byggeren gengiver 1024 × 600 skaleret efter den plads, du har. Flyt et kort inden for samme fane ved at trække det direkte i forhåndsvisningen. Slip til venstre eller højre på målkortet for at placere det før eller efter. Pileknapperne i kortlisten virker også.
 
 **Størrelse og tekst:** Åbn et korts størrelsesindstillinger for at vælge bredde, mindstehøjde, tekststørrelse og knapstørrelse. Tomme felter bruger standarden. Kortbredden begrænses til pladsen på skærmen. Ventilatorikonet drejer, når blæseren er tændt, medmindre skærmen foretrækker reduceret bevægelse.
+
+**Niveau:** Betjenbare lys og ventilatorer viser en niveauknap, når Home Assistant melder støtte til lysstyrke eller procenthastighed. Åbn skyderen og tryk **Anvend**. Den bruger samme skærmtilladelse som tænd/sluk.

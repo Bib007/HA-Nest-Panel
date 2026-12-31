@@ -15,6 +15,10 @@ volume_file = Path(str(state_file) + ".volume")
 volume_levels = [0.42]
 night_file = Path(str(state_file) + ".night")
 light_file = Path(str(state_file) + ".light")
+level_file = Path(str(state_file) + ".level")
+def light_attrs():
+    return {"friendly_name":"Testlampe","supported_color_modes":["brightness"],
+            "brightness":round(int(level_file.read_text())*255/100) if level_file.exists() else 255}
 wall_file = Path(str(state_file) + ".wall")
 group_file = Path(str(state_file) + ".group")
 switch_file = Path(str(state_file) + ".switch")
@@ -56,7 +60,7 @@ def ha(path, data=None):
         night_file.write_text(json.dumps(data))
         return []
     if path == "states/light.test":
-        return {"state":light_file.read_text() if light_file.exists() else "off"}
+        return {"state":light_file.read_text() if light_file.exists() else "off","attributes":light_attrs()}
     if path in ("services/homeassistant/turn_on","services/homeassistant/turn_off") and data.get("entity_id")==["light.wall","light.test","switch.test"]:
         import json
         state = "on" if path.endswith("turn_on") else "off"
@@ -68,6 +72,11 @@ def ha(path, data=None):
     if path == "services/light/turn_off" and isinstance(data.get("entity_id"),list):
         import json
         off_file.write_text(json.dumps(data["entity_id"]))
+        return []
+    if path == "services/light/turn_on" and "brightness_pct" in data:
+        assert data["entity_id"] == "light.test"
+        level_file.write_text(str(data["brightness_pct"]))
+        light_file.write_text("on")
         return []
     if path in ("services/light/turn_on","services/light/turn_off"):
         assert data == {"entity_id":"light.test"}
@@ -82,7 +91,7 @@ def ha(path, data=None):
             {"entity_id":"media_player.test_spare","state":"idle","attributes":{"friendly_name":"Anden skærm"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
             {"entity_id":"automation.test_night","state":"on","attributes":{"friendly_name":"Fiktiv godnat"}},
-            {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":{"friendly_name":"Testlampe"}},
+            {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":light_attrs()},
             {"entity_id":"switch.test","state":switch_file.read_text() if switch_file.exists() else "off","attributes":{"friendly_name":"Testkontakt"}},
             {"entity_id":"light.wall","state":wall_file.read_text() if wall_file.exists() else "on","attributes":{"friendly_name":"Stue væg"}},
             {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
@@ -103,6 +112,7 @@ with TemporaryDirectory() as root:
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
     screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
+    screen.perform_level = server.perform_level
     screen.perform_lights_off, screen.perform_night = server.perform_lights_off, server.perform_night
     threading.Thread(target=screen.serve_forever, daemon=True).start()
     server.ThreadingHTTPServer(("127.0.0.1", 17843), server.Handler).serve_forever()

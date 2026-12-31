@@ -187,8 +187,8 @@ class ScreenHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return self.send_data(403)
-        if self.path == "/api/screen/action":
-            return self.control()
+        if self.path in ("/api/screen/action", "/api/screen/level"):
+            return self.control(level=self.path=="/api/screen/level")
         if self.path in ("/api/screen/lights-off", "/api/screen/night"):
             return self.panel_action(night=self.path=="/api/screen/night")
         if self.path != "/api/screen/rendered":
@@ -201,7 +201,7 @@ class ScreenHandler(BaseHTTPRequestHandler):
                 return self.send_data(204)
         return self.send_data(403)
 
-    def control(self):
+    def control(self, *, level=False):
         if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
             return self.send_data(403)
         key = self.headers.get("X-Nest-Screen", "")
@@ -212,9 +212,13 @@ class ScreenHandler(BaseHTTPRequestHandler):
             if not 0 < size <= 512 or self.headers.get_content_type() != "application/json":
                 return self.send_data(400)
             body = json.loads(self.rfile.read(size))
-            if (not isinstance(body, dict) or body.keys() != {"slot", "action"}
-                    or type(body["slot"]) is not int or not 0 <= body["slot"] < 24
-                    or body["action"] not in ("turn_on", "turn_off", "press")):
+            field = "level" if level else "action"
+            if (not isinstance(body, dict) or body.keys() != {"slot", field}
+                    or type(body["slot"]) is not int or not 0 <= body["slot"] < 24):
+                return self.send_data(400)
+            if level and (type(body["level"]) is not int or not 0 <= body["level"] <= 100):
+                return self.send_data(400)
+            if not level and body["action"] not in ("turn_on", "turn_off", "press"):
                 return self.send_data(400)
         except (ValueError, UnicodeError):
             return self.send_data(400)
@@ -223,8 +227,10 @@ class ScreenHandler(BaseHTTPRequestHandler):
             if not panel or not self.server.sessions.can_control(key):
                 return self.send_data(403)
             try:
-                status = self.server.perform_action(panel, body["slot"], body["action"],
-                    lambda: self.server.sessions.claim(key, body["slot"], body["action"]))
+                perform = self.server.perform_level if level else self.server.perform_action
+                command = "level" if level else body["action"]
+                status = perform(panel, body["slot"], body[field],
+                    lambda: self.server.sessions.claim(key, body["slot"], command))
                 return self.send_data(status)
             except (OSError, ValueError, RuntimeError, KeyError):
                 return self.send_data(503)

@@ -181,6 +181,8 @@ function valid(payload) {
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
       (tile.icon === undefined || (["bulb","switch","fan","power"].includes(tile.icon) && tile.control === "toggle")) &&
       (tile.control === undefined || ["toggle","press","light_group"].includes(tile.control)) &&
+      (tile.level===undefined || (tile.control==="toggle" && tile.level && ["light","fan"].includes(tile.level.kind) &&
+        (tile.level.value===null || Number.isInteger(tile.level.value) && tile.level.value>=0 && tile.level.value<=100))) &&
       (tile.control !== "light_group" || ["on","off","mixed","unknown","unavailable"].includes(tile.groupState)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graphUntil === undefined || (Number.isFinite(tile.graphUntil) && tile.graphUntil > 0 && tile.graphUntil < 8640000000000)) &&
@@ -204,7 +206,25 @@ function showOverview(tile) {
   box.append(heading,grid,close);document.body.append(box);box.showModal();
 }
 
-export function createPanelRenderer({frame,title,tabs,cards,status,perform,move}) {
+function editLevel(tile,apply) {
+  const box=document.createElement("dialog"), heading=document.createElement("h2"), input=document.createElement("input");
+  const field=document.createElement("label"), output=document.createElement("output"), buttons=document.createElement("div");
+  const cancel=document.createElement("button"), save=document.createElement("button");
+  const label=tile.level.kind==="light"?"Lysstyrke":"Hastighed";
+  box.className="sensor-dialog level-dialog";heading.textContent=label+" · "+tile.label;box.setAttribute("aria-label",heading.textContent);
+  input.type="range";input.min="0";input.max="100";input.value=String(tile.level.value??50);
+  input.setAttribute("aria-label",label+" i procent");
+  const update=()=>{output.textContent=input.value+" %";};input.oninput=update;update();
+  field.append(input,output);
+  cancel.type=save.type="button";cancel.textContent="Annullér";save.textContent="Anvend";
+  cancel.onclick=()=>box.close();
+  save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,n);};
+  buttons.className="bar";buttons.append(cancel,save);box.append(heading,field,buttons);
+  box.addEventListener("close",()=>box.remove(),{once:true});
+  document.body.append(box);box.showModal();
+}
+
+export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,move}) {
   let active, shown, dragged;
   const pending = new Map();
   let previewMinutes;
@@ -348,6 +368,16 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,move}
           warning.textContent=tile.lights.unknown+" uden forbindelse";
           card.append(warning);
         }
+      }
+      if(tile.level){
+        const button=document.createElement("button");
+        button.className="tile-action level-button";
+        const label=tile.level.kind==="light"?"Lysstyrke":"Hastighed";
+        button.textContent=tile.level.value===null?label:tile.level.value+" %";
+        button.setAttribute("aria-label","Indstil "+label.toLocaleLowerCase("da")+" for "+tile.label);
+        button.disabled=!performLevel||tile.slot===undefined;
+        button.onclick=()=>editLevel(tile,performLevel);
+        info.append(button);
       }
       if (tile.overview?.items.length) {
         const expand=document.createElement("button");

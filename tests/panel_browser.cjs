@@ -330,6 +330,13 @@ const assert=require('node:assert/strict');
    await screen.getByText('Godnat er sendt til Home Assistant.').waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.night','utf8')),
      {entity_id:'automation.test_night',skip_condition:false});
+   await screen.getByRole('button',{name:'Indstil lysstyrke for Testlampe',exact:true}).click();
+   const levelDialog=screen.getByRole('dialog',{name:'Lysstyrke · Testlampe',exact:true});
+   const slider=levelDialog.getByRole('slider',{name:'Lysstyrke i procent'});
+   await slider.fill('35');
+   await levelDialog.getByRole('button',{name:'Anvend',exact:true}).click();
+   await screen.getByText('Niveau sendt til Home Assistant.',{exact:true}).waitFor();
+   assert.equal(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.level','utf8'),'35');
    await screen.getByRole('button',{name:'Tænd Aftenlys',exact:true}).click();
    await screen.getByText('Alle valgte lys er tændt.',{exact:true}).waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.group','utf8')),
@@ -345,6 +352,7 @@ const assert=require('node:assert/strict');
    await screen.goto(readonlyURL.href);
    await screen.getByRole('button',{name:'Tænd Aftenlys',exact:true}).waitFor();
    assert.equal(await screen.getByRole('button',{name:'Tænd Aftenlys',exact:true}).isDisabled(),true);
+   assert.equal(await screen.getByRole('button',{name:'Indstil lysstyrke for Testlampe',exact:true}).isDisabled(),true);
    await admin.getByRole('button',{name:'Find skærme'}).click();
    await admin.getByLabel('Cast-skærm').selectOption({label:'Hængende DashCast (viser DashCast)'});
    assert.equal(await admin.getByRole('button',{name:'Cast panel',exact:true}).isDisabled(),true);

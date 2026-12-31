@@ -202,6 +202,27 @@ def light_group_status(tile, current):
     return ("unknown" if unknown else "mixed",
             f"{on} af {total} tændt" + (f" · {unknown} uden forbindelse" if unknown else ""))
 
+def level_for(tile, row):
+    if tile.get("kind") != "toggle" or not isinstance(row,dict) or row.get("state") not in ("on","off"):
+        return None
+    attrs = row.get("attributes") or {}
+    domain = tile["entity_id"].split(".",1)[0]
+    if domain == "light":
+        modes = attrs.get("supported_color_modes") or []
+        if not isinstance(modes,list) or not any(mode in ("brightness","color_temp","hs","xy","rgb","rgbw","rgbww","white") for mode in modes):
+            return None
+        raw = attrs.get("brightness")
+        value = round(raw*100/255) if type(raw) is int and 0 <= raw <= 255 else None
+    elif domain == "fan":
+        features = attrs.get("supported_features")
+        if type(features) is not int or not features & 1:
+            return None
+        raw = attrs.get("percentage")
+        value = raw if type(raw) is int and 0 <= raw <= 100 else None
+    else:
+        return None
+    return {"kind":domain,"value":0 if row["state"]=="off" else value}
+
 def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
@@ -238,6 +259,9 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
             item["control"] = tile["kind"]
             if tile["kind"] == "toggle":
                 item["icon"] = tile.get("visual") or TOGGLE_ICONS[tile["entity_id"].split(".",1)[0]]
+                level = level_for(tile,row)
+                if level is not None:
+                    item["level"] = level
             if controls:
                 item["slot"] = slot
         tiles.append(item)

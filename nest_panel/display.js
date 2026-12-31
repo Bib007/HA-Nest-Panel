@@ -1,7 +1,7 @@
 import {createPanelRenderer, themeAt, updatePanelClock, nightClockActive} from "./render-panel.js";
 const get = id => document.getElementById(id);
 
-const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction});
+const render = createPanelRenderer({frame:document.body,title:get("title"),tabs:get("tabs"),cards:get("cards"),status:get("status"),perform:sendAction,performLevel:sendLevel});
 let last = false, reload, snapshot, changes = 0, waiting = 0, fullAbort;
 const sleepScreen=get("sleep-screen"), panelContent=get("panel-content"), countdown=get("sleep-countdown");
 let awakeUntil=0, wasNight=false;
@@ -41,6 +41,22 @@ const key = new URLSearchParams(location.hash.slice(1)).get("screen");
 const local = /^[A-Za-z0-9_-]{43}$/.test(key || "");
 const slug = new URLSearchParams(location.search).get("panel");
 const headers = local ? {"X-Nest-Screen":key} : {};
+async function sendLevel(slot,level) {
+  if(!local)return;
+  const status=get("action-status");
+  waiting++;changes++;fullAbort?.abort();
+  status.textContent="Sender niveau…";
+  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),6000);
+  try{
+    const response=await fetch("api/screen/level",{method:"POST",cache:"no-store",redirect:"error",signal:abort.signal,
+      headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({slot,level})});
+    if(response.status===403){status.textContent="Dette skærmlink må ikke indstille niveauet.";return;}
+    if(response.status===429){status.textContent="Niveauet blev ikke sendt igen.";return;}
+    if(!response.ok)throw new Error();
+    status.textContent="Niveau sendt til Home Assistant.";
+  }catch{status.textContent="Home Assistant bekræftede ikke kommandoen.";}
+  finally{clearTimeout(timeout);if(--waiting===0)setTimeout(()=>reload?.(),150);}
+}
 async function sendAction(slot, action, group=false) {
   if (!local) return;
   const status = get("action-status");

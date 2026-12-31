@@ -21,7 +21,7 @@ from quiet_cast import quiet_cast
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status
+from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload, tile_entities, light_group_status, level_for
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
@@ -285,6 +285,27 @@ def perform_action(panel_id, slot, action, claim):
     if not claim():
         return 429
     ha(f"services/{domain}/{action}", {"entity_id": entity})
+    return 204
+
+def perform_level(panel_id, slot, value, claim):
+    panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
+    if panel is None or not 0 <= slot < len(panel["tiles"]) or type(value) is not int or not 0 <= value <= 100:
+        return 403
+    tile = panel["tiles"][slot]
+    if tile.get("kind") != "toggle" or not tile["entity_id"].startswith(("light.","fan.")):
+        return 403
+    entity = tile["entity_id"]
+    level = level_for(tile, ha("states/" + entity))
+    if level is None:
+        return 403
+    if not claim():
+        return 429
+    if level["kind"] == "fan":
+        ha("services/fan/set_percentage", {"entity_id":entity,"percentage":value})
+    elif value == 0:
+        ha("services/light/turn_off", {"entity_id":entity})
+    else:
+        ha("services/light/turn_on", {"entity_id":entity,"brightness_pct":value})
     return 204
 
 def panel_can_control(panel):
@@ -683,6 +704,7 @@ if __name__ == "__main__":
         screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
         screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
         screen.perform_action, screen.read_toggle = perform_action, read_toggle
+        screen.perform_level = perform_level
         screen.perform_lights_off, screen.perform_night = perform_lights_off, perform_night
         Thread(target=screen.serve_forever, daemon=True).start()
         Thread(target=watch_casts, daemon=True).start()

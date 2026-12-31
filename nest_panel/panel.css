@@ -60,3 +60,5 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 .light-action[data-icon=fan][data-lit=true] svg{animation:fan-spin 1.8s linear infinite;transform-origin:center}
 @keyframes fan-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.light-action[data-icon=fan][data-lit=true] svg{animation:none}}
+
+.tile .level-button{display:block;width:max-content;max-width:100%;margin-top:.45rem}.level-dialog input[type=range]{width:100%;accent-color:var(--accent)}.level-dialog output{display:block;text-align:center;font-size:1.35rem;margin:10px}
