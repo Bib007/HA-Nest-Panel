@@ -1,5 +1,7 @@
 """Validation for reusable panels, deliberately separate from the legacy selection."""
 import re
+import math
+from datetime import datetime
 
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
@@ -30,27 +32,60 @@ def clean_panels(raw, entity_pattern):
         seen = set()
         result = []
         for tile in tiles:
-            if not isinstance(tile, dict) or tile.keys() != {"entity_id", "label", "section"}:
+            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
                     or section not in SECTIONS or (entity, section) in seen):
                 raise ValueError("Invalid tile")
+            kind = tile.get("kind", "value")
+            if kind not in ("value", "graph") or (kind == "graph" and not entity.startswith("sensor.")):
+                raise ValueError("Invalid graph tile")
             seen.add((entity, section))
-            result.append({"entity_id": entity, "section": section, "label": clean_text(tile["label"], 48, empty=True)})
+            item = {"entity_id": entity, "section": section, "label": clean_text(tile["label"], 48, empty=True)}
+            if kind == "graph":
+                item["kind"] = kind
+            result.append(item)
         panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result})
     return panels
 
-def display_payload(profile, current, label):
+def display_payload(profile, current, label, history=None):
     tiles = []
     for tile in profile["tiles"]:
         row = current.get(tile["entity_id"], {})
         attrs = row.get("attributes") or {}
-        tiles.append({
+        item = {
             "label": tile["label"] or label(row, tile["entity_id"]),
             "section": tile["section"],
             "value": str(row.get("state", "unavailable"))[:96],
             "unit": str(attrs.get("unit_of_measurement") or "")[:24],
-        })
+        }
+        if tile.get("kind") == "graph":
+            item["graph"] = (history or {}).get(tile["entity_id"], [])
+        tiles.append(item)
     # Wire data contains no entity IDs, internal URLs, tokens or control grants.
     return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles}
+
+def compact_history(groups, ids, start, end):
+    """Use 30 equal time buckets, with one observed finite value per bucket."""
+    result = {}
+    for series in groups:
+        if not isinstance(series, list) or not series:
+            continue
+        if not isinstance(series[0], dict) or series[0].get("entity_id") not in ids:
+            continue
+        buckets = {}
+        for record in series:
+            if not isinstance(record, dict):
+                continue
+            try:
+                t = datetime.fromisoformat(record["last_changed"]).timestamp()
+                v = float(record["state"])
+            except (TypeError, ValueError, OSError, OverflowError, KeyError):
+                continue
+            if math.isfinite(v) and start <= t <= end:
+                b = min(29, int((t - start) / (end - start) * 30))
+                if b not in buckets or t >= buckets[b][0]:
+                    buckets[b] = (t, v)
+        result[series[0]["entity_id"]] = [[round((t-start)/(end-start), 4), v] for t,v in sorted(buckets.values())]
+    return result

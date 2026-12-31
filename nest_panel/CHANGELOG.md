@@ -1,3 +1,11 @@
+# 0.8.0 · testkandidat
+
+- Flyt Cast og skærmlinks til egne indstillinger; behold gammel entitetsopsætning separat.
+- Tilføj søgning med synlige resultater, fanevalg og forhåndsvisning med den samme renderer som skærmen.
+- Tilføj mini-grafer for seks timers historik på valgte numeriske sensorer.
+- Adskil Cast-status: skærmside åbnet, paneldata hentet og visning bekræftet.
+- Tilføj test af LAN-port, browserlink og en manuel alternativ visningsmetode ved DashCast-logoet.
+
 # 0.7.0
 
 - Vælg en ledig Cast-skærm og send et gemt panel direkte fra byggeren.

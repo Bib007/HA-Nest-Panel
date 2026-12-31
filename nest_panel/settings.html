@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest Panel · Indstillinger</title><link rel="stylesheet" href="panel.css">
+<main class="settings"><nav class="app-nav"><a href="builder.html">Panelbygger</a><a href="settings.html" aria-current="page">Indstillinger</a></nav>
+<h1>Indstillinger</h1><p>Her styrer du skærm og casting. Felterne i panelet vælger du i panelbyggeren.</p>
+<section class="box" style="margin-top:18px"><h2>1. Lokal skærmadresse</h2>
+<p id="lan-help">Angiv Home Assistants IP og den værtsport, du har sat til 8100/tcp i appens netværksindstillinger. Brug et betroet lokalnet; visningen bruger HTTP.</p>
+<form id="lan-form" hidden><label for="lan-address">Home Assistants lokale IP og skærmport
+<input id="lan-address" required inputmode="url" placeholder="192.168.1.10:8100"></label>
+<label class="inline"><input type="checkbox" id="direct-mode"> Åbn siden direkte på skærmen (prøv dette, hvis kun DashCast-logoet vises)</label>
+<div class="bar"><button id="save-cast" type="submit">Gem Cast-indstillinger</button><a id="probe" target="_blank" rel="noopener noreferrer" hidden>Test skærmport i ny fane</a></div></form>
+<p id="settings-status" role="status"></p></section>
+<section class="box" id="screen-actions" hidden><h2>2. Vælg et gemt panel</h2>
+<label for="cast-panel">Panel</label><select id="cast-panel"></select>
+<div class="bar"><button id="make-link" type="button" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div>
+<div id="lan-output" hidden><label>Skærmlink til DashCast<input id="lan-link" readonly></label><a id="open-link" target="_blank" rel="noopener noreferrer">Åbn panelet i ny fane</a></div>
+<div id="cast-controls" hidden>
+<label for="cast-device">Cast-skærm
+<select id="cast-device"><option value="">Vælg en skærm</option></select></label>
+<div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
+<p id="cast-help" role="status"></p></div>
+<p id="lan-status" role="status"></p></section><details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
+<script type="module" src="settings.js"></script></html>

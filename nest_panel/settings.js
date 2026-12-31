@@ -1,0 +1,126 @@
+const get = id=>document.getElementById(id);
+const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
+const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
+const out = get("lan-link");
+let csrf, enabled = false, busy = false, watch;
+const post = (path, body) => fetch(path,{method:"POST",cache:"no-store",
+  headers:{"Content-Type":"application/json","X-Panel-CSRF":csrf},body:JSON.stringify(body)});
+async function api(path, body) {
+  const response = body ? await post(path,body) : await fetch(path,{cache:"no-store"});
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+function currentAddress() {
+  const match = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(address.value.trim());
+  const ip = match ? match[1].split(".").map(Number) : [];
+  const [a,b] = ip;
+  const local = ip.length === 4 && ip.every(n=>n<=255) &&
+    (a===10 || a===192 && b===168 || a===172 && b>=16 && b<=31);
+  if (!local || Number(match[2])>65535) return null;
+  return ip.join(".")+":"+match[2];
+}
+function controls() {
+  const value = currentAddress();
+  const probe = get("probe");
+  probe.hidden = !value;
+  if (value) probe.href = "http://"+value+"/display.html?probe=1";
+  get("make-link").disabled = !enabled || busy || !panels.value || !value;
+  get("stop-link").disabled = !enabled || busy || !panels.value;
+  get("send-cast").disabled = get("make-link").disabled || !device.value;
+  get("save-cast").disabled = !value || !csrf;
+}
+function clear() {
+  watch = null;
+  get("lan-output").hidden = true; out.value = ""; get("open-link").removeAttribute("href"); status.textContent = "";
+}
+const action = (panel, action)=>api("api/lan",{panel,action});
+function watchPanel(panel) {
+  const id = {}, started = Date.now();
+  watch = id;
+  async function check() {
+    if (watch !== id) return;
+    try {
+      const result = await action(panel,"status");
+      if (watch !== id) return;
+      const elapsed = Date.now()-started > 16000;
+      if (result.rendered) status.textContent = "En skærm har bekræftet visningen.";
+      else if (result.stage === "idle") {
+        status.textContent = "Skærmlinket er lukket eller udløbet."; return;
+      } else if (result.stage === "data") status.textContent = "Paneldata er hentet; afventer visning på skærmen.";
+      else if (result.stage === "page") status.textContent = "Skærmen åbnede siden, men har ikke hentet paneldata endnu.";
+      else status.textContent = elapsed ? "Ingen skærm har åbnet siden. Test skærmporten. Hvis linket åbner i browseren, så prøv direkte visning på Nest Hub." : "Venter på kvittering fra skærmen.";
+    } catch { if (watch === id) status.textContent = "Kunne ikke hente skærmens status."; }
+    if (watch === id) setTimeout(check,3000);
+  }
+  check();
+}
+address.oninput = controls; device.onchange = controls; panels.onchange = () => {clear(); controls();};
+get("lan-form").onsubmit = async event => {
+  event.preventDefault();
+  try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
+  catch {get("settings-status").textContent = "Kunne ikke gemme indstillingerne.";}
+};
+get("make-link").onclick = async () => {
+  const panel = panels.value, value = currentAddress();
+  if (!value) return;
+  busy = true; clear(); controls();
+  try {
+    const {key} = await action(panel,"start");
+    if (panels.value !== panel) return;
+    out.value = "http://"+value+"/display.html#screen="+key;
+    get("open-link").href = out.value;
+    get("lan-output").hidden = false;
+    watchPanel(panel);
+  } catch {status.textContent = "Kunne ikke oprette skærmlinket.";}
+  finally {busy = false; controls();}
+};
+get("stop-link").onclick = async () => {
+  const panel = panels.value;
+  busy = true; controls();
+  try {await action(panel,"stop");clear();status.textContent = "Skærmlinket er lukket.";}
+  catch {status.textContent = "Kunne ikke lukke skærmlinket.";}
+  finally {busy = false; controls();}
+};
+get("refresh-screens").onclick = async () => {
+  const previous = device.value;
+  device.replaceChildren(new Option("Vælg en skærm","")); controls();
+  get("refresh-screens").disabled = true;
+  try {
+    const result = await api("api/lan/devices");
+    if (!result.available) { help.textContent = "Cast kræver DashCast-integrationen. Du kan stadig oprette et skærmlink."; return; }
+    for (const screen of result.devices) {
+      const row = new Option(screen.name+(screen.ready?"":" (optaget eller offline)"),screen.id);
+      row.disabled = !screen.ready;
+      device.append(row);
+    }
+    if ([...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
+    help.textContent = result.devices.length ? "Vælg en ledig skærm." : "Der blev ikke fundet nogen Cast-skærme.";
+  } catch { help.textContent = "Kunne ikke finde skærme i Home Assistant."; }
+  finally {get("refresh-screens").disabled = false; controls();}
+};
+get("send-cast").onclick = async () => {
+  const panel = panels.value, target = device.value, value = currentAddress();
+  if (!panel || !target || !value || busy) return;
+  busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
+  try {
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked});
+    if (panels.value !== panel) return;
+    if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
+    if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
+    if (!response.ok) throw new Error();
+    watchPanel(panel);
+  } catch {status.textContent = "Kunne ikke sende panelet til skærmen.";}
+  finally {busy = false; controls();}
+};
+try {
+  const [settings, saved] = await Promise.all([api("api/lan/status"),api("api/panels")]);
+  enabled = settings.enabled; csrf = saved.csrf;
+  address.value = settings.address || ""; direct.checked = settings.force === true;
+  panels.replaceChildren(...saved.panels.map(p=>new Option(p.name,p.id)));
+  const selected = new URLSearchParams(location.search).get("panel");
+  if (saved.panels.some(p=>p.id===selected)) panels.value = selected;
+  get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = !enabled;
+  if (!enabled) get("lan-help").textContent = "Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.";
+  else if (!panels.value) status.textContent = "Gem et panel i panelbyggeren først.";
+  controls();
+} catch {status.textContent = "Kunne ikke hente indstillingerne.";}

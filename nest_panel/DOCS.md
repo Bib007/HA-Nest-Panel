@@ -1,9 +1,9 @@
 # Nest Panel
 
-Åbn **Nest Panel** i Home Assistants sidepanel, og vælg **Indstillinger → Panelbygger**. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
+Åbn **Nest Panel** i Home Assistants sidepanel. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
 
-Opret et nyt panel til en vilkårlig skærm eller et rum. Vælg tema og felter, navngiv dem, og fordel dem på faner. Gem, og vælg **Åbn visning** for at se resultatet. Panelet gemmes i appens egne data; det ændrer ingen Home Assistant-dashboards eller entiteter.
+- **Panelbygger:** Opret et panel pr. skærm, søg efter felter, og tilføj dem fra søgeresultaterne. Vælg fane, visningsnavn og korttype, og se det samme layout i forhåndsvisningen og på skærmen. Mini-grafer bruger de seneste seks timers registrerede målinger fra numeriske sensorer. Ved for lidt historik vises værdien stadig.
+- **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/workbench/CAST.md).
+- **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og er ikke tilgængelig fra lokale skærmlinks.
 
-Lokal skærmvisning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/builder-cast/CAST.md) for valg af port, Cast-knappen og skærmlinks uden Google-registrering. Cast-knappen kræver, at DashCast allerede er opsat i Home Assistant; en almindelig skærm med browser kan åbne linket uden DashCast. Appens administration kan kun nås via Ingress.
-
-Den oprindelige visning under Indstillinger kan stadig bruges. Dens lys- og ventilatorknapper kræver en separat betjeningsnøgle på mindst 16 tegn. Ingen styring er tilgængelig fra lokale skærmlinks.
+Eksisterende paneler og entiteter ændres ikke ved indlæsning. Nest Panel ændrer ingen Home Assistant-dashboards.

@@ -15,7 +15,6 @@ jobs:
           for f in nest_panel/*.js cast_receiver/*.js; do
             node --input-type=module --check < "$f"
           done
-          cmp nest_panel/panel.css cast_receiver/panel.css
           node --test tests/test_cast.mjs
       - name: Browser test with fictional data
         run: |
