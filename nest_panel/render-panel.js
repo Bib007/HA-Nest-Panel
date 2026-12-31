@@ -52,7 +52,7 @@ function valid(payload) {
 }
 export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
   let active, shown;
-  const pending = new Set();
+  const pending = new Set(), recentTap = new Map();
   function render(payload) {
     if (!valid(payload)) return false;
     shown = payload;
@@ -95,13 +95,35 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
         }
         const stateOk = isToggle ? ["on","off"].includes(tile.value) : tile.value !== "unavailable";
         button.disabled = !perform || tile.slot === undefined || !stateOk || pending.has(tile.slot);
-        button.onclick = async () => {
+        async function activate() {
           if (button.disabled || pending.has(tile.slot)) return;
           pending.add(tile.slot);
           button.disabled = true;
           try { await perform(tile.slot, isToggle ? (isOn ? "turn_off" : "turn_on") : "press"); }
           finally { pending.delete(tile.slot); if (shown) render(shown); }
+        }
+        button.onclick = () => {
+          if (Date.now() - (recentTap.get(tile.slot) || 0) >= 500) activate();
         };
+        // Some Cast receivers pass touch events without synthesizing a click.
+        // Leave swipes untouched, and suppress the synthetic click after an accepted tap.
+        let touch;
+        button.addEventListener("touchstart", event => {
+          const t = event.touches[0];
+          touch = !button.disabled && event.touches.length === 1 ?
+            {id:t.identifier,x:t.clientX,y:t.clientY,at:Date.now()} : null;
+        }, {passive:true});
+        button.addEventListener("touchcancel",()=>{touch=null;}, {passive:true});
+        button.addEventListener("touchend", event => {
+          const start = touch;
+          touch = null;
+          if (!start || button.disabled || event.touches.length || Date.now()-start.at>700) return;
+          const point = Array.from(event.changedTouches).find(t=>t.identifier===start.id);
+          if (!point || Math.hypot(point.clientX-start.x,point.clientY-start.y)>14) return;
+          if (event.cancelable) event.preventDefault();
+          recentTap.set(tile.slot,Date.now());
+          activate();
+        }, {passive:false});
         card.append(button);
         if (!stateOk && tile.slot !== undefined) {
           const unavailable=document.createElement("small");
