@@ -1,3 +1,11 @@
+# 0.3.0
+
+- Vælg entiteter i Home Assistant uden YAML; gem valget i appens data.
+- Begræns panelets API til Ingress; fjern direkte LAN-port og beskyt skrivning mod CSRF.
+- Behold betjeningsnøglen og begræns styring til valgte lys og ventilatorer.
+- Tilføj automatiske API-tests og Docker-build til amd64 og arm64.
+- Casting og installation på en rigtig HAOS er endnu ikke verificeret.
+
 # 0.2.0
 
 - Fix JavaScript initialization syntax.

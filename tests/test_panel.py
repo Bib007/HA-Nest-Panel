@@ -1,0 +1,87 @@
+import http.client
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nest_panel"))
+import server
+
+class PanelTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        options = Path(temp.name) / "options.json"
+        options.write_text(json.dumps({"entities": ["light.bedroom"], "control_key": "test-key-not-a-secret"}))
+        for name, value in {"OPTIONS": options, "SETTINGS": options.with_name("panel.json")}.items():
+            self.enterContext(patch.object(server, name, value))
+        self.ha = self.enterContext(patch.object(server, "ha", return_value=[
+            {"entity_id": "light.bedroom", "state": "on", "attributes": {"friendly_name": "Bedroom"}},
+            {"entity_id": "fan.bedroom", "state": "off", "attributes": {}},
+        ]))
+        self.httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        worker = threading.Thread(target=self.httpd.serve_forever)
+        worker.start()
+        self.addCleanup(worker.join)
+        self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
+
+    def call(self, method, url, data=None, headers=None):
+        with_connection = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=3)
+        try:
+            with_connection.request(method, url, None if data is None else json.dumps(data),
+                                    {"Content-Type": "application/json", **(headers or {})})
+            response = with_connection.getresponse()
+            return response.status, response.read()
+        finally:
+            with_connection.close()
+
+    def ingress(self):
+        self.enterContext(patch.object(server, "INGRESS_IP", "127.0.0.1"))
+
+    def test_direct_access_denied_even_with_forwarded_address(self):
+        headers = {"X-Forwarded-For": "172.30.32.2", "X-Panel-CSRF": server.CSRF}
+        for path in ("/", "/api/states", "/api/entities", "/setup.html", "/api/config"):
+            self.assertEqual(self.call("GET", path, headers=headers)[0], 403)
+        self.assertEqual(self.call("POST", "/api/config", {"entities": []}, headers)[0], 403)
+        self.ha.assert_not_called()
+
+    def test_graphical_config_can_change_selection_without_yaml(self):
+        self.ingress()
+        self.assertIn(b"setup.js", self.call("GET", "/setup.html")[1])
+        self.assertIn(b"fan.bedroom", self.call("GET", "/api/entities")[1])
+        self.assertNotIn(b"fan.bedroom", self.call("GET", "/api/states")[1])
+        cfg = json.loads(self.call("GET", "/api/config")[1])
+        self.assertEqual(set(cfg), {"entities", "csrf"})
+        headers = {"X-Panel-CSRF": cfg["csrf"], "Sec-Fetch-Site": "same-origin"}
+        self.assertEqual(self.call("POST", "/api/config", {"entities": ["fan.bedroom"]}, headers)[0], 200)
+        self.assertEqual(server.read_json(server.SETTINGS), {"entities": ["fan.bedroom"]})
+        self.assertNotIn(b"light.bedroom", self.call("GET", "/api/states")[1])
+        self.assertIn(b"fan.bedroom", self.call("GET", "/api/states")[1])
+
+    def test_config_changes_fail_closed(self):
+        self.ingress()
+        body = {"entities": ["fan.bedroom"]}
+        self.assertEqual(self.call("POST", "/api/config", body)[0], 403)
+        headers = {"X-Panel-CSRF": server.CSRF, "Sec-Fetch-Site": "cross-site"}
+        self.assertEqual(self.call("POST", "/api/config", body, headers)[0], 403)
+        self.assertEqual(self.call("POST", "/api/config", {"entities": ["light.unknown"]},
+                                   {"X-Panel-CSRF": server.CSRF})[0], 400)
+        self.assertFalse(server.SETTINGS.exists())
+
+    def test_control_requires_both_key_and_configured_entity(self):
+        self.ingress()
+        self.ha.reset_mock()
+        full = {"X-Panel-CSRF": server.CSRF, "X-Panel-Key": "test-key-not-a-secret"}
+        self.assertEqual(self.call("POST", "/api/control", {"entity_id": "light.bedroom", "action": "turn_off"},
+                                   {"X-Panel-CSRF": server.CSRF})[0], 403)
+        self.assertEqual(self.call("POST", "/api/control", {"entity_id": "fan.bedroom", "action": "turn_off"}, full)[0], 403)
+        self.ha.assert_not_called()
+        self.assertEqual(self.call("POST", "/api/control", {"entity_id": "light.bedroom", "action": "turn_off"}, full)[0], 200)
+        self.ha.assert_called_once_with("services/light/turn_off", {"entity_id": "light.bedroom"})
+
+if __name__ == "__main__":
+    unittest.main()
