@@ -40,6 +40,7 @@ class Watch:
     force: bool
     quiet: QuietHours
     recovered_after: float | None = None
+    quiet_sound: bool = False
 
     def can_recast(self, last_seen, monotonic_now, now):
         return (last_seen is not None and monotonic_now - last_seen >= STALE_AFTER

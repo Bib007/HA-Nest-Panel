@@ -10,6 +10,8 @@ server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
 cast_file = Path(str(state_file) + ".cast")
 off_file = Path(str(state_file) + ".off")
+volume_file = Path(str(state_file) + ".volume")
+volume_levels = [0.42]
 night_file = Path(str(state_file) + ".night")
 light_file = Path(str(state_file) + ".light")
 button_file = Path(str(state_file) + ".button")
@@ -25,6 +27,14 @@ def ha(path, data=None):
     if path == "services/dash_cast/load_url":
         assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
         cast_file.write_text(data["url"])
+        return []
+    if path == "states/media_player.test_hub":
+        return {"state":"idle","attributes":{"volume_level":volume_levels[-1],"is_volume_muted":False}}
+    if path == "services/media_player/volume_set":
+        import json
+        assert data["entity_id"] == "media_player.test_hub"
+        volume_levels.append(data["volume_level"])
+        volume_file.write_text(json.dumps(volume_levels))
         return []
     if path == "states/automation.test_night":
         return {"state":"on"}

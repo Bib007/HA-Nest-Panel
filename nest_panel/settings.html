@@ -22,6 +22,9 @@
 <p id="control-note">Vælg en skærm først. Valget huskes i denne browser for dette panel og denne skærm.</p>
 <div class="bar"><button id="refresh-screens" type="button">Find skærme</button><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
 <p id="cast-help" role="status"></p>
+<label class="inline"><input type="checkbox" id="quiet-sound"> Dæmp lyden, mens panelet åbner</label>
+<small>Gælder den valgte skærm, også ved automatisk genforbindelse. Nest Panel ændrer ikke lydstyrken på en skærm, der er slået fra eller sat på lydløs.</small>
+<p id="quiet-sound-status" role="status"></p>
 <details><summary>Automatisk genforbindelse</summary>
 <label class="inline"><input type="checkbox" id="watch-cast"> Genforbind automatisk, hvis panelet forsvinder</label>
 <p>Gælder denne Cast-session. Nest Panel forsøger kun igen på en ledig skærm, der allerede har bekræftet panelet. Luk skærmlinket her for at stoppe genforbindelsen.</p>

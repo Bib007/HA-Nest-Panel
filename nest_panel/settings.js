@@ -2,6 +2,7 @@ const get = id=>document.getElementById(id);
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
+const quietSound = get("quiet-sound"), soundStatus = get("quiet-sound-status");
 const watchdog = get("watch-cast"), quietStart = get("quiet-start"), quietEnd = get("quiet-end");
 const watchZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 get("watch-zone").textContent = watchZone ? "Tiderne følger din browsers tidszone: "+watchZone : "Tidszonen kunne ikke findes.";
@@ -51,6 +52,7 @@ function controls() {
   const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
+  quietSound.disabled = busy || !screensLoaded || !device.value;
   allowLink.disabled = busy || !hasControls;
   const noteText = noteForControls(hasControls);
   const note = get("control-note");
@@ -89,7 +91,8 @@ function watchPanel(panel) {
 }
 address.oninput = controls;
 device.onchange = () => {
-  watchdog.checked = false;
+  watchdog.checked = quietSound.checked = false;
+  soundStatus.textContent = "";
   if (device.value) writePreference("last-screen:"+panels.value,device.value);
   restoreScreenChoice(); controls();
 };
@@ -98,7 +101,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {watchdog.checked=false;allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
+panels.onchange = () => {watchdog.checked=quietSound.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -162,11 +165,14 @@ get("send-cast").onclick = async () => {
   const recovery = watchdog.checked ? {watchdog:{start:quietStart.value,end:quietEnd.value,zone:watchZone}} : {};
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
-    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,...recovery});
+    soundStatus.textContent="";
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,quiet_sound:quietSound.checked,...recovery});
     if (panels.value !== panel) return;
     if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
     if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
     if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (result.sound==="unconfirmed") soundStatus.textContent="Lydstyrken kunne ikke bekræftes efter Cast. Tjek den på skærmen.";
     watchPanel(panel);
   } catch {status.textContent = "Kunne ikke sende panelet til skærmen.";}
   finally {busy = false; controls();}

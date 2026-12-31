@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from lan_screen import ScreenHandler, ScreenSessions
 from cast_watchdog import QuietHours, Watch
+from quiet_cast import quiet_cast
 
 from ipaddress import IPv4Address, IPv4Network
 
@@ -79,6 +80,19 @@ def send_cast(device, address, force, key, attempt):
     ha("services/dash_cast/load_url", {"entity_id": device, "force": force,
         "url": f"http://{address}/display.html?attempt={attempt}#screen={key}"})
 
+def send_with_sound_option(panel, device, address, force, key, attempt, quiet_sound):
+    if not quiet_sound:
+        send_cast(device, address, force, key, attempt)
+        return "unchanged"
+    stamp = SCREENS.clock()
+
+    def received_after_start():
+        state = SCREENS.cast_watch(panel, attempt)
+        return state is not None and state[1] is not None and state[1] >= stamp
+
+    return quiet_cast(ha, device, lambda: send_cast(device, address, force, key, attempt),
+                      sleep, received_after_start)
+
 def watch_casts_once(now):
     if not CAST_LOCK.acquire(blocking=False):
         return
@@ -105,7 +119,13 @@ def watch_casts_once(now):
                     # One attempt per interruption, including uncertain service results.
                     watch.recovered_after = SCREENS.clock()
                     try:
-                        send_cast(device, watch.address, watch.force, state[0], watch.attempt)
+                        if watch.quiet_sound:
+                            sound = send_with_sound_option(watch.panel, device, watch.address,
+                                                           watch.force, state[0], watch.attempt, True)
+                            if sound == "unconfirmed":
+                                print("Cast: lydstyrken kunne ikke bekræftes efter genforbindelse", flush=True)
+                        else:
+                            send_cast(device, watch.address, watch.force, state[0], watch.attempt)
                     except (OSError, ValueError, RuntimeError):
                         pass
     finally:
@@ -471,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
                 persist_json(CAST_SETTINGS, settings)
                 return self.reply(200, settings)
             if self.path == "/api/lan/cast":
-                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog"} or not isinstance(data.get("force", False), bool) or not isinstance(data.get("controls", False), bool):
+                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog", "quiet_sound"} or any(type(data.get(k, False)) is not bool for k in ("force", "controls", "quiet_sound")):
                     raise ValueError("Invalid cast request")
                 panel = data["panel"]
                 device = data["device"]
@@ -496,14 +516,16 @@ class Handler(BaseHTTPRequestHandler):
                         key, attempt = SCREENS.start(panel, cast=True,
                             controls=data.get("controls", False) and panel_can_control(profile))
                     try:
-                        send_cast(device, address, data.get("force", False), key, attempt)
+                        sound = send_with_sound_option(panel, device, address, data.get("force", False),
+                                                      key, attempt, data.get("quiet_sound", False))
                     except (OSError, RuntimeError, ValueError):
                         SCREENS.revoke(key)
                         return self.reply(503, {"error": "Cast request not confirmed"})
                     CAST_WATCHES.pop(device, None)
                     if quiet:
-                        CAST_WATCHES[device] = Watch(panel, device, attempt, address, data.get("force", False), quiet)
-                    return self.reply(202, {"sent": True})
+                        CAST_WATCHES[device] = Watch(panel, device, attempt, address, data.get("force", False),
+                                                     quiet, quiet_sound=data.get("quiet_sound", False))
+                    return self.reply(202, {"sent": True, "sound": sound})
                 finally:
                     CAST_LOCK.release()
             if self.path == "/api/lan":

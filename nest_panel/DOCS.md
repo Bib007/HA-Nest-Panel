@@ -17,3 +17,5 @@ Vælg lamper under **Panelbygger → Sluk alt**, og tryk **Gem valg for Sluk alt
 Vælg i Indstillinger, om **Godnat** slukker lamperne fra Sluk alt eller bruger én eksisterende Home Assistant-automation. Skærmen beder om bekræftelse. Aktive automationer kører kun, hvis deres betingelser er opfyldt.
 
 Under **Indstillinger → Automatisk genforbindelse** kan du vælge en stilleperiode og slå genforbindelse til for næste Cast. Den kræver en bekræftet panelvisning og forsøger kun igen, når Home Assistant melder skærmen ledig. Den ændrer ikke lydstyrken. Efter en genstart af appen skal du caste manuelt igen.
+
+**Dæmp lyden, mens panelet åbner** er frivilligt for den valgte Cast-session. Når en ledig skærm rapporterer sin lydstyrke og ikke er på lydløs, sænker appen den kort til 5 %. Efter Cast forsøger den at gendanne den tidligere lydstyrke, hvis den ikke er ændret undervejs. Tjek skærmens lydstyrke, hvis appen viser, at den ikke kunne bekræftes.

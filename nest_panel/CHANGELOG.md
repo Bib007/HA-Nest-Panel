@@ -1,3 +1,7 @@
+# 0.11.0-beta.6
+
+- Vælg dæmpet Cast-start for den valgte skærm og genforbindelser. Lydstyrken sænkes kort uden at slå lydløs fra.
+
 # 0.11.0-beta.5
 
 - Tilføj frivillig automatisk genforbindelse til en ledig Cast-skærm med valgfri stilleperiode. Den ændrer ikke lydstyrken.
