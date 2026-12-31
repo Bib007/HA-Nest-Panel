@@ -515,6 +515,11 @@ function renderEditor(p){
     title.textContent=cardEditorName(tile);summary.append(number,title);
     const editor=renderTileEditor(tile,index,p);
     summary.ondragover=editor.ondragover;summary.ondrop=editor.ondrop;
+    const handle=editor.querySelector(".drag-handle");
+    if(handle){
+      handle.onclick=event=>{event.preventDefault();event.stopPropagation();};
+      summary.append(handle);
+    }
     card.append(summary,editor);
     card.ontoggle=()=>{
       if(!card.isConnected)return;

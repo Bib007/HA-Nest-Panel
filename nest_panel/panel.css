@@ -80,3 +80,5 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 .cards[data-compact-controls=true] .tile .light-action{width:var(--tile-button,36px);height:var(--tile-button,36px);margin-top:0}
 @media(max-width:550px){.display .cards[data-columns="5"],.display .cards[data-columns="6"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.display .cards[data-columns="5"],.display .cards[data-columns="6"]{grid-template-columns:minmax(0,1fr)}}
+
+.card-settings>summary>.drag-handle{margin-left:auto;padding-inline:.35rem}.card-settings>summary:has(>.drag-handle)::after{margin-left:.1rem}

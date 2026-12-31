@@ -1,6 +1,6 @@
 # 0.11.0-beta.12
 
-- Vis kun åbne eller utilgængelige kontakter før Godnat, og vis knappen som en måne.
+- Vis åbne vinduer og døre før Godnat, og advar hvis en kontakt ikke svarer, og vis knappen som en måne.
 - Vælg urtype særskilt til natvisning; berør skærmen for at vågne, og lad timeren vende tilbage til uret.
 - Vælg lavere knapper, op til seks kort i bredden og nummererede kortindstillinger, der kan foldes sammen.
 - Knyt en Home Assistant-knaphjælper til en aktiv Cast-session.

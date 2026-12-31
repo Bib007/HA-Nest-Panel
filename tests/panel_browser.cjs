@@ -175,9 +175,14 @@ async function openCard(page, name) {
    await admin.getByLabel('Visning for Testknap').selectOption('press');
    const handle=admin.getByLabel('Træk for at flytte Testknap');
    const target=admin.locator('#items>.card-settings>summary').filter({has:admin.getByText('Testlampe',{exact:true})});
-   await handle.dragTo(target,{targetPosition:{x:24,y:3}});
+   const transferData=await admin.evaluateHandle(()=>new DataTransfer());
+   const targetPosition=await target.evaluate(el=>({clientY:el.getBoundingClientRect().top+1}));
+   await handle.dispatchEvent('dragstart',{dataTransfer:transferData});
+   await target.dispatchEvent('dragover',{dataTransfer:transferData,...targetPosition});
+   await target.dispatchEvent('drop',{dataTransfer:transferData,...targetPosition});
+   await transferData.dispose();
    await admin.waitForFunction(()=>{
-     const names=[...document.querySelectorAll('#items>.card-settings>summary')].map(e=>e.lastElementChild.textContent);
+     const names=[...document.querySelectorAll('#items>.card-settings>summary')].map(e=>e.children[1].textContent);
      return names.indexOf('Testknap')>=0&&names.indexOf('Testknap')<names.indexOf('Testlampe');
    });
    await admin.getByRole('button',{name:'Tilføj lysoversigt'}).click();
