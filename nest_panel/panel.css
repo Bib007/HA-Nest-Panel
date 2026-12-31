@@ -74,10 +74,13 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 .night-action>span{font-size:1.55em;line-height:1}.night-contact-icon{display:inline-grid;place-items:center;min-width:1.4em;margin-right:.45em;border-radius:4px;background:var(--card);color:var(--accent);font-weight:700}
 .cards[data-columns="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}.cards[data-columns="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}
 .tile{min-width:0;overflow-wrap:anywhere}.light-info{min-width:0}
-.cards[data-compact-controls=true] .tile{padding:8px;min-height:var(--tile-height,52px)}
-.cards[data-compact-controls=true] .tile.light-tile{grid-template-columns:minmax(0,1fr) min(100%,var(--tile-button,36px));gap:5px}
-.cards[data-compact-controls=true] .tile .tile-action{min-height:var(--tile-button,34px);padding-block:3px;margin-top:4px}
-.cards[data-compact-controls=true] .tile .light-action{width:var(--tile-button,36px);height:var(--tile-button,36px);margin-top:0}
+.cards[data-compact-controls=true] .tile{padding:4px 6px;min-height:var(--tile-height,calc(var(--compact-button-height,28px) + 10px))}
+.cards[data-compact-controls=true] .tile strong{margin-top:2px}
+.cards[data-compact-controls=true] .tile.light-tile{grid-template-columns:minmax(0,1fr) min(100%,var(--compact-button-height,28px));gap:4px}
+.cards[data-compact-controls=true] .tile .tile-action,[data-compact-controls=true] .bulk-off{height:var(--compact-button-height,28px);min-height:0;padding:0 6px;margin-top:3px;font-size:.8rem;line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cards[data-compact-controls=true] .tile .light-action{width:var(--compact-button-height,28px);margin:0;padding:0}
+.cards[data-compact-controls=true] .tile .bulb-icon{width:min(24px,calc(var(--compact-button-height,28px) - 6px));height:min(24px,calc(var(--compact-button-height,28px) - 6px))}
+#compact-height-field{grid-column:1/-1}#compact-height-field label,#compact-height-field small{display:block}#compact-height-field output{margin-left:.5rem;font-variant-numeric:tabular-nums}
 @media(max-width:550px){.display .cards[data-columns="5"],.display .cards[data-columns="6"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.display .cards[data-columns="5"],.display .cards[data-columns="6"]{grid-template-columns:minmax(0,1fr)}}
 

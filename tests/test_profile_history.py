@@ -7,6 +7,16 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "nest_panel"))
 from panel_profiles import clean_panels, compact_history, display_payload
 
 class GraphHistoryTest(unittest.TestCase):
+    def test_compact_layout_preserves_numeric_button_height(self):
+        pattern = re.compile(r"^[a-z_]+\.[a-z_]+$")
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[],
+                   "layout":{"columns":6,"gap":"compact","compact_controls":True,"button_height":22}}
+        self.assertEqual(clean_panels([profile],pattern)[0],profile)
+        for invalid in (21,45,True,22.5):
+            profile["layout"]["button_height"]=invalid
+            with self.assertRaises(ValueError):
+                clean_panels([profile],pattern)
+
     def test_analog_clock_size(self):
         pattern = re.compile(r"^[a-z_]+\.[a-z_]+$")
         profile = {"id":"p","name":"Panel","theme":"warm","tiles":[]}

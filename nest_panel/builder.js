@@ -480,7 +480,9 @@ function render() {
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";
   get("columns").value = String(p?.layout?.columns ?? 0); get("gap").value = p?.layout?.gap || "normal";
   get("compact-controls").checked=p?.layout?.compact_controls===true;
-  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","gap","compact-controls"]) get(id).disabled = !p || busy;
+  get("compact-height").value=p?.layout?.button_height??28;
+  showCompactHeight();
+  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","gap","compact-controls","compact-height"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("copy").disabled = !p || get("new").disabled;
   get("export-panel").disabled = !p || busy;
@@ -610,12 +612,19 @@ get("name").oninput=e=>{
   current().name=e.target.value;get("profiles").selectedOptions[0].textContent=e.target.value||"Nyt panel";changed();
 };
 get("theme").onchange=e=>{current().theme=e.target.value;changed();};
+function showCompactHeight(){
+  get("compact-height-field").hidden=!get("compact-controls").checked;
+  get("compact-height-value").value=get("compact-height").value+" px";
+}
 function applyLayout(){
   const p=current(); if(!p)return;
   const columns=Number(get("columns").value),gap=get("gap").value;
   const compact=get("compact-controls").checked;
-  if (!columns && gap==="normal" && !compact)delete p.layout;
-  else p.layout={columns,gap,...(compact?{compact_controls:true}:{})};
+  const height=get("compact-height").valueAsNumber;
+  const customHeight=Number.isInteger(height)&&height>=22&&height<=44&&height!==28;
+  if (!columns && gap==="normal" && !compact && !customHeight)delete p.layout;
+  else p.layout={columns,gap,...(compact?{compact_controls:true}:{}),...(customHeight?{button_height:height}:{})};
+  showCompactHeight();
   changed();
 }
 get("theme-preview-time").oninput=renderPreview;
@@ -627,6 +636,7 @@ get("add-schedule").onclick=()=>{
   p.schedule.push({at:time,theme:p.schedule.length?"dim":"day"});changed(true);
 };
 get("columns").onchange=get("gap").onchange=get("compact-controls").onchange=applyLayout;
+get("compact-height").oninput=applyLayout;
 get("find").oninput=get("ha-groups-only").onchange=catalogView;
 function addLightsTile(kind) {
   const p=current();

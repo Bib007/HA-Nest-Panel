@@ -503,6 +503,8 @@ async function openCard(page, name) {
    await admin.getByLabel('Ur i natvisning').selectOption('seconds');
    await admin.getByLabel('Kort i bredden').selectOption('6');
    await admin.getByLabel('Lavere knapper og tættere kort').check();
+   await admin.getByLabel('Knaphøjde i kompakt layout').fill('22');
+   assert.equal(await admin.locator('#compact-height-value').innerText(),'22 px');
    await admin.getByLabel('Sekunder før uret vises igen').fill('5');
    await admin.getByLabel('Sekunder før uret vises igen').press('Tab');
    await admin.getByRole('button',{name:'Gem paneler'}).click();
@@ -519,6 +521,11 @@ async function openCard(page, name) {
    await clockView.locator('#clock[data-style="analog"][data-clock-size="large"]').waitFor();
    await clockView.locator('#cards[data-columns="6"][data-compact-controls="true"]').waitFor();
    assert.equal(await clockView.locator('#cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),6);
+   await clockView.getByRole('button',{name:'Hjem',exact:true}).click();
+   const compactButton=clockView.locator('#cards .light-action').first();
+   await compactButton.waitFor();
+   assert.deepEqual(await compactButton.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[22,22]);
+   assert.equal(await clockView.locator('#cards .tile-action:not(.light-action)').first().evaluate(el=>el.offsetHeight),22);
    await clockView.clock.fastForward(6000);
    await clockView.getByRole('button',{name:'Vis panelet'}).waitFor();
    await clockView.close();
@@ -547,6 +554,7 @@ async function openCard(page, name) {
    await openCard(admin,'Aftenlys');
    const groupProps=admin.locator('.lights-editor').filter({has:admin.getByLabel('Navn på lysgruppe')});
    await groupProps.getByText('Størrelse og tekst',{exact:true}).click();
+   await admin.getByLabel('Lavere knapper og tættere kort').uncheck();
    await groupProps.getByLabel('Knapstørrelse i px for lysgruppe').fill('64');
    await groupProps.getByLabel('Knapstørrelse i px for lysgruppe').press('Tab');
    await finalPreview.getByRole('button',{name:'Hjem',exact:true}).click();

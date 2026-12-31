@@ -1,3 +1,7 @@
+# Ikke udgivet
+
+- Justér knaphøjden fra 22 til 44 px i kompakt layout. Dette sænker også kortenes standardhøjde, så der er plads til flere rækker.
+
 # 0.11.0-beta.12
 
 - Vis åbne vinduer og døre før Godnat, og advar hvis en kontakt ikke svarer, og vis knappen som en måne.

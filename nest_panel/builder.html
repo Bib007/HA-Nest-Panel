@@ -12,6 +12,9 @@
 <fieldset class="layout-options"><legend>Skærmlayout</legend>
 <label for="columns">Kort i bredden</label><select id="columns"><option value="0">Automatisk</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
 <label class="inline"><input id="compact-controls" type="checkbox"> Lavere knapper og tættere kort</label>
+<div id="compact-height-field" hidden><label for="compact-height">Knaphøjde i kompakt layout</label>
+<input id="compact-height" type="range" min="22" max="44" step="1" value="28"><output id="compact-height-value" for="compact-height">28 px</output>
+<small>Gælder alle knapper på dette panel i kompakt layout.</small></div>
 <label for="gap">Afstand mellem kort</label><select id="gap"><option value="compact">Tæt</option><option value="normal">Normal</option><option value="spacious">Luftig</option></select>
 </fieldset>
 <fieldset id="theme-schedule"><legend>Design i løbet af døgnet</legend>
