@@ -58,18 +58,22 @@ def clean_panels(raw, entity_pattern):
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
             if isinstance(tile, dict) and tile.get("kind") == "lights":
-                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit"} or tile["section"] not in SECTIONS:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control"} or tile["section"] not in SECTIONS:
                     raise ValueError("Invalid light overview")
                 entities = tile["entity_ids"]
                 if (not isinstance(entities, list) or len(entities) > MAX_LIGHTS or
                         any(not isinstance(e,str) or not e.startswith("light.") or not entity_pattern.fullmatch(e) for e in entities)):
                     raise ValueError("Invalid light selection")
+                group_control = tile.get("group_control", False)
+                if type(group_control) is not bool:
+                    raise ValueError("Invalid light group")
                 name_limit = tile.get("name_limit", MAX_LIGHTS)
                 if type(name_limit) is not int or not 0 <= name_limit <= MAX_LIGHTS:
                     raise ValueError("Invalid light name limit")
                 result.append({"kind":"lights", "entity_ids":list(dict.fromkeys(entities)), "section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True), **geometry,
-                               **({"name_limit":name_limit} if name_limit != MAX_LIGHTS else {})})
+                               **({"name_limit":name_limit} if name_limit != MAX_LIGHTS else {}),
+                               **({"group_control":True} if group_control and entities else {})})
                 continue
             if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size"}:
                 raise ValueError("Invalid tile")
@@ -125,7 +129,12 @@ def display_payload(profile, current, label, history=None, *, controls=False, hi
     for slot, tile in enumerate(profile["tiles"]):
         geometry = {"size": tile["size"]} if "size" in tile else {}
         if tile.get("kind") == "lights":
-            tiles.append({**lights_status(tile, current, label), **geometry})
+            item = {**lights_status(tile, current, label), **geometry}
+            if tile.get("group_control"):
+                item["control"] = "light_group"
+                if controls:
+                    item["slot"] = slot
+            tiles.append(item)
             continue
         row = current.get(tile["entity_id"], {})
         attrs = row.get("attributes") or {}

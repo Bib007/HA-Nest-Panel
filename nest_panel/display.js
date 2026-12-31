@@ -15,7 +15,7 @@ const key = new URLSearchParams(location.hash.slice(1)).get("screen");
 const local = /^[A-Za-z0-9_-]{43}$/.test(key || "");
 const slug = new URLSearchParams(location.search).get("panel");
 const headers = local ? {"X-Nest-Screen":key} : {};
-async function sendAction(slot, action) {
+async function sendAction(slot, action, group=false) {
   if (!local) return;
   const status = get("action-status");
   waiting++; changes++;
@@ -40,11 +40,12 @@ async function sendAction(slot, action) {
         if (!result.ok) continue;
         const {value} = await result.json();
         if (value !== expected) continue;
-        if (snapshot) {
+        if (snapshot && !group) {
           snapshot = {...snapshot,tiles:snapshot.tiles.map(t=>t.slot===slot?{...t,value}:t)};
           render(snapshot);
         }
-        status.textContent = expected === "on" ? "Tændt." : "Slukket.";
+        status.textContent = group ? (expected==="on"?"Alle valgte lys er tændt.":"Alle valgte lys er slukket.") :
+          expected === "on" ? "Tændt." : "Slukket.";
         return;
       }
       status.textContent = "Kommando sendt. Venter på bekræftet status fra Home Assistant.";

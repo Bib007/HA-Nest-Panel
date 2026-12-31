@@ -1,3 +1,7 @@
+# 0.11.0-beta.7
+
+- Gør en lysoversigt til en lysgruppe med knapper til at tænde og slukke de valgte lamper samlet.
+
 # 0.11.0-beta.6
 
 - Vælg dæmpet Cast-start for den valgte skærm og genforbindelser. Lydstyrken sænkes kort uden at slå lydløs fra.

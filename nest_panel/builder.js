@@ -192,6 +192,9 @@ function lightsEditor(tile,index,profile) {
     changed();
   };
   hint.textContent="Er flere lys tændt, vises kun antallet. Brug 0 for altid at skjule navnene.";
+  const group=document.createElement("input");
+  group.type="checkbox";group.checked=tile.group_control===true;group.disabled=busy;
+  group.onchange=()=>{if(group.checked)tile.group_control=true;else delete tile.group_control;changed();};
   name.disabled=section.disabled=busy;
   const filter=document.createElement("input"), count=document.createElement("p"), list=document.createElement("div");
   const selections=document.createElement("div");
@@ -231,7 +234,7 @@ function lightsEditor(tile,index,profile) {
   const heading=document.createElement("strong");heading.textContent="Lysoversigt";
   const remove=document.createElement("button");remove.textContent="Fjern lysoversigt";remove.disabled=busy;
   remove.onclick=()=>{profile.tiles.splice(index,1);changed(true);};
-  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,"lysoversigten"),field("Vis navne ved højst så mange tændte lys",limit),hint,field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,"lysoversigten"),remove);
+  block.append(heading,field("Visningsnavn",name),field("Fane",section),selectSize(tile,"lysoversigten"),field("Vis navne ved højst så mange tændte lys",limit),hint,field("Tilføj knapper til at tænde og slukke alle valgte lys",group),field("Søg i lamper",filter),count,selections,list,...reorder(block,profile,index,"lysoversigten"),remove);
   return block;
 }
 function scheduleView(p) {

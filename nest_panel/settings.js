@@ -39,7 +39,7 @@ function currentAddress() {
   return ip.join(".")+":"+match[2];
 }
 function noteForControls(hasControls) {
-  if (!hasControls) return "Gem mindst ét Tænd/sluk-felt eller én trykknap i panelet for at slå betjening til.";
+  if (!hasControls) return "Gem et tænd/sluk-felt, en trykknap eller en lysgruppe for at slå betjening til.";
   if (!device.value) return "Vælg en Cast-skærm først. Valget huskes kun for dette panel og denne skærm.";
   return allow.checked ? "Næste Cast til denne skærm får betjening. Valget huskes i denne browser." :
     "Vil du bruge knapperne? Markér betjening før Cast. Den markering gælder ikke skærmlinks.";
@@ -49,7 +49,7 @@ function controls() {
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
-  const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
+  const hasControls = !!offSaved[panels.value]?.length || nightPlans[panels.value]?.mode === "automation" || savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind)||t.group_control===true);
   if (!hasControls) allow.checked = allowLink.checked = false;
   allow.disabled = busy || !hasControls || !screensLoaded || !device.value;
   quietSound.disabled = busy || !screensLoaded || !device.value;

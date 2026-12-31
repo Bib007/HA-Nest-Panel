@@ -161,6 +161,8 @@ const assert=require('node:assert/strict');
    await limit.fill('0');
    await limit.press('Tab');
    await onList.waitFor({state:'hidden'});
+   await admin.getByLabel('Tilføj knapper til at tænde og slukke alle valgte lys').check();
+   await admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('button',{name:'Tænd alle',exact:false}).waitFor();
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.getByRole('link',{name:'Indstillinger',exact:true}).click();
@@ -312,6 +314,21 @@ const assert=require('node:assert/strict');
    await screen.getByText('Godnat er sendt til Home Assistant.').waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.night','utf8')),
      {entity_id:'automation.test_night',skip_condition:false});
+   await screen.getByRole('button',{name:'Tænd alle',exact:false}).click();
+   await screen.getByText('Alle valgte lys er tændt.',{exact:true}).waitFor();
+   assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.group','utf8')),
+     {state:'on',ids:['light.wall','light.test']});
+   await screen.getByRole('button',{name:'Sluk alle',exact:false}).click();
+   await screen.getByText('Alle valgte lys er slukket.',{exact:true}).waitFor();
+   assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.group','utf8')),
+     {state:'off',ids:['light.wall','light.test']});
+   await admin.getByRole('button',{name:'Opret skærmlink'}).click();
+   await admin.getByLabel('Skærmlink til DashCast').waitFor();
+   const readonlyURL=new URL(await admin.getByLabel('Skærmlink til DashCast').inputValue());
+   readonlyURL.hostname='127.0.0.1';
+   await screen.goto(readonlyURL.href);
+   await screen.getByRole('button',{name:'Tænd alle',exact:false}).waitFor();
+   assert.equal(await screen.getByRole('button',{name:'Tænd alle',exact:false}).isDisabled(),true);
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}

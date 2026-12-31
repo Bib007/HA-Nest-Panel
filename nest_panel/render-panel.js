@@ -139,7 +139,7 @@ function valid(payload) {
         tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
         Number.isInteger(tile.lights.unknown) && tile.lights.unknown >= 0 && tile.lights.unknown <= 48)) &&
       (tile.icon === undefined || (["bulb","switch","fan","power"].includes(tile.icon) && tile.control === "toggle")) &&
-      (tile.control === undefined || ["toggle","press"].includes(tile.control)) &&
+      (tile.control === undefined || ["toggle","press","light_group"].includes(tile.control)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graphUntil === undefined || (Number.isFinite(tile.graphUntil) && tile.graphUntil > 0 && tile.graphUntil < 8640000000000)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
@@ -181,7 +181,31 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
       }
       info.append(tile.label);
       if (tile.control !== "press") info.append(number);
-      if (tile.control) {
+      if (tile.control === "light_group") {
+        const group = document.createElement("div");
+        group.className = "bar light-group-control";
+        for (const [label,action] of [["Tænd alle","turn_on"],["Sluk alle","turn_off"]]) {
+          const button = document.createElement("button");
+          button.className = "tile-action";
+          button.textContent = label;
+          button.setAttribute("aria-label", label+" · "+tile.label);
+          button.disabled = !perform || tile.slot === undefined || pending.has(tile.slot);
+          button.onclick = async () => {
+            if (button.disabled || pending.has(tile.slot)) return;
+            pending.set(tile.slot,action==="turn_on"?"Tænder…":"Slukker…");
+            render(shown);
+            try {await perform(tile.slot,action,true);}
+            finally {pending.delete(tile.slot);if(shown)render(shown);}
+          };
+          group.append(button);
+        }
+        if (pending.has(tile.slot)) {
+          const hint=document.createElement("small");
+          hint.setAttribute("role","status");hint.textContent=pending.get(tile.slot);
+          group.append(hint);
+        }
+        card.append(group);
+      } else if (tile.control) {
         const button = document.createElement("button");
         button.className = "tile-action";
         const isOn = tile.value === "on", isToggle = tile.control === "toggle";

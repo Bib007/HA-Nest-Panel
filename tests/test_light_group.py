@@ -1,0 +1,41 @@
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "nest_panel"))
+import server
+from panel_profiles import clean_panels, display_payload
+
+class LightGroupTest(unittest.TestCase):
+    def setUp(self):
+        lights = ["light.hall","light.wall","light.hall"]
+        self.panel = {"id":"p","name":"Panel","theme":"warm","tiles":[
+            {"kind":"lights","entity_ids":lights,"section":"Lys","label":"Aftenlys","group_control":True},
+            {"kind":"lights","entity_ids":["light.other"],"section":"Lys","label":"Kun status"}]}
+        self.panel = clean_panels([self.panel],server.ENTITY)[0]
+
+    def test_only_saved_group_members_and_only_with_grant(self):
+        with patch.object(server,"stored_panels",return_value=[self.panel]), patch.object(server,"ha") as ha:
+            self.assertEqual(server.perform_action("p",0,"turn_on",lambda:False),429)
+            self.assertEqual(server.perform_action("p",1,"turn_on",lambda:True),403)
+            self.assertEqual(server.perform_action("p",0,"press",lambda:True),403)
+            ha.assert_not_called()
+            self.assertEqual(server.perform_action("p",0,"turn_on",lambda:True),204)
+            ha.assert_called_once_with("services/light/turn_on",{"entity_id":["light.hall","light.wall"]})
+        with patch.object(server,"off_settings",return_value={}),patch.object(server,"night_settings",return_value={}):
+            self.assertTrue(server.panel_can_control(self.panel))
+
+    def test_mixed_does_not_confirm_all_and_no_id_on_display(self):
+        current = {"light.wall":{"state":"on"},"light.hall":{"state":"off"}}
+        with patch.object(server,"stored_panels",return_value=[self.panel]),patch.object(server,"available",return_value=current):
+            self.assertEqual(server.read_toggle("p",0),"mixed")
+            current["light.hall"]["state"]="on"
+            self.assertEqual(server.read_toggle("p",0),"on")
+            current["light.hall"]["state"]="unavailable"
+            self.assertEqual(server.read_toggle("p",0),"unknown")
+        shown=display_payload(self.panel,current,lambda r,e:"Lampe")["tiles"][0]
+        self.assertEqual(shown["control"],"light_group")
+        self.assertNotIn("slot",shown)
+        self.assertNotIn("light.wall",str(shown))
+        allowed=display_payload(self.panel,current,lambda r,e:"Lampe",controls=True)["tiles"][0]
+        self.assertEqual(allowed["slot"],0)
