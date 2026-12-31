@@ -15,3 +15,10 @@ ports:
   8099/tcp: 8099
 ports_description:
   8099/tcp: Local display server
+
+homeassistant_api: true
+options:
+  entities: []
+schema:
+  entities:
+    - str
