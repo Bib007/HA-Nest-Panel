@@ -334,13 +334,14 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       }
       if(tile.panelAction){
         const button=document.createElement("button");
-        button.className="tile-action panel-action";
-        button.textContent=tile.label;
-        if(tile.panelAction==="night"){
-          const moon=document.createElement("span");moon.textContent="☾";moon.setAttribute("aria-hidden","true");
-          button.classList.add("night-action");button.title=tile.label;button.setAttribute("aria-label",tile.label);
-          button.replaceChildren(moon);
-        }
+        const night=tile.panelAction==="night";
+        const label=tile.label.trim()||(night?"Godnat":"Sluk alt");
+        const icon=document.createElement("span"), text=document.createElement("span");
+        button.className="tile-action panel-action screen-action";
+        button.title=label;
+        icon.textContent=night?"☾":"⏻";icon.className="screen-action-icon";icon.setAttribute("aria-hidden","true");
+        text.textContent=label;text.className="screen-action-label";
+        button.append(icon,text);
         const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
         button.disabled=!performPanel||!Array.isArray(names)||(!names.length&&!(tile.panelAction==="night"&&payload.night?.mode==="notice"));
         button.onclick=()=>performPanel(tile.panelAction);

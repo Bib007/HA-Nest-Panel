@@ -339,7 +339,9 @@ async function openCard(page, name) {
    const bulkURL=new URL(await admin.getByLabel('Skærmlink til DashCast').inputValue());
    bulkURL.hostname='127.0.0.1';
    await screen.goto(bulkURL.href);
-   await screen.getByRole('button',{name:'Sluk alt',exact:true}).click();
+   const footerOff=screen.getByRole('button',{name:'Sluk alt',exact:true});
+   await footerOff.locator('.screen-action-label').getByText('Sluk alt',{exact:true}).waitFor();
+   await footerOff.click();
    const confirmation=screen.getByRole('dialog',{name:'Sluk de valgte lamper?'});
    await confirmation.getByText('Stue væg').waitFor();
    assert.equal(await confirmation.getByText('Testlampe').count(),0);
@@ -365,7 +367,9 @@ async function openCard(page, name) {
    const nightURL=new URL(await admin.getByLabel('Skærmlink til DashCast').inputValue());
    nightURL.hostname='127.0.0.1';
    await screen.goto(nightURL.href);
-   await screen.getByRole('button',{name:'Godnat',exact:true}).click();
+   const footerNight=screen.getByRole('button',{name:'Godnat',exact:true});
+   await footerNight.locator('.screen-action-label').getByText('Godnat',{exact:true}).waitFor();
+   await footerNight.click();
    const nightDialog=screen.getByRole('dialog',{name:'Start Godnat?'});
    await nightDialog.getByRole('button',{name:'Bekræft: Godnat'}).waitFor();
    assert.equal(await nightDialog.getByText('Fiktiv godnat',{exact:true}).count(),0);
@@ -579,6 +583,9 @@ async function openCard(page, name) {
    await admin.getByLabel('Tilføj kort på').selectOption('Hjem');
    await admin.getByRole('button',{name:'Placér Sluk alt'}).click();
    await admin.getByRole('button',{name:'Placér Godnat'}).click();
+   await admin.getByLabel('Kort i bredden').selectOption('6');
+   await admin.getByLabel('Lavere knapper og tættere kort').check();
+   await admin.getByLabel('Knaphøjde i kompakt layout').fill('22');
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.getByRole('link',{name:'Indstillinger',exact:true}).click();
@@ -589,6 +596,14 @@ async function openCard(page, name) {
    const placedURL=new URL(await admin.getByLabel('Skærmlink til DashCast').inputValue());
    placedURL.hostname='127.0.0.1';
    await screen.goto(placedURL.href);
+   for(const name of ['Sluk alt','Godnat']){
+     const action=screen.locator('.tile').getByRole('button',{name,exact:true});
+     await action.waitFor();
+     const label=action.locator('.screen-action-label');
+     assert.equal(await label.innerText(),name);
+     assert.equal(await label.evaluate(el=>el.offsetWidth>=el.scrollWidth&&el.offsetHeight>0),true);
+     assert.equal(await action.evaluate(el=>el.offsetHeight),22);
+   }
    await screen.locator('.tile').getByRole('button',{name:'Sluk alt',exact:true}).click();
    await screen.getByRole('dialog',{name:'Sluk de valgte lamper?'}).getByRole('button',{name:'Annullér'}).click();
    await screen.locator('.tile').getByRole('button',{name:'Godnat',exact:true}).click();

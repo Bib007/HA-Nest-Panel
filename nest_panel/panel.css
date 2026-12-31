@@ -87,3 +87,5 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 .card-settings>summary>.drag-handle{margin-left:auto;padding-inline:.35rem}.card-settings>summary:has(>.drag-handle)::after{margin-left:.1rem}
 
 .night-clock-choice{margin:.6rem 0;padding:.6rem;border:1px solid #574c43;border-radius:8px}.night-clock-sample{display:flex;align-items:center;gap:.65rem;color:var(--muted);font-size:.875rem;min-height:44px}.night-clock-sample>.clock{font-size:1.15rem;flex-shrink:0}
+
+.screen-action:not([hidden]),.cards[data-compact-controls=true] .tile .screen-action{display:inline-flex;align-items:center;justify-content:center;gap:.45em;line-height:1.15}.screen-action-icon{flex:0 0 auto;font-size:1.25em;line-height:1;color:var(--accent)}.screen-action-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.screen-action{font-weight:650}.cards[data-compact-controls=true] .tile .screen-action{padding-inline:4px}

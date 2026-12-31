@@ -3,6 +3,6 @@
 <title>Nest Panel · Skærmvisning</title><link rel="stylesheet" href="panel.css">
 <body class="display"><main id="panel-content"><header><span id="clock" class="clock"></span><h1 id="title">Nest Panel</h1><span class="beta-badge">BETA</span></header>
 <nav id="tabs" aria-label="Faner"></nav><div id="cards" class="cards"></div><p id="status" role="status">Indlæser…</p>
-<button id="lights-off" class="bulk-off" type="button" hidden>Sluk alt</button><button id="night-action" class="bulk-off night-action" type="button" title="Godnat" aria-label="Godnat" hidden><span aria-hidden="true">☾</span></button><p id="action-status" role="status"></p></main>
+<button id="lights-off" class="bulk-off screen-action" type="button" hidden><span class="screen-action-icon" aria-hidden="true">⏻</span><span class="screen-action-label">Sluk alt</span></button><button id="night-action" class="bulk-off screen-action" type="button" hidden><span class="screen-action-icon" aria-hidden="true">☾</span><span class="screen-action-label">Godnat</span></button><p id="action-status" role="status"></p></main>
 <button id="sleep-screen" type="button" aria-label="Vis panelet" hidden><span id="sleep-clock"></span><small>Tryk for at vise panelet</small></button>
 <span id="sleep-countdown" aria-hidden="true" hidden></span><script type="module" src="display.js"></script></body></html>
