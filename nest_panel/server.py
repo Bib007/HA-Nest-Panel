@@ -46,6 +46,7 @@ PRIVATE_LAN = tuple(IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", 
 CAST_ENTITIES = "{{ integration_entities('cast') | list | to_json }}"
 CAST_PLAYER = re.compile(r"media_player\.[a-z0-9_]+")
 DASHCAST_APP_ID = "84912283"
+CAST_BACKDROP_APP_ID = "E8C28D3C"
 
 def dashcast_open(row):
     return (isinstance(row, dict) and row.get("state") in ("idle", "on", "playing", "paused", "buffering")
@@ -64,7 +65,7 @@ def free_dashcast(device):
             return False
         if not dashcast_open(row):
             attrs = row.get("attributes") or {}
-            return row.get("state") in ("idle", "off") and not attrs.get("app_id")
+            return row.get("state") in ("idle", "off") and attrs.get("app_id") in (None, "", CAST_BACKDROP_APP_ID)
     return False
 
 def screen_address(value):
