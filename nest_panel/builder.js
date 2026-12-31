@@ -146,7 +146,7 @@ get("lan-form").onsubmit = async event => {
   try {
     const {key} = await lanAction("start", panel);
     if (active !== panel) return;
-    out.value = "http://" + value + "/display.html#screen=" + key;
+    out.value = "http://" + match[1].split(".").map(Number).join(".") + ":" + match[2] + "/display.html#screen=" + key;
     get("lan-output").hidden = false;
     watching = {};
     watchScreen(panel, watching);
