@@ -89,6 +89,7 @@ function watchPanel(panel) {
 }
 address.oninput = controls;
 device.onchange = () => {
+  watchdog.checked = false;
   if (device.value) writePreference("last-screen:"+panels.value,device.value);
   restoreScreenChoice(); controls();
 };
@@ -97,7 +98,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
+panels.onchange = () => {watchdog.checked=false;allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
