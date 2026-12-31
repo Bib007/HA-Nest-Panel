@@ -16,7 +16,7 @@ function bulb(lit) {
   return icon;
 }
 const togglePaths = {
-  switch: "M5 10h22a6 6 0 0 1 0 12H5a6 6 0 0 1 0-12z",
+  switch: "M8 10h16a6 6 0 0 1 0 12H8a6 6 0 0 1 0-12z",
   fan: "M18 14c5-7 11-2 8 2-1 2-5 2-8 1m-2 2c-2 8-9 7-9 2 0-2 3-4 6-5m1-2c-6-4-4-10 0-9 2 0 3 4 3 8",
   power: "M16 5v10m-5-7a9 9 0 1 0 10 0"
 };
