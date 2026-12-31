@@ -1,5 +1,6 @@
 # Ikke udgivet
 
+- Redigér kort under deres egen fane, og vælg højden på større sensorgrafer direkte på kortet.
 - Vælg størrelse på det analoge ur, og få lidt mere plads mellem uret og paneltitlen.
 - Indstil lysstyrken for de valgte, dæmpbare lamper i en lysgruppe uden at ændre kontakternes tilstand.
 - Flyt kort i forhåndsvisningen med en kompakt trækmarkør i stedet for det forstørrede kort.

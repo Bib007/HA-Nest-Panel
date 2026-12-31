@@ -82,7 +82,7 @@ function toggleIcon(type,lit) {
   }
   return icon;
 }
-function graph(points) {
+function graph(points, unit) {
   const box = document.createElement("figure");
   box.className = "spark";
   const caption = document.createElement("figcaption");
@@ -90,13 +90,24 @@ function graph(points) {
   if (points.length > 1) {
     const svg = document.createElementNS(svgNS,"svg");
     svg.setAttribute("viewBox","0 0 160 50");
+    svg.setAttribute("preserveAspectRatio","none");
     svg.setAttribute("role","img");
     svg.setAttribute("aria-label","Målinger de seneste 6 timer");
     const path = document.createElementNS(svgNS,"polyline");
     const values = points.map(p=>p[1]), low = Math.min(...values), high = Math.max(...values);
     path.setAttribute("points",points.map(([x,y])=>[3+x*154,high===low?25:46-42*(y-low)/(high-low)].join(",")).join(" "));
+    for(const y of [5,25,45]){
+      const line=document.createElementNS(svgNS,"line");
+      line.setAttribute("x1","3");line.setAttribute("x2","157");
+      line.setAttribute("y1",y);line.setAttribute("y2",y);
+      line.setAttribute("vector-effect","non-scaling-stroke");line.classList.add("spark-grid");
+      svg.append(line);
+    }
+    path.setAttribute("vector-effect","non-scaling-stroke");
     svg.append(path);
     box.append(svg);
+    const format=new Intl.NumberFormat("da-DK",{maximumSignificantDigits:5});
+    caption.textContent+=" · "+format.format(low)+(high===low?"":"–"+format.format(high))+(unit?" "+unit:"");
   }
   box.append(caption);
   return box;
@@ -178,8 +189,8 @@ function valid(payload) {
       (tile.size === undefined || ["wide","full"].includes(tile.size)) &&
       (tile.appearance===undefined || (tile.appearance && !Array.isArray(tile.appearance) &&
        Object.entries(tile.appearance).every(([key,n])=>{
-         const bounds={width:[120,1024],height:[52,600],text:[12,40],button:[44,100]}[key];
-         return Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
+         const bounds={width:[120,1024],height:[52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
+         return (key!=="graph"||Array.isArray(tile.graph))&&Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
        }))) &&
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
         tile.lights.on.every(name => typeof name === "string" && name.length <= 120) &&
@@ -420,7 +431,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         expand.onclick=()=>showOverview(tile);card.append(expand);
       }
       if (tile.graph) {
-        card.append(graph(tile.graph));
+        card.append(graph(tile.graph,tile.unit));
         if (tile.graph.length > 1) {
           const expand=document.createElement("button");
           expand.type="button";expand.className="expand-graph";expand.textContent="Forstør graf";

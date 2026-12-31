@@ -18,6 +18,20 @@ class GraphHistoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 clean_panels([profile],pattern)
 
+    def test_profile_keeps_custom_graph_height_and_enforces_range(self):
+        pattern = re.compile(r"sensor\.[a-z_]+")
+        item = {"entity_id":"sensor.test","section":"Klima","label":"Test","kind":"graph","appearance":{"graph":126}}
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[item]}
+        self.assertEqual(clean_panels([profile],pattern)[0],profile)
+        for height in (47,241,True):
+            item["appearance"]["graph"] = height
+            with self.assertRaises(ValueError):
+                clean_panels([profile],pattern)
+        item["appearance"]["graph"] = 126
+        item["kind"] = "value"
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)
+
     def test_graph_is_optional_and_old_tiles_are_kept(self):
         pattern = re.compile(r"(sensor|light)\.[a-z_]+")
         item = {"entity_id":"sensor.test","section":"Klima","label":"Test"}

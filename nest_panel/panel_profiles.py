@@ -6,7 +6,7 @@ from datetime import datetime
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
 THEMES = ("warm", "night", "day", "forest", "dim", "ocean", "paper", "plum")
-APPEARANCE_LIMITS = {"width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100)}
+APPEARANCE_LIMITS = {"width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100), "graph":(48,240)}
 CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
@@ -86,6 +86,8 @@ def clean_panels(raw, entity_pattern):
                 if any(type(n) is not int or not APPEARANCE_LIMITS[key][0] <= n <= APPEARANCE_LIMITS[key][1]
                        for key,n in appearance.items()):
                     raise ValueError("Card appearance outside limits")
+                if "graph" in appearance and tile.get("kind")!="graph":
+                    raise ValueError("Graph height requires a graph card")
                 if appearance:
                     geometry["appearance"]=appearance
             if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group", "openings"):
