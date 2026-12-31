@@ -7,6 +7,7 @@ import secrets
 import time
 from http.server import BaseHTTPRequestHandler
 from threading import Lock
+from urllib.parse import urlsplit, parse_qs
 
 KEY = re.compile(r"[A-Za-z0-9_-]{43}")
 LAN = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")))
@@ -16,12 +17,13 @@ class ScreenSessions:
         self.clock, self.lock = clock, Lock()
         self.sessions = {}
 
-    def start(self, panel):
+    def start(self, panel, *, cast=False):
         key = secrets.token_urlsafe(32)
+        attempt = secrets.token_urlsafe(12) if cast else None
         with self.lock:
             self.sessions = {p: v for p, v in self.sessions.items() if v[1] > self.clock()}
-            self.sessions[panel] = (key, self.clock() + 86400, None)
-        return key
+            self.sessions[panel] = (key, self.clock() + 86400, None, attempt, "sent")
+        return (key, attempt) if cast else key
 
     def stop(self, panel):
         with self.lock:
@@ -29,31 +31,44 @@ class ScreenSessions:
 
     def revoke(self, key):
         with self.lock:
-            for panel, (candidate, _, _) in self.sessions.items():
+            for panel, (candidate, *_) in self.sessions.items():
                 if hmac.compare_digest(candidate, key):
                     del self.sessions[panel]
                     return
 
-    def match(self, key, *, acknowledge=False):
+    def match(self, key, *, acknowledge=False, data=False):
         if not KEY.fullmatch(key):
             return None
         with self.lock:
             now = self.clock()
-            for panel, (candidate, expiry, rendered) in self.sessions.items():
+            for panel, (candidate, expiry, rendered, attempt, stage) in self.sessions.items():
                 if expiry > now and hmac.compare_digest(candidate, key):
                     if acknowledge:
-                        self.sessions[panel] = (candidate, expiry, now)
+                        self.sessions[panel] = (candidate, expiry, now, attempt, "data")
+                    elif data:
+                        self.sessions[panel] = (candidate, expiry, rendered, attempt, "data")
                     return panel
         return None
 
-    def rendered(self, panel):
+    def page_opened(self, attempt):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16}", attempt):
+            return
         with self.lock:
-            _, expiry, rendered = self.sessions.get(panel, (None, 0, None))
+            for panel, (key, expiry, rendered, expected, stage) in self.sessions.items():
+                if expected == attempt and expiry > self.clock() and stage == "sent":
+                    self.sessions[panel] = (key, expiry, rendered, expected, "page")
+                    return
+
+    def status(self, panel):
+        with self.lock:
+            _, expiry, rendered, _, stage = self.sessions.get(panel, (None, 0, None, None, "idle"))
             now = self.clock()
-            return expiry > now and rendered is not None and now - rendered < 30
+            if expiry <= now:
+                return {"rendered": False, "stage": "idle"}
+            return {"rendered": rendered is not None and now - rendered < 30, "stage": stage}
 
 class ScreenHandler(BaseHTTPRequestHandler):
-    assets = {"/display.html": "text/html", "/display.js": "text/javascript", "/panel.css": "text/css"}
+    assets = {"/display.html": "text/html", "/display.js": "text/javascript", "/render-panel.js": "text/javascript", "/panel.css": "text/css"}
 
     def log_message(self, _format, *_args):
         return
@@ -82,8 +97,15 @@ class ScreenHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():
             return self.send_data(403)
-        if self.path in self.assets:
-            return self.send_data(200, (self.server.root / self.path[1:]).read_bytes(), self.assets[self.path])
+        url = urlsplit(self.path)
+        if url.path in self.assets:
+            if url.path == "/display.html" and url.query:
+                try:
+                    query = parse_qs(url.query, max_num_fields=1)
+                    self.server.sessions.page_opened(query.get("attempt", [""])[0])
+                except ValueError:
+                    return self.send_data(400)
+            return self.send_data(200, (self.server.root / url.path[1:]).read_bytes(), self.assets[url.path])
         if self.path != "/api/screen":
             return self.send_data(404)
         key = self.headers.get("X-Nest-Screen", "")
@@ -100,6 +122,7 @@ class ScreenHandler(BaseHTTPRequestHandler):
                 return self.send_data(403)
             if payload is None:
                 return self.send_data(404)
+            self.server.sessions.match(key, data=True)
             return self.send_data(200, json.dumps(payload).encode())
 
     def do_POST(self):

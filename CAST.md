@@ -1,14 +1,18 @@
-# Skærmvisning på lokalnettet
+# Nest Panel: lokal skærm og DashCast
 
-Denne kandidat bruger DashCast til at åbne skærmlink på Nest Hub. Du skal ikke registrere din egen modtager hos Google. Cast-knappen bruger en allerede opsat [DashCast-integration](https://github.com/AlexxIT/DashCast) og Home Assistants [Google Cast-integration](https://www.home-assistant.io/integrations/cast/). Appen installerer ikke de integrationer for dig. Et lokalt skærmlink kræver ingen af dem.
+**Indstillinger** styrer casting. **Panelbygger** styrer, hvad skærmen viser.
 
-1. Åbn **Nest Panel → Konfiguration** i Home Assistant. Slå **lan_display** til og tildel **8100/tcp** en værtsport under **Netværk**. Gem og genstart appen.
-2. Gem et panel i **Panelbygger**. Brug kun felter, der må ses på en fælles skærm.
-3. Under **Lokalt skærmlink**, indtast Home Assistants private IPv4-adresse og den tildelte værtsport.
-4. Vælg **Find skærme → vælg en ledig skærm → Cast panel**. Appen forsøger ikke at overtage en skærm, som Home Assistant melder optaget, og bruger ikke tvungen afspilning. Status skifter først til bekræftet, når siden på skærmen har vist indholdet. Der er ingen automatisk omcasting.
-5. Uden DashCast-integrationen kan du i stedet vælge **Opret skærmlink** for en almindelig lokal browser eller en anden DashCast-afsender.
-6. Panelbyggeren må nu lukkes. Vælg **Luk skærmlink** for at trække adgangen tilbage. Skærmen fjerner indholdet ved næste opdatering; stop selve cast-sessionen separat i Google Home. Linket udløber efter 24 timer eller ved genstart, sletning eller ændring af panelet. Et nyt link til samme panel erstatter det gamle.
+1. Aktivér `lan_display` i appens konfiguration i Home Assistant. Under **Netværk** vælger du en værtsport til `8100/tcp`. Gem og genstart appen.
+2. Åbn **Nest Panel → Indstillinger**, indtast Home Assistants private IPv4-adresse og den valgte værtsport, og gem. **Test skærmport i ny fane** skal vise, at porten svarer. Hvis den ikke svarer, kontrollér adressen og porten inden casting.
+3. Vælg et gemt panel. **Opret skærmlink → Åbn panelet i ny fane** tester det faktiske panel via det lokale link.
+4. Til Nest Hub: Find og vælg en ledig skærm, og tryk **Cast panel**. Brug [Home Assistants Google Cast-integration](https://www.home-assistant.io/integrations/cast/) og [DashCast](https://github.com/AlexxIT/DashCast). Du skal ikke registrere en modtager hos Google.
 
-Skærmlink er skrivebeskyttede og deler kun det valgte panels visningsdata. HTTP er ikke krypteret. Brug ikke følsomme værdier, gæstenet, port forwarding eller en offentlig proxy. Administration og HA-nøgler forbliver bag Ingress. Visningen opdaterer selv cirka hvert femte sekund.
+## Hvis Nest Hub kun viser DashCast-logoet
 
-En fiktiv lokal testside er tidligere vist på en fysisk Nest Hub. Det gemte panels samlede HAOS- og hardwareforløb er endnu ikke verificeret.
+- Hvis skærmporten eller det lokale link heller ikke åbner på din telefon, er det ikke bekræftet, at skærmen kan nå appen. Brug et betroet lokalnet og den samme korrekte adresse.
+- Hvis det lokale panel åbner i browseren, så afslut den gamle DashCast-session. Under **Indstillinger** kan du vælge **Åbn siden direkte på skærmen**. Det bruger DashCasts alternative visning i stedet for den normale indlejring. Vælg så den ledige skærm igen. Appen forsøger aldrig automatisk at tage skærmen tilbage.
+- Et pling er kun tegn på, at modtageren startede. Status i indstillingerne skelner mellem modtaget skærmside, hentede paneldata og bekræftet visning.
+
+Når panelet vises, kan du lukke byggeren. **Luk skærmlink** tilbagekalder adgangen og rydder panelet ved næste opdatering; stop selve Cast-sessionen i Google Home. Linket udløber efter 24 timer og ved genstart, sletning eller ændring af panelet. Et nyt link til samme panel erstatter det gamle.
+
+HTTP er ukrypteret. Brug ikke følsomme værdier, gæstenet, port forwarding eller en offentlig proxy. Kun de valgte paneldata kan vises; administrationen forbliver bag Ingress. Den alternative Cast-visning skal stadig afprøves på fysisk Nest Hub.

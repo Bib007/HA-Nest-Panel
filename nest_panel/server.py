@@ -1,27 +1,33 @@
 """HA-Nest-Panel administration and opt-in LAN screen listener."""
 import hashlib
 import hmac
+import math
 import json
 import os
 import re
 import secrets
 import urllib.request
+from datetime import datetime, timedelta, timezone
+from time import monotonic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock, Thread
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from lan_screen import ScreenHandler, ScreenSessions
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import PANEL_ID, clean_panels, display_payload
+from panel_profiles import PANEL_ID, clean_panels, compact_history, display_payload
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
 SETTINGS = Path("/data/panel.json")
 PROFILES = Path("/data/panels.json")
+CAST_SETTINGS = Path("/data/cast-settings.json")
+HISTORY_CACHE = {}
+HISTORY_LOCK = Lock()
 PROFILE_LOCK = Lock()
 INGRESS_IP = "172.30.32.2"
 CSRF = secrets.token_urlsafe(32)
@@ -67,9 +73,41 @@ def cast_devices():
 def lan_enabled():
     return read_json(OPTIONS).get("lan_display") is True
 
+def numeric_sensor(entity, row):
+    try:
+        return entity.startswith("sensor.") and math.isfinite(float(row.get("state")))
+    except (ValueError, TypeError):
+        return False
+
 def display_for(panel_id):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
-    return display_payload(panel, available(), screen_label) if panel else None
+    return render_profile(panel, screen_label) if panel else None
+
+def graphs_for(panel):
+    ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))
+    if not ids:
+        return {}
+    now = monotonic()
+    with HISTORY_LOCK:
+        cached = HISTORY_CACHE.get(ids)
+        if cached and cached[0] > now:
+            return cached[1]
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(hours=6)
+    try:
+        raw = ha("history/period/" + start.isoformat(timespec="seconds").replace("+00:00", "Z") + "?" +
+                 urlencode({"filter_entity_id": ",".join(ids), "end_time": end.isoformat(), "minimal_response": "true", "no_attributes": "true"}))
+        result = compact_history(raw if isinstance(raw, list) else [], ids, start.timestamp(), end.timestamp())
+    except (OSError, ValueError, RuntimeError, TypeError):
+        result = {}
+    with HISTORY_LOCK:
+        if len(HISTORY_CACHE) >= 32:
+            HISTORY_CACHE.clear()
+        HISTORY_CACHE[ids] = (now + (120 if result else 30), result)
+    return result
+
+def render_profile(panel, friendly_name):
+    return display_payload(panel, available(), friendly_name, graphs_for(panel))
 
 def screen_label(row, _entity):
     return str((row.get("attributes") or {}).get("friendly_name") or "Felt")[:120]
@@ -123,7 +161,7 @@ def ha(path, payload=None):
         data=None if payload is None else json.dumps(payload).encode(),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=5) as response:
+    with urllib.request.urlopen(request, timeout=2 if path.startswith("history/period/") else 5) as response:
         return json.load(response)
 
 def available():
@@ -165,16 +203,16 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path = url.path
         static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
-                  "/display.html", "/display.js", "/panel.css"}
+                  "/display.html", "/display.js", "/render-panel.js", "/panel.css", "/settings.html", "/settings.js", "/legacy.html"}
         if path in static:
-            target = "index.html" if path == "/" else path.lstrip("/")
+            target = "builder.html" if path in ("/", "/index.html") else path.lstrip("/")
             kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")
             return self.send_data(200, (ROOT / target).read_bytes(), kind + "; charset=utf-8")
         try:
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
             if path == "/api/lan/status":
-                return self.reply(200, {"enabled": lan_enabled()})
+                return self.reply(200, {"enabled": lan_enabled(), **read_json(CAST_SETTINGS)})
             if path == "/api/lan/devices":
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
@@ -195,10 +233,10 @@ class Handler(BaseHTTPRequestHandler):
                 panel = next((p for p in stored_panels() if p["id"] == ids[0]), None)
                 if panel is None:
                     return self.reply(404, {"error": "Panel not found"})
-                return self.reply(200, display_payload(panel, available(), label))
+                return self.reply(200, render_profile(panel, label))
             if path == "/api/entities":
                 return self.reply(200, {"entities": [
-                    {"entity_id": entity, "name": label(row, entity)}
+                    {"entity_id": entity, "name": label(row, entity), "numeric": numeric_sensor(entity, row)}
                     for entity, row in sorted(available().items())
                 ]})
             if path == "/api/states":
@@ -216,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
@@ -229,8 +267,19 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError("Invalid request")
+            if self.path == "/api/preview":
+                if data.keys() != {"panel"}:
+                    raise ValueError("Invalid preview")
+                panel = clean_panels([data["panel"]], ENTITY)[0]
+                return self.reply(200, render_profile(panel, label))
+            if self.path == "/api/lan/settings":
+                if data.keys() != {"address", "force"} or not isinstance(data["force"], bool):
+                    raise ValueError("Invalid display settings")
+                settings = {"address": screen_address(data["address"]), "force": data["force"]}
+                persist_json(CAST_SETTINGS, settings)
+                return self.reply(200, settings)
             if self.path == "/api/lan/cast":
-                if data.keys() != {"panel", "device", "address"}:
+                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force"} or not isinstance(data.get("force", False), bool):
                     raise ValueError("Invalid cast request")
                 panel = data["panel"]
                 device = data["device"]
@@ -250,10 +299,10 @@ class Handler(BaseHTTPRequestHandler):
                     with PROFILE_LOCK:
                         if not any(p["id"] == panel for p in stored_panels()):
                             return self.reply(404, {"error": "Panel not found"})
-                        key = SCREENS.start(panel)
+                        key, attempt = SCREENS.start(panel, cast=True)
                     try:
-                        ha("services/dash_cast/load_url", {"entity_id": device, "force": False,
-                            "url": f"http://{address}/display.html#screen={key}"})
+                        ha("services/dash_cast/load_url", {"entity_id": device, "force": data.get("force", False),
+                            "url": f"http://{address}/display.html?attempt={attempt}#screen={key}"})
                     except (OSError, RuntimeError, ValueError):
                         SCREENS.revoke(key)
                         return self.reply(503, {"error": "Cast request not confirmed"})
@@ -269,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
                         SCREENS.stop(panel)
                     return self.reply(200, {"ok": True})
                 if data["action"] == "status":
-                    return self.reply(200, {"rendered": lan_enabled() and SCREENS.rendered(panel)})
+                    return self.reply(200, SCREENS.status(panel) if lan_enabled() else {"rendered": False, "stage": "idle"})
                 if data["action"] != "start":
                     raise ValueError("Invalid action")
                 if not lan_enabled():

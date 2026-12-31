@@ -1,6 +1,7 @@
 import os
 import sys
 import threading
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nest_panel"))
@@ -9,6 +10,10 @@ server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
 cast_file = Path(str(state_file) + ".cast")
 def ha(path, data=None):
+    if path.startswith("history/period/"):
+        now = datetime.now(timezone.utc)
+        return [[{"entity_id":"sensor.test","state":"19","last_changed":(now-timedelta(hours=2)).isoformat()},
+                 {"state":"21","last_changed":(now-timedelta(hours=1)).isoformat()}]]
     if path == "services":
         return [{"domain":"dash_cast","services":{"load_url":{}}}]
     if path == "template":
@@ -28,6 +33,7 @@ with TemporaryDirectory() as root:
     server.OPTIONS.write_text('{"lan_display": true}')
     server.SETTINGS = Path(root) / "panel.json"
     server.PROFILES = Path(root) / "panels.json"
+    server.CAST_SETTINGS = Path(root) / "cast-settings.json"
     screen = server.ThreadingHTTPServer(("127.0.0.1", 17844), server.ScreenHandler)
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK

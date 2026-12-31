@@ -1,5 +1,5 @@
 name: Nest Panel
-version: '0.7.0'
+version: '0.8.0'
 slug: nest_panel
 description: Build lightweight Home Assistant panels for local screens
 arch:

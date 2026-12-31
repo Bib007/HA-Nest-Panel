@@ -1,0 +1,30 @@
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "nest_panel"))
+from panel_profiles import clean_panels, compact_history, display_payload
+
+class GraphHistoryTest(unittest.TestCase):
+    def test_graph_is_optional_and_old_tiles_are_kept(self):
+        pattern = re.compile(r"(sensor|light)\.[a-z_]+")
+        item = {"entity_id":"sensor.test","section":"Klima","label":"Test"}
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[item]}
+        self.assertEqual(clean_panels([profile],pattern),[profile])
+        profile["tiles"] = [{**item,"kind":"graph"}]
+        parsed = clean_panels([profile],pattern)[0]
+        self.assertEqual(display_payload(parsed,{},lambda _,e:e,{"sensor.test":[[0.5, 14]]})["tiles"][0]["graph"],[[0.5,14]])
+        profile["tiles"][0]["entity_id"] = "light.test"
+        with self.assertRaises(ValueError):
+            clean_panels([profile], pattern)
+
+    def test_history_is_time_resolved_and_omits_nonfinite_or_unselected(self):
+        result = compact_history([
+            [{"entity_id":"sensor.test","state":"21.2","last_changed":"1970-01-01T00:00:20Z"},
+             {"state":"23.1","last_changed":"1970-01-01T00:00:20.1Z"},
+             {"state":"NaN","last_changed":"1970-01-01T00:00:25Z"},
+             {"state":"24.5","last_changed":"1970-01-01T00:00:30Z"}],
+            [{"entity_id":"sensor.private","state":"123","last_changed":"1970-01-01T00:00:15Z"}]
+        ], ["sensor.test"], 0, 60)
+        self.assertEqual(result, {"sensor.test":[[0.335,23.1],[0.5,24.5]]})

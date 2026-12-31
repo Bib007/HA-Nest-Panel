@@ -59,13 +59,13 @@ class LanScreenTest(Base):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(data)["tiles"], [{"label": "Lampetest", "section": "Lys", "value": "on", "unit": ""}])
         self.assertNotIn(b"light.bedroom", data)
-        self.assertEqual(json.loads(action("status")[1]), {"rendered": False})
+        self.assertEqual(json.loads(action("status")[1]), {"rendered": False, "stage": "data"})
         self.assertEqual(self.lan_request(port, "/api/screen/rendered", key, "POST")[0], 204)
-        self.assertEqual(json.loads(action("status")[1]), {"rendered": True})
+        self.assertEqual(json.loads(action("status")[1]), {"rendered": True, "stage": "data"})
         self.ha.return_value[0]["state"] = "off"
         self.assertEqual(json.loads(self.lan_request(port, "/api/screen", key)[1])["tiles"][0]["value"], "off")
         now[0] = 31
-        self.assertEqual(json.loads(action("status")[1]), {"rendered": False})
+        self.assertEqual(json.loads(action("status")[1]), {"rendered": False, "stage": "data"})
         self.assertEqual(action("stop")[0], 200)
         self.assertEqual(self.lan_request(port, "/api/screen", key)[0], 403)
         expired = json.loads(action("start")[1])["key"]
@@ -77,8 +77,8 @@ class LanScreenTest(Base):
         self.assertEqual(self.call("POST", "/api/panels", payload, headers)[0], 200)
         self.assertEqual(self.lan_request(port, "/api/screen", edited)[0], 403)
 
-    def test_cast_discovery_validates_target_and_never_forces_playback(self):
-        _port, _now = self.start_fixture()
+    def test_cast_discovery_validates_target_and_reports_receiver_progress(self):
+        port, _now = self.start_fixture()
         server.OPTIONS.write_text('{"lan_display": true}')
         cfg = json.loads(self.call("GET", "/api/panels")[1])
         headers = {"X-Panel-CSRF": cfg["csrf"]}
@@ -122,8 +122,19 @@ class LanScreenTest(Base):
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0]["entity_id"], "media_player.ready")
         self.assertFalse(sent[0]["force"])
-        self.assertRegex(sent[0]["url"], r"^http://192\.168\.10\.123:8100/display\.html#screen=[A-Za-z0-9_-]{43}$")
-        self.assertEqual(json.loads(self.call("POST", "/api/lan", {"panel": "test", "action": "status"}, headers)[1]), {"rendered": False})
+        self.assertRegex(sent[0]["url"], r"^http://192\.168\.10\.123:8100/display\.html\?attempt=[A-Za-z0-9_-]{16}#screen=[A-Za-z0-9_-]{43}$")
+        self.assertEqual(json.loads(self.call("POST", "/api/lan", {"panel": "test", "action": "status"}, headers)[1]), {"rendered": False, "stage": "sent"})
+        from urllib.parse import urlsplit
+        cast = urlsplit(sent[0]["url"])
+        self.assertEqual(self.lan_request(port, cast.path + "?" + cast.query)[0], 200)
+        result = lambda: json.loads(self.call("POST", "/api/lan", {"panel": "test", "action": "status"}, headers)[1])
+        self.assertEqual(result(), {"rendered": False, "stage": "page"})
+        self.assertEqual(self.lan_request(port, "/api/screen", cast.fragment[7:])[0], 200)
+        self.assertEqual(result(), {"rendered": False, "stage": "data"})
+        self.assertEqual(self.lan_request(port, "/api/screen/rendered", cast.fragment[7:], "POST")[0], 204)
+        self.assertEqual(result(), {"rendered": True, "stage": "data"})
+        self.assertEqual(self.call("POST", "/api/lan/cast", {**body,"force":True}, headers)[0], 202)
+        self.assertTrue(sent[-1]["force"])
 
 # Reuse the fixture, but do not run the inherited suite a second time.
 for name in vars(Base):
