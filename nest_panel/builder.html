@@ -20,6 +20,12 @@
 <div><h2>2. Tilpas felter og faner</h2><p>Træk i håndtaget for at flytte et kort, eller brug pilene inden for samme fane.</p><div id="items"></div></div>
 <div class="bar"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
 <p id="status" role="status">Indlæser…</p>
+<details><summary>Eksportér eller importér opsætning</summary>
+<p>Flyt felter, layout og design mellem udgaver, der har import. Opsætningen indeholder entitetsnavne, men ingen betjeningsnøgler eller skærmlink. Import opretter et nyt panel i kladden.</p>
+<label for="panel-transfer">Panelopsætning som tekst</label>
+<textarea id="panel-transfer" rows="5" spellcheck="false" maxlength="131072"></textarea>
+<div class="bar"><button id="export-panel" type="button" disabled>Kopiér opsætning som tekst</button><button id="import-panel" type="button" disabled>Indsæt opsætning som nyt panel</button></div>
+<p id="transfer-status" role="status"></p></details>
 <details><summary>Sluk alt</summary><fieldset id="lights-off-settings" aria-label="Lamper til Sluk alt"><p>Vælg de lamper, knappen skal slukke på dette panel. Uden valgte lamper vises knappen ikke. Skærmen beder altid om bekræftelse.</p><p id="off-help"></p>
 <label for="off-find">Søg efter lamper til Sluk alt</label><input id="off-find" type="search" placeholder="F.eks. stue"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
 <div class="bar"><button id="save-lights-off" type="button" disabled>Gem valg for Sluk alt</button></div><p id="off-status" role="status"></p></fieldset></details>

@@ -25,3 +25,5 @@ Under **Indstillinger → Automatisk genforbindelse** kan du vælge en stilleper
 Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstillinger** og markér **Luk den eksisterende DashCast-visning, og start dette panel**. Nest Panel gør det kun, når Home Assistant kan genkende DashCast. Andre aktive apps skal lukkes på skærmen.
 
 **Kopiér panel:** Vælg et panel i byggeren, og tryk **Kopiér panel**. Felter, valgte lamper, layout og designskema følger med. Kopien bliver et nyt panel og arver ikke skærmlink, særskilt Sluk alt-opsætning eller Godnat-automation.
+
+**Flyt en opsætning:** Åbn eksport/import i panelbyggeren og kopiér teksten fra det valgte panel. Indsæt den i en installation med import, og gem den nye kladde. Entiteterne skal findes i den anden installation. Skærmadgang, Sluk alt og Godnat følger ikke med. Stabil 0.10.2 har ikke import.

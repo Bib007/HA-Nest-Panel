@@ -1,3 +1,7 @@
+# 0.11.0-beta.9
+
+- Kopiér en panelopsætning som tekst og importér den som nyt panel. Nøgler, skærmlink og andre panelhandlinger følger ikke med.
+
 # 0.11.0-beta.8
 
 - Gør lysgruppen til sit eget kort med én pæreknap og samlet status. Eksisterende gruppevalg bevares.

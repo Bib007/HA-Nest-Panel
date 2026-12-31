@@ -32,3 +32,5 @@ body[data-theme=day] nav button[aria-pressed=true],.screen-preview[data-theme=da
 .beta-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;padding:8px 12px;border:1px solid currentColor;border-radius:10px;color:var(--accent);font-size:.875rem}.beta-strip strong{font-size:1rem}
 
 .tile-action.light-action[data-mixed=true]{border-color:#f6ca5b;color:#f6ca5b}
+
+#panel-transfer{display:block;width:100%;margin:.5rem 0;background:var(--card);color:var(--cream);padding:10px;border:1px solid #6f685f;border-radius:8px;font:inherit}

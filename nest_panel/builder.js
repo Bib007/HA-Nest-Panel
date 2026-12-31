@@ -261,6 +261,8 @@ function render() {
   for (const id of ["profiles","name","theme","find","remove","columns","gap"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("copy").disabled = !p || get("new").disabled;
+  get("export-panel").disabled = !p || busy;
+  get("import-panel").disabled = get("new").disabled;
   get("add-lights").disabled = get("add-light-group").disabled = !p || p.tiles.length>=24 || busy;
   get("save").disabled = !token || busy || !dirty;
   get("open").hidden = !saved.has(active);
@@ -362,6 +364,45 @@ function addLightsTile(kind) {
 }
 get("add-lights").onclick=()=>addLightsTile("lights");
 get("add-light-group").onclick=()=>addLightsTile("light_group");
+const transfer=get("panel-transfer"), transferStatus=get("transfer-status");
+get("export-panel").onclick=async()=>{
+  const selected=current();
+  if(!selected||busy)return;
+  const {id,...panel}=selected;
+  const data=JSON.stringify({format:"nest-panel",version:1,panel},null,2);
+  transfer.value=data;
+  transfer.focus();transfer.select();
+  try{
+    await navigator.clipboard.writeText(data);
+    transferStatus.textContent="Opsætningen er kopieret.";
+  }catch{transferStatus.textContent="Opsætningen er markeret. Brug Kopiér for at kopiere teksten.";}
+};
+get("import-panel").onclick=async()=>{
+  if(!token||busy||profiles.length>=8)return;
+  if(!transfer.value.trim()||transfer.value.length>131072){
+    transferStatus.textContent="Indsæt en gyldig panelopsætning først.";return;
+  }
+  busy=true;render();
+  try{
+    const source=JSON.parse(transfer.value);
+    if(new TextEncoder().encode(JSON.stringify(source)).length>65536)throw new Error("Too large");
+    const result=await api("api/panels/import",source);
+    if(result.missing.length){
+      transferStatus.textContent="Kan ikke importere endnu. Disse entiteter mangler: "+result.missing.join(", ")+".";
+      return;
+    }
+    const panel=result.panel;
+    if(profiles.some(row=>row.name===panel.name)){
+      const name="Import af "+panel.name;
+      let suffix="";
+      for(let n=2;profiles.some(row=>row.name===name.slice(0,40-suffix.length)+suffix);n++)suffix=" ("+n+")";
+      panel.name=name.slice(0,40-suffix.length)+suffix;
+    }
+    addPanel(panel);
+    transferStatus.textContent="Importeret til kladden. Tryk Gem paneler for at tage det i brug.";
+  }catch{transferStatus.textContent="Opsætningen kunne ikke importeres. Kopiér hele teksten fra en udgave med eksport.";}
+  finally{busy=false;render();}
+};
 get("save").onclick=async()=>{
   if(profiles.some(p=>!p.name.trim())) return message("Giv hvert panel et navn.");
   if(profiles.some(p=>p.schedule && (p.schedule.some(row=>!row.at)||new Set(p.schedule.map(row=>row.at)).size!==p.schedule.length))) return message("Brug et gyldigt og forskelligt klokkeslæt til hvert tema.");

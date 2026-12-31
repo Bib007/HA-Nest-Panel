@@ -445,14 +445,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off", "/api/lan/night"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels", "/api/panels/import", "/api/lan", "/api/lan/cast", "/api/lan/settings", "/api/preview", "/api/lan/lights-off", "/api/lan/night"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
             return self.reply(403, {"error": "Invalid session"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            max_bytes = 65536 if self.path == "/api/panels" else 8192
+            max_bytes = 65536 if self.path in ("/api/panels", "/api/panels/import") else 8192
             if not 0 < size <= max_bytes or self.headers.get_content_type() != "application/json":
                 raise ValueError("Invalid request")
             data = json.loads(self.rfile.read(size))
@@ -587,6 +587,16 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(404, {"error": "Panel not found"})
                     key = SCREENS.start(panel, controls=data.get("controls", False) and panel_can_control(profile))
                 return self.reply(200, {"key": key})
+            if self.path == "/api/panels/import":
+                if data.keys() != {"format", "version", "panel"} or data["format"] != "nest-panel" or type(data["version"]) is not int or data["version"] != 1:
+                    raise ValueError("Invalid panel file")
+                source = data["panel"]
+                if not isinstance(source, dict) or "id" in source:
+                    raise ValueError("Invalid panel file")
+                panel = clean_panels([{**source, "id":"panel-"+secrets.token_hex(8)}], ENTITY)[0]
+                present = available()
+                missing = sorted({entity for tile in panel["tiles"] for entity in tile_entities(tile) if entity not in present})
+                return self.reply(200, {"panel":panel,"missing":missing})
             if self.path == "/api/panels":
                 if data.keys() != {"panels", "revision"}:
                     raise ValueError("Invalid panels")
