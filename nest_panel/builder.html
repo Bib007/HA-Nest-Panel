@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest Panel · Panelbygger</title><link rel="stylesheet" href="panel.css">
+<main><a href="setup.html">Tilbage til indstillinger</a><h1>Byg dit panel</h1><p>Lav ét panel pr. skærm eller rum. Nye paneler er tomme, indtil du vælger felter.</p>
+<div class="split"><section class="box" aria-label="Rediger panel">
+<div class="bar"><label for="profiles">Gemt panel <select id="profiles"></select></label><button id="new" disabled>Nyt panel</button><button id="remove" disabled>Fjern panel fra kladden</button></div>
+<label for="name">Panelnavn <input id="name" maxlength="40" placeholder="F.eks. Køkken"></label>
+<label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option></select></label>
+<div id="items"></div>
+<div class="bar"><label for="find">Find en entitet <input type="search" id="find"></label><label for="entities">Tilføj felt <select id="entities"></select></label><button id="add">Tilføj</button></div>
+<div class="bar"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
+<p id="status" role="status">Indlæser…</p>
+</section><section class="preview" id="preview" aria-label="Forhåndsvisning"><small>FORHÅNDSVISNING</small><h2 id="preview-title">Nyt panel</h2><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p>Skærmvisningen er skrivebeskyttet. Casting kræver en separat modtager.</p></section></div></main>
+<script type="module" src="builder.js"></script></html>

@@ -1,4 +1,5 @@
 """Ingress-only HA-Nest-Panel service."""
+import hashlib
 import hmac
 import json
 import os
@@ -8,10 +9,16 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from threading import Lock
+from urllib.parse import parse_qs, urlsplit
+
+from panel_profiles import PANEL_ID, clean_panels, display_payload
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
 SETTINGS = Path("/data/panel.json")
+PROFILES = Path("/data/panels.json")
+PROFILE_LOCK = Lock()
 INGRESS_IP = "172.30.32.2"
 CSRF = secrets.token_urlsafe(32)
 ENTITY = re.compile(r"(sensor|binary_sensor|light|fan|climate|cover|media_player|weather)\.[a-z0-9_]+")
@@ -38,15 +45,24 @@ def configured():
         return []
 
 def persist(entities):
-    with NamedTemporaryFile(mode="w", dir=SETTINGS.parent, delete=False) as handle:
+    persist_json(SETTINGS, {"entities": entities})
+
+def persist_json(target, value):
+    with NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as handle:
         temp = Path(handle.name)
         try:
-            json.dump({"entities": entities}, handle)
+            json.dump(value, handle)
             handle.flush()
             os.fsync(handle.fileno())
-            os.replace(temp, SETTINGS)
+            os.replace(temp, target)
         finally:
             temp.unlink(missing_ok=True)
+
+def stored_panels():
+    return clean_panels(read_json(PROFILES).get("panels", []), ENTITY)
+
+def panel_revision(panels):
+    return hashlib.sha256(json.dumps(panels, sort_keys=True).encode()).hexdigest()
 
 def ha(path, payload=None):
     token = os.environ.get("SUPERVISOR_TOKEN")
@@ -96,14 +112,32 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        path = self.path.partition("?")[0]
-        if path in ("/", "/index.html", "/setup.html", "/setup.js"):
+        url = urlsplit(self.path)
+        path = url.path
+        static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
+                  "/display.html", "/display.js", "/panel.css"}
+        if path in static:
             target = "index.html" if path == "/" else path.lstrip("/")
-            kind = "text/javascript" if target.endswith(".js") else "text/html"
+            kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")
             return self.send_data(200, (ROOT / target).read_bytes(), kind + "; charset=utf-8")
         try:
             if path == "/api/config":
                 return self.reply(200, {"entities": configured(), "csrf": CSRF})
+            if path == "/api/panels":
+                panels = stored_panels()
+                return self.reply(200, {"panels": panels, "revision": panel_revision(panels), "csrf": CSRF})
+            if path == "/api/display":
+                try:
+                    query = parse_qs(url.query, max_num_fields=1)
+                except ValueError:
+                    return self.reply(400, {"error": "Invalid panel"})
+                ids = query.get("panel", [])
+                if len(ids) != 1 or not PANEL_ID.fullmatch(ids[0]):
+                    return self.reply(400, {"error": "Invalid panel"})
+                panel = next((p for p in stored_panels() if p["id"] == ids[0]), None)
+                if panel is None:
+                    return self.reply(404, {"error": "Panel not found"})
+                return self.reply(200, display_payload(panel, available(), label))
             if path == "/api/entities":
                 return self.reply(200, {"entities": [
                     {"entity_id": entity, "name": label(row, entity)}
@@ -124,18 +158,34 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ingress():
             return self.reply(403, {"error": "Ingress required"})
-        if self.path not in ("/api/config", "/api/control"):
+        if self.path not in ("/api/config", "/api/control", "/api/panels"):
             return self.reply(404, {"error": "Not found"})
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
                 or not hmac.compare_digest(self.headers.get("X-Panel-CSRF", "").encode(), CSRF.encode())):
             return self.reply(403, {"error": "Invalid session"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 8192 or self.headers.get_content_type() != "application/json":
+            max_bytes = 65536 if self.path == "/api/panels" else 8192
+            if not 0 < size <= max_bytes or self.headers.get_content_type() != "application/json":
                 raise ValueError("Invalid request")
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError("Invalid request")
+            if self.path == "/api/panels":
+                if data.keys() != {"panels", "revision"}:
+                    raise ValueError("Invalid panels")
+                panels = clean_panels(data["panels"], ENTITY)
+                current = available()
+                with PROFILE_LOCK:
+                    previous = stored_panels()
+                    if data["revision"] != panel_revision(previous):
+                        return self.reply(409, {"error": "Panels were changed elsewhere"})
+                    old = {t["entity_id"] for p in previous for t in p["tiles"]}
+                    if any(t["entity_id"] not in current and t["entity_id"] not in old
+                           for panel in panels for t in panel["tiles"]):
+                        raise ValueError("Unknown entity")
+                    persist_json(PROFILES, {"panels": panels})
+                return self.reply(200, {"revision": panel_revision(panels)})
             if self.path == "/api/config":
                 if data.keys() != {"entities"}:
                     raise ValueError("Invalid settings")

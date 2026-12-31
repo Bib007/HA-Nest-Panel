@@ -16,7 +16,8 @@ class PanelTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         options = Path(temp.name) / "options.json"
         options.write_text(json.dumps({"entities": ["light.bedroom"], "control_key": "test-key-not-a-secret"}))
-        for name, value in {"OPTIONS": options, "SETTINGS": options.with_name("panel.json")}.items():
+        for name, value in {"OPTIONS": options, "SETTINGS": options.with_name("panel.json"),
+                            "PROFILES": options.with_name("panels.json")}.items():
             self.enterContext(patch.object(server, name, value))
         self.ha = self.enterContext(patch.object(server, "ha", return_value=[
             {"entity_id": "light.bedroom", "state": "on", "attributes": {"friendly_name": "Bedroom"}},
@@ -44,7 +45,7 @@ class PanelTest(unittest.TestCase):
 
     def test_direct_access_denied_even_with_forwarded_address(self):
         headers = {"X-Forwarded-For": "172.30.32.2", "X-Panel-CSRF": server.CSRF}
-        for path in ("/", "/api/states", "/api/entities", "/setup.html", "/api/config"):
+        for path in ("/", "/api/states", "/api/entities", "/setup.html", "/api/config", "/api/panels", "/api/display?panel=bedroom"):
             self.assertEqual(self.call("GET", path, headers=headers)[0], 403)
         self.assertEqual(self.call("POST", "/api/config", {"entities": []}, headers)[0], 403)
         self.ha.assert_not_called()
@@ -82,6 +83,41 @@ class PanelTest(unittest.TestCase):
         self.ha.assert_not_called()
         self.assertEqual(self.call("POST", "/api/control", {"entity_id": "light.bedroom", "action": "turn_off"}, full)[0], 200)
         self.ha.assert_called_once_with("services/light/turn_off", {"entity_id": "light.bedroom"})
+
+    def test_multiple_profiles_do_not_change_original_panel_or_export_entity_ids(self):
+        self.ingress()
+        setup = json.loads(self.call("GET", "/api/panels")[1])
+        headers = {"X-Panel-CSRF": setup["csrf"], "Sec-Fetch-Site": "same-origin"}
+        body = {"revision": setup["revision"], "panels": [
+            {"id": "bedroom", "name": "Bedroom", "theme": "warm", "tiles":[
+                {"entity_id": "light.bedroom", "label": "Lamp", "section":"Lys"}]},
+            {"id": "air", "name": "Air", "theme": "night", "tiles":[
+                {"entity_id":"fan.bedroom", "label":"Fan", "section":"Klima"}]}]}
+        status, response = self.call("POST", "/api/panels", body, headers)
+        self.assertEqual(status, 200)
+        self.assertNotEqual(json.loads(response)["revision"], setup["revision"])
+        self.assertEqual(self.call("POST", "/api/panels", body, headers)[0], 409)
+        self.assertEqual(json.loads(self.call("GET", "/api/panels")[1])["panels"], body["panels"])
+        self.assertEqual(server.configured(), ["light.bedroom"])
+        self.assertEqual(self.call("GET", "/api/display?panel=unknown")[0], 404)
+        self.assertEqual(self.call("GET", "/api/display?panel=bedroom&panel=air")[0], 400)
+        self.assertEqual(self.call("GET", "/cast.html")[0], 404)
+        status, response = self.call("GET", "/api/display?panel=air")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(response), {"version":1,"name":"Air","theme":"night","tiles":[
+            {"label":"Fan","section":"Klima","value":"off","unit":""}]})
+        self.assertNotIn(b"fan.bedroom", response)
+
+    def test_unknown_entities_and_duplicate_profile_ids_fail_closed(self):
+        self.ingress()
+        setup = json.loads(self.call("GET", "/api/panels")[1])
+        headers = {"X-Panel-CSRF": setup["csrf"]}
+        panel = {"id":"bedroom","name":"Panel","theme":"night","tiles":[
+            {"entity_id":"sensor.unknown","label":"","section":"Klima"}]}
+        self.assertEqual(self.call("POST","/api/panels",{"panels":[panel],"revision":setup["revision"]},headers)[0],400)
+        panel["tiles"] = []
+        self.assertEqual(self.call("POST","/api/panels",{"panels":[panel,panel],"revision":setup["revision"]},headers)[0],400)
+        self.assertFalse(server.PROFILES.exists())
 
 if __name__ == "__main__":
     unittest.main()

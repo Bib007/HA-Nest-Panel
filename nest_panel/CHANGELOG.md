@@ -1,3 +1,9 @@
+# 0.4.0 · testkandidat
+
+- Tilføj panelbygger med flere paneler, navne, temaer, faner og forhåndsvisning.
+- Tilføj en separat, skrivebeskyttet skærmvisning til gemte paneler.
+- Forbered en separat Google Cast-modtager. Casting fra appen er ikke aktiveret eller fysisk testet.
+
 # 0.3.0
 
 - Vælg entiteter i Home Assistant uden YAML; gem valget i appens data.
