@@ -21,3 +21,5 @@ Under **Indstillinger → Automatisk genforbindelse** kan du vælge en stilleper
 **Dæmp lyden, mens panelet åbner** er frivilligt for den valgte Cast-session. Når en ledig skærm rapporterer sin lydstyrke og ikke er på lydløs, sænker appen den kort til 5 %. Efter Cast forsøger den at gendanne den tidligere lydstyrke, hvis den ikke er ændret undervejs. Tjek skærmens lydstyrke, hvis appen viser, at den ikke kunne bekræftes.
 
 **Lysgruppe:** I panelbyggeren tilføjer du en lysoversigt, vælger lamperne og slår gruppeknapper til. Tryk **Tænd alle** eller **Sluk alle** på skærmen. Det kræver et skærmlink med betjening.
+
+Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstillinger** og markér **Luk den eksisterende DashCast-visning, og start dette panel**. Nest Panel gør det kun, når Home Assistant kan genkende DashCast. Andre aktive apps skal lukkes på skærmen.

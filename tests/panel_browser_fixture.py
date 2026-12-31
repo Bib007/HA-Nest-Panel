@@ -9,6 +9,7 @@ import server
 server.INGRESS_IP = "127.0.0.1"
 state_file = Path(os.environ["NEST_FIXTURE_STATE"])
 cast_file = Path(str(state_file) + ".cast")
+stale_file = Path(str(state_file) + ".stale")
 off_file = Path(str(state_file) + ".off")
 volume_file = Path(str(state_file) + ".volume")
 volume_levels = [0.42]
@@ -25,9 +26,17 @@ def ha(path, data=None):
     if path == "services":
         return [{"domain":"dash_cast","services":{"load_url":{}}}]
     if path == "template":
-        return ["media_player.test_hub", "media_player.test_busy", "media_player.test_spare"]
+        return ["media_player.test_hub", "media_player.test_busy", "media_player.test_spare", "media_player.test_stale"]
+    if path == "states/media_player.test_stale":
+        return {"entity_id":"media_player.test_stale","state":"off" if stale_file.exists() else "playing",
+                "attributes":{"friendly_name":"Hængende DashCast", **({} if stale_file.exists() else {"app_id":"84912283"})}}
+    if path == "services/media_player/turn_off":
+        assert data == {"entity_id":"media_player.test_stale"}
+        stale_file.write_text("stopped")
+        return []
     if path == "services/dash_cast/load_url":
-        assert data["entity_id"] == "media_player.test_hub" and data["force"] is False
+        assert data["entity_id"] == "media_player.test_hub" or (data["entity_id"] == "media_player.test_stale" and stale_file.exists())
+        assert data["force"] is False
         cast_file.write_text(data["url"])
         return []
     if path == "states/media_player.test_hub":
@@ -66,7 +75,7 @@ def ha(path, data=None):
         button_file.write_text("pressed")
         return []
     value = state_file.read_text() if state_file.exists() else "21.2"
-    return [{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
+    return [ha("states/media_player.test_stale"),{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
             {"entity_id":"media_player.test_spare","state":"idle","attributes":{"friendly_name":"Anden skærm"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
             {"entity_id":"automation.test_night","state":"on","attributes":{"friendly_name":"Fiktiv godnat"}},

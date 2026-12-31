@@ -1,6 +1,7 @@
 # 0.11.0-beta.7
 
 - Gør en lysoversigt til en lysgruppe med knapper til at tænde og slukke de valgte lamper samlet.
+- Lad brugeren bekræfte erstatning af en gammel DashCast-visning på den valgte skærm, også efter appgenstart.
 
 # 0.11.0-beta.6
 

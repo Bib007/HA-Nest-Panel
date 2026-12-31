@@ -1,7 +1,7 @@
 const get = id=>document.getElementById(id);
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
-const out = get("lan-link");
+const out = get("lan-link"), replaceCast = get("replace-dashcast");
 const quietSound = get("quiet-sound"), soundStatus = get("quiet-sound-status");
 const watchdog = get("watch-cast"), quietStart = get("quiet-start"), quietEnd = get("quiet-end");
 const watchZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -61,7 +61,10 @@ function controls() {
   get("make-link").disabled = !enabled || busy || !panels.value || !value;
   get("stop-link").disabled = !enabled || busy || !panels.value;
   device.disabled = !screensLoaded || busy;
-  get("send-cast").disabled = get("make-link").disabled || !screensLoaded || !device.value;
+  const replacing = device.selectedOptions[0]?.dataset.replaceable === "true";
+  get("replace-row").hidden = !replacing;
+  replaceCast.disabled = busy || !replacing;
+  get("send-cast").disabled = get("make-link").disabled || !screensLoaded || !device.value || (replacing && !replaceCast.checked);
   get("save-cast").disabled = !value || !csrf;
 }
 function clear() {
@@ -90,8 +93,9 @@ function watchPanel(panel) {
   check();
 }
 address.oninput = controls;
+replaceCast.onchange = controls;
 device.onchange = () => {
-  watchdog.checked = quietSound.checked = false;
+  watchdog.checked = quietSound.checked = replaceCast.checked = false;
   soundStatus.textContent = "";
   if (device.value) writePreference("last-screen:"+panels.value,device.value);
   restoreScreenChoice(); controls();
@@ -101,7 +105,7 @@ allow.onchange = () => {
   if (key) writePreference(key,allow.checked?"yes":"");
   controls();
 };
-panels.onchange = () => {watchdog.checked=quietSound.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
+panels.onchange = () => {watchdog.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();clear();resetNight();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -134,16 +138,18 @@ get("refresh-screens").onclick = async () => {
   const requestedPanel = panels.value;
   const previous = device.value || readPreference("last-screen:"+requestedPanel);
   screensLoaded = false;
+  replaceCast.checked = false;
   device.replaceChildren(new Option("Indlæser skærme…","")); controls();
   get("refresh-screens").disabled = true;
   try {
     const result = await api("api/lan/devices");
     if (!result.available) { help.textContent = "Cast kræver DashCast-integrationen. Du kan stadig oprette et skærmlink."; return; }
     device.replaceChildren(new Option("Vælg en ledig skærm",""));
-    screensLoaded = result.devices.some(screen=>screen.ready);
+    screensLoaded = result.devices.some(screen=>screen.ready||screen.replaceable);
     for (const screen of result.devices) {
-      const row = new Option(screen.name+(screen.ready?"":" (optaget eller offline)"),screen.id);
-      row.disabled = !screen.ready;
+      const row = new Option(screen.name+(screen.replaceable?" (viser DashCast)":screen.ready?"":" (optaget eller offline)"),screen.id);
+      row.disabled = !screen.ready && !screen.replaceable;
+      if (screen.replaceable) row.dataset.replaceable="true";
       device.append(row);
     }
     if (panels.value === requestedPanel && previous && [...device.options].some(o=>o.value===previous && !o.disabled)) device.value = previous;
@@ -159,6 +165,7 @@ get("send-cast").onclick = async () => {
   const panel = panels.value, target = device.value, value = currentAddress();
   if (!panel || !target || !value || !screensLoaded || busy) return;
   const castControls = allow.checked;
+  const replace = device.selectedOptions[0]?.dataset.replaceable==="true" && replaceCast.checked;
   if (watchdog.checked && (!watchZone || !quietStart.value || !quietEnd.value || quietStart.value===quietEnd.value)) {
     status.textContent = "Vælg to forskellige klokkeslæt for stilleperioden."; return;
   }
@@ -166,11 +173,12 @@ get("send-cast").onclick = async () => {
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
     soundStatus.textContent="";
-    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,quiet_sound:quietSound.checked,...recovery});
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:castControls,quiet_sound:quietSound.checked,replace_dashcast:replace,...recovery});
     if (panels.value !== panel) return;
     if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
     if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
     if (!response.ok) throw new Error();
+    replaceCast.checked=false;
     const result = await response.json();
     if (result.sound==="unconfirmed") soundStatus.textContent="Lydstyrken kunne ikke bekræftes efter Cast. Tjek den på skærmen.";
     watchPanel(panel);

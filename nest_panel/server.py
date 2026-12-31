@@ -45,6 +45,27 @@ CAST_WATCHES = {}
 PRIVATE_LAN = tuple(IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 CAST_ENTITIES = "{{ integration_entities('cast') | list | to_json }}"
 CAST_PLAYER = re.compile(r"media_player\.[a-z0-9_]+")
+DASHCAST_APP_ID = "84912283"
+
+def dashcast_open(row):
+    return (isinstance(row, dict) and row.get("state") in ("idle", "on", "playing", "paused", "buffering")
+            and (row.get("attributes") or {}).get("app_id") == DASHCAST_APP_ID)
+
+def free_dashcast(device):
+    # Recheck the exact Cast entity immediately before quitting its receiver.
+    row = ha("states/" + device)
+    if not dashcast_open(row):
+        return False
+    ha("services/media_player/turn_off", {"entity_id":device})
+    for _ in range(8):
+        sleep(0.35)
+        row = ha("states/" + device)
+        if not isinstance(row, dict):
+            return False
+        if not dashcast_open(row):
+            attrs = row.get("attributes") or {}
+            return row.get("state") in ("idle", "off") and not attrs.get("app_id")
+    return False
 
 def screen_address(value):
     if not isinstance(value, str) or not re.fullmatch(r"[0-9.]{7,15}:[1-9][0-9]{0,4}", value):
@@ -72,7 +93,10 @@ def cast_devices():
         row = states[entity]
         if (row.get("attributes") or {}).get("device_class") in ("speaker", "receiver"):
             continue
-        devices[entity] = {"id": entity, "name": label(row, entity), "ready": row.get("state") in ("idle", "off")}
+        replacing = dashcast_open(row)
+        devices[entity] = {"id": entity, "name": label(row, entity),
+                           "ready": row.get("state") in ("idle", "off") and not replacing,
+                           **({"replaceable":True} if replacing else {})}
     return devices
 
 
@@ -504,7 +528,7 @@ class Handler(BaseHTTPRequestHandler):
                 persist_json(CAST_SETTINGS, settings)
                 return self.reply(200, settings)
             if self.path == "/api/lan/cast":
-                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog", "quiet_sound"} or any(type(data.get(k, False)) is not bool for k in ("force", "controls", "quiet_sound")):
+                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls", "watchdog", "quiet_sound", "replace_dashcast"} or any(type(data.get(k, False)) is not bool for k in ("force", "controls", "quiet_sound", "replace_dashcast")):
                     raise ValueError("Invalid cast request")
                 panel = data["panel"]
                 device = data["device"]
@@ -520,8 +544,15 @@ class Handler(BaseHTTPRequestHandler):
                     devices = cast_devices()
                     if devices is None:
                         return self.reply(424, {"error": "DashCast unavailable"})
-                    if not devices.get(device, {}).get("ready"):
-                        return self.reply(409, {"error": "Cast screen unavailable or in use"})
+                    target = devices.get(device, {})
+                    if not target.get("ready"):
+                        if not data.get("replace_dashcast") or not target.get("replaceable"):
+                            return self.reply(409, {"error": "Cast screen unavailable or in use"})
+                        with PROFILE_LOCK:
+                            if not any(p["id"] == panel for p in stored_panels()):
+                                return self.reply(404, {"error": "Panel not found"})
+                            if not free_dashcast(device):
+                                return self.reply(409, {"error": "DashCast screen did not become idle"})
                     with PROFILE_LOCK:
                         profile = next((p for p in stored_panels() if p["id"] == panel), None)
                         if profile is None:

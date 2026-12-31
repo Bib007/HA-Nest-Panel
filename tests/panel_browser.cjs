@@ -329,6 +329,14 @@ const assert=require('node:assert/strict');
    await screen.goto(readonlyURL.href);
    await screen.getByRole('button',{name:'Tænd alle',exact:false}).waitFor();
    assert.equal(await screen.getByRole('button',{name:'Tænd alle',exact:false}).isDisabled(),true);
+   await admin.getByRole('button',{name:'Find skærme'}).click();
+   await admin.getByLabel('Cast-skærm').selectOption({label:'Hængende DashCast (viser DashCast)'});
+   assert.equal(await admin.getByRole('button',{name:'Cast panel',exact:true}).isDisabled(),true);
+   assert.equal(fs.existsSync(process.env.NEST_FIXTURE_STATE+'.stale'),false);
+   await admin.getByLabel('Luk den eksisterende DashCast-visning, og start dette panel').check();
+   await admin.getByRole('button',{name:'Cast panel',exact:true}).click();
+   await admin.getByText('Venter på kvittering fra skærmen.').waitFor();
+   assert.equal(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.stale','utf8'),'stopped');
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}
