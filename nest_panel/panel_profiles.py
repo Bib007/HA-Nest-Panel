@@ -6,6 +6,8 @@ from datetime import datetime
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
 THEMES = ("warm", "night")
+TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
+BUTTON_DOMAINS = {"button", "input_button"}
 MAX_PANELS = 8
 MAX_TILES = 24
 
@@ -39,19 +41,23 @@ def clean_panels(raw, entity_pattern):
                     or section not in SECTIONS or (entity, section) in seen):
                 raise ValueError("Invalid tile")
             kind = tile.get("kind", "value")
-            if kind not in ("value", "graph") or (kind == "graph" and not entity.startswith("sensor.")):
+            domain = entity.split(".", 1)[0]
+            if (kind not in ("value", "graph", "toggle", "press")
+                    or (kind == "graph" and domain != "sensor")
+                    or (kind == "toggle" and domain not in TOGGLE_DOMAINS)
+                    or (kind == "press" and domain not in BUTTON_DOMAINS)):
                 raise ValueError("Invalid graph tile")
             seen.add((entity, section))
             item = {"entity_id": entity, "section": section, "label": clean_text(tile["label"], 48, empty=True)}
-            if kind == "graph":
+            if kind != "value":
                 item["kind"] = kind
             result.append(item)
         panels.append({"id": slug, "name": clean_text(profile["name"], 40), "theme": theme, "tiles": result})
     return panels
 
-def display_payload(profile, current, label, history=None):
+def display_payload(profile, current, label, history=None, *, controls=False):
     tiles = []
-    for tile in profile["tiles"]:
+    for slot, tile in enumerate(profile["tiles"]):
         row = current.get(tile["entity_id"], {})
         attrs = row.get("attributes") or {}
         item = {
@@ -62,6 +68,10 @@ def display_payload(profile, current, label, history=None):
         }
         if tile.get("kind") == "graph":
             item["graph"] = (history or {}).get(tile["entity_id"], [])
+        if tile.get("kind") in ("toggle", "press"):
+            item["control"] = tile["kind"]
+            if controls:
+                item["slot"] = slot
         tiles.append(item)
     # Wire data contains no entity IDs, internal URLs, tokens or control grants.
     return {"version": 1, "name": profile["name"], "theme": profile["theme"], "tiles": tiles}

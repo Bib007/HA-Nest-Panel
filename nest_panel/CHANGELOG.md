@@ -1,3 +1,9 @@
+# 0.9.0 · testkandidat
+
+- Tilføj tænd/sluk-felter til lys, kontakter, ventilatorer og tænd/sluk-hjælpere samt trykknapper.
+- Giv kun skærmen betjeningsadgang, når det vælges for dens nye link eller Cast-session. Gamle paneler og links får ingen nye rettigheder.
+- Tilbagekald adgang med den eksisterende luk-funktion; begræns gentagne tryk og send aldrig fejlende kommandoer igen automatisk.
+
 # 0.8.0 · testkandidat
 
 - Flyt Cast og skærmlinks til egne indstillinger; behold gammel entitetsopsætning separat.

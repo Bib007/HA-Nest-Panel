@@ -2,7 +2,8 @@ const get = id=>document.getElementById(id);
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link");
-let csrf, enabled = false, busy = false, watch;
+let csrf, enabled = false, busy = false, watch, savedPanels = [];
+const allow = get("allow-controls");
 const post = (path, body) => fetch(path,{method:"POST",cache:"no-store",
   headers:{"Content-Type":"application/json","X-Panel-CSRF":csrf},body:JSON.stringify(body)});
 async function api(path, body) {
@@ -24,6 +25,9 @@ function controls() {
   const probe = get("probe");
   probe.hidden = !value;
   if (value) probe.href = "http://"+value+"/display.html?probe=1";
+  const hasControls = savedPanels.find(p=>p.id === panels.value)?.tiles.some(t=>["toggle","press"].includes(t.kind));
+  if (!hasControls) allow.checked = false;
+  allow.disabled = busy || !hasControls;
   get("make-link").disabled = !enabled || busy || !panels.value || !value;
   get("stop-link").disabled = !enabled || busy || !panels.value;
   get("send-cast").disabled = get("make-link").disabled || !device.value;
@@ -33,7 +37,7 @@ function clear() {
   watch = null;
   get("lan-output").hidden = true; out.value = ""; get("open-link").removeAttribute("href"); status.textContent = "";
 }
-const action = (panel, action)=>api("api/lan",{panel,action});
+const action = (panel, action, controls)=>api("api/lan",{panel,action,...(typeof controls==="boolean"?{controls}:{})});
 function watchPanel(panel) {
   const id = {}, started = Date.now();
   watch = id;
@@ -54,7 +58,7 @@ function watchPanel(panel) {
   }
   check();
 }
-address.oninput = controls; device.onchange = controls; panels.onchange = () => {clear(); controls();};
+address.oninput = controls; device.onchange = controls; panels.onchange = () => {allow.checked=false;clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
   try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = "Cast-indstillingerne er gemt.";}
@@ -65,7 +69,7 @@ get("make-link").onclick = async () => {
   if (!value) return;
   busy = true; clear(); controls();
   try {
-    const {key} = await action(panel,"start");
+    const {key} = await action(panel,"start",allow.checked);
     if (panels.value !== panel) return;
     out.value = "http://"+value+"/display.html#screen="+key;
     get("open-link").href = out.value;
@@ -103,7 +107,7 @@ get("send-cast").onclick = async () => {
   if (!panel || !target || !value || busy) return;
   busy = true; clear(); controls(); status.textContent = "Sender til skærmen…";
   try {
-    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked});
+    const response = await post("api/lan/cast",{panel,device:target,address:value,force:direct.checked,controls:allow.checked});
     if (panels.value !== panel) return;
     if (response.status === 409) {status.textContent = "Skærmen er optaget eller offline. Stop evt. den gamle Cast-session, og find skærme igen."; return;}
     if (response.status === 424) {status.textContent = "DashCast er ikke tilgængelig i Home Assistant."; return;}
@@ -114,7 +118,7 @@ get("send-cast").onclick = async () => {
 };
 try {
   const [settings, saved] = await Promise.all([api("api/lan/status"),api("api/panels")]);
-  enabled = settings.enabled; csrf = saved.csrf;
+  enabled = settings.enabled; csrf = saved.csrf; savedPanels = saved.panels;
   address.value = settings.address || ""; direct.checked = settings.force === true;
   panels.replaceChildren(...saved.panels.map(p=>new Option(p.name,p.id)));
   const selected = new URLSearchParams(location.search).get("panel");

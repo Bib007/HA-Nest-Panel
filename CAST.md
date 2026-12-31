@@ -16,3 +16,11 @@
 Når panelet vises, kan du lukke byggeren. **Luk skærmlink** tilbagekalder adgangen og rydder panelet ved næste opdatering; stop selve Cast-sessionen i Google Home. Linket udløber efter 24 timer og ved genstart, sletning eller ændring af panelet. Et nyt link til samme panel erstatter det gamle.
 
 HTTP er ukrypteret. Brug ikke følsomme værdier, gæstenet, port forwarding eller en offentlig proxy. Kun de valgte paneldata kan vises; administrationen forbliver bag Ingress. Den alternative Cast-visning skal stadig afprøves på fysisk Nest Hub.
+
+## Betjen lys og trykknapper fra skærmen
+
+1. Vælg et understøttet felt i **Panelbygger**. Sæt korttypen til **Tænd / sluk** for lys, kontakter, ventilatorer eller tænd/sluk-hjælpere, eller **Trykknap** for knapper og knaphjælpere. Gem.
+2. Vælg samme panel i **Indstillinger**. Markér **Tillad betjening fra denne skærm**, og start Cast eller opret et nyt skærmlink. Uden markering kan paneler stadig kun læses.
+3. Fjern adgangen igen med **Luk skærmlink**. Opret et nyt link, hvis du ændrer panelet, genstarter appen, eller linket udløber.
+
+Åbn ikke betjeningslinks på et gæstenet, og del dem ikke. HTTP er ikke krypteret. Brug kun enheder, du vil kunne styre fra netværket; en trykknap kan udløse en eksisterende Home Assistant-automation. Skærmen får kun adgang til at betjene de valgte kort, ikke andre enheder eller Home Assistant-administrationen. Betjening på en fysisk Nest Hub er endnu ikke verificeret.

@@ -19,7 +19,7 @@ from lan_screen import ScreenHandler, ScreenSessions
 
 from ipaddress import IPv4Address, IPv4Network
 
-from panel_profiles import PANEL_ID, clean_panels, compact_history, display_payload
+from panel_profiles import BUTTON_DOMAINS, TOGGLE_DOMAINS, PANEL_ID, clean_panels, compact_history, display_payload
 
 ROOT = Path(__file__).resolve().parent
 OPTIONS = Path("/data/options.json")
@@ -31,7 +31,7 @@ HISTORY_LOCK = Lock()
 PROFILE_LOCK = Lock()
 INGRESS_IP = "172.30.32.2"
 CSRF = secrets.token_urlsafe(32)
-ENTITY = re.compile(r"(sensor|binary_sensor|light|fan|climate|cover|media_player|weather)\.[a-z0-9_]+")
+ENTITY = re.compile(r"(sensor|binary_sensor|light|fan|climate|cover|media_player|weather|switch|input_boolean|button|input_button)\.[a-z0-9_]+")
 CONTROL = {"light", "fan"}
 SCREENS = ScreenSessions()
 SCREEN_PORT = 8100
@@ -79,9 +79,28 @@ def numeric_sensor(entity, row):
     except (ValueError, TypeError):
         return False
 
-def display_for(panel_id):
+def display_for(panel_id, *, controls=False):
     panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
-    return render_profile(panel, screen_label) if panel else None
+    return render_profile(panel, screen_label, controls=controls) if panel else None
+
+def perform_action(panel_id, slot, action, claim):
+    panel = next((p for p in stored_panels() if p["id"] == panel_id), None)
+    if panel is None or slot >= len(panel["tiles"]):
+        return 403
+    tile = panel["tiles"][slot]
+    entity = tile["entity_id"]
+    domain = entity.split(".", 1)[0]
+    kind = tile.get("kind")
+    if not ((kind == "toggle" and domain in TOGGLE_DOMAINS and action in ("turn_on", "turn_off")) or
+            (kind == "press" and domain in BUTTON_DOMAINS and action == "press")):
+        return 403
+    if not claim():
+        return 429
+    ha(f"services/{domain}/{action}", {"entity_id": entity})
+    return 204
+
+def panel_can_control(panel):
+    return any(t.get("kind") in ("toggle", "press") for t in panel["tiles"])
 
 def graphs_for(panel):
     ids = tuple(sorted({t["entity_id"] for t in panel["tiles"] if t.get("kind") == "graph"}))
@@ -106,8 +125,8 @@ def graphs_for(panel):
         HISTORY_CACHE[ids] = (now + (120 if result else 30), result)
     return result
 
-def render_profile(panel, friendly_name):
-    return display_payload(panel, available(), friendly_name, graphs_for(panel))
+def render_profile(panel, friendly_name, *, controls=False):
+    return display_payload(panel, available(), friendly_name, graphs_for(panel), controls=controls)
 
 def screen_label(row, _entity):
     return str((row.get("attributes") or {}).get("friendly_name") or "Felt")[:120]
@@ -279,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
                 persist_json(CAST_SETTINGS, settings)
                 return self.reply(200, settings)
             if self.path == "/api/lan/cast":
-                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force"} or not isinstance(data.get("force", False), bool):
+                if not {"panel", "device", "address"} <= data.keys() <= {"panel", "device", "address", "force", "controls"} or not isinstance(data.get("force", False), bool) or not isinstance(data.get("controls", False), bool):
                     raise ValueError("Invalid cast request")
                 panel = data["panel"]
                 device = data["device"]
@@ -297,9 +316,11 @@ class Handler(BaseHTTPRequestHandler):
                     if not devices.get(device, {}).get("ready"):
                         return self.reply(409, {"error": "Cast screen unavailable or in use"})
                     with PROFILE_LOCK:
-                        if not any(p["id"] == panel for p in stored_panels()):
+                        profile = next((p for p in stored_panels() if p["id"] == panel), None)
+                        if profile is None:
                             return self.reply(404, {"error": "Panel not found"})
-                        key, attempt = SCREENS.start(panel, cast=True)
+                        key, attempt = SCREENS.start(panel, cast=True,
+                            controls=data.get("controls", False) and panel_can_control(profile))
                     try:
                         ha("services/dash_cast/load_url", {"entity_id": device, "force": data.get("force", False),
                             "url": f"http://{address}/display.html?attempt={attempt}#screen={key}"})
@@ -310,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     CAST_LOCK.release()
             if self.path == "/api/lan":
-                if data.keys() != {"panel", "action"} or not isinstance(data["panel"], str) or not PANEL_ID.fullmatch(data["panel"]):
+                if not {"panel","action"} <= data.keys() <= {"panel","action","controls"} or not isinstance(data.get("controls", False), bool) or not isinstance(data["panel"], str) or not PANEL_ID.fullmatch(data["panel"]):
                     raise ValueError("Invalid panel")
                 panel = data["panel"]
                 if data["action"] == "stop":
@@ -324,9 +345,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not lan_enabled():
                     return self.reply(403, {"error": "LAN screens disabled"})
                 with PROFILE_LOCK:
-                    if not any(p["id"] == panel for p in stored_panels()):
+                    profile = next((p for p in stored_panels() if p["id"] == panel), None)
+                    if profile is None:
                         return self.reply(404, {"error": "Panel not found"})
-                    key = SCREENS.start(panel)
+                    key = SCREENS.start(panel, controls=data.get("controls", False) and panel_can_control(profile))
                 return self.reply(200, {"key": key})
             if self.path == "/api/panels":
                 if data.keys() != {"panels", "revision"}:
@@ -378,5 +400,6 @@ if __name__ == "__main__":
         screen = ThreadingHTTPServer(("0.0.0.0", SCREEN_PORT), ScreenHandler)
         screen.sessions, screen.payload, screen.root = SCREENS, display_for, ROOT
         screen.enabled, screen.profile_lock = lan_enabled, PROFILE_LOCK
+        screen.perform_action = perform_action
         Thread(target=screen.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8099), Handler).serve_forever()

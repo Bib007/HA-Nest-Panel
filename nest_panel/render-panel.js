@@ -26,13 +26,17 @@ function valid(payload) {
       typeof tile.label === "string" && tile.label.length <= 120 &&
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
+      (tile.control === undefined || ["toggle","press"].includes(tile.control)) &&
+      (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graph === undefined || (Array.isArray(tile.graph) && tile.graph.length <= 30 &&
         tile.graph.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) && point[0] >= 0 && point[0] <= 1))));
 }
-export function createPanelRenderer({frame,title,tabs,cards,status}) {
-  let active;
-  return function render(payload) {
+export function createPanelRenderer({frame,title,tabs,cards,status,perform}) {
+  let active, shown;
+  const pending = new Set();
+  function render(payload) {
     if (!valid(payload)) return false;
+    shown = payload;
     frame.dataset.theme = payload.theme;
     title.textContent = payload.name;
     const visible = sections.filter(section => payload.tiles.some(tile => tile.section === section));
@@ -49,11 +53,32 @@ export function createPanelRenderer({frame,title,tabs,cards,status}) {
       card.className = "tile";
       const names = {unavailable:"Ikke tilgængelig",unknown:"Ukendt",on:"Tændt",off:"Slukket"};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
-      card.append(tile.label, number);
+      card.append(tile.label);
+      if (tile.control !== "press") card.append(number);
+      if (tile.control) {
+        const button = document.createElement("button");
+        button.className = "tile-action";
+        const isOn = tile.value === "on", isToggle = tile.control === "toggle";
+        if (isToggle) button.setAttribute("aria-pressed", String(isOn));
+        button.textContent = isToggle ? (isOn ? "Sluk" : "Tænd") : "Tryk";
+        button.setAttribute("aria-label",button.textContent+" "+tile.label);
+        const stateOk = isToggle ? ["on","off"].includes(tile.value) : tile.value !== "unavailable";
+        button.disabled = !perform || tile.slot === undefined || !stateOk || pending.has(tile.slot);
+        button.onclick = async () => {
+          if (button.disabled || pending.has(tile.slot)) return;
+          pending.add(tile.slot);
+          button.disabled = true;
+          try { await perform(tile.slot, isToggle ? (isOn ? "turn_off" : "turn_on") : "press"); }
+          finally { pending.delete(tile.slot); if (shown) render(shown); }
+        };
+        card.append(button);
+      }
       if (tile.graph) card.append(graph(tile.graph));
       return card;
     }));
     status.textContent = cards.children.length ? "" : "Ingen felter på panelet endnu.";
     return true;
-  };
+  }
+  render.clear = () => { shown = null; active = undefined; };
+  return render;
 }

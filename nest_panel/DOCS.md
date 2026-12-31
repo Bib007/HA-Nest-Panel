@@ -3,7 +3,7 @@
 Åbn **Nest Panel** i Home Assistants sidepanel. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
 
 - **Panelbygger:** Opret et panel pr. skærm, søg efter felter, og tilføj dem fra søgeresultaterne. Vælg fane, visningsnavn og korttype, og se det samme layout i forhåndsvisningen og på skærmen. Mini-grafer bruger de seneste seks timers registrerede målinger fra numeriske sensorer. Ved for lidt historik vises værdien stadig.
-- **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/workbench/CAST.md).
-- **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og er ikke tilgængelig fra lokale skærmlinks.
+- **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/screen-controls/CAST.md).
+- **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og deles ikke med lokale skærme. Betjening på nye paneler skal vælges pr. felt og pr. skærmlink.
 
 Eksisterende paneler og entiteter ændres ikke ved indlæsning. Nest Panel ændrer ingen Home Assistant-dashboards.
