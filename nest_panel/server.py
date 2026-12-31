@@ -184,6 +184,11 @@ def watch_casts():
 def lan_enabled():
     return read_json(OPTIONS).get("lan_display") is True
 
+def ha_light_group(entity, row):
+    members=(row.get("attributes") or {}).get("entity_id")
+    return (entity.startswith("light.") and isinstance(members,list) and bool(members)
+            and all(isinstance(item,str) and item.startswith("light.") and ENTITY.fullmatch(item) for item in members))
+
 def numeric_sensor(entity, row):
     try:
         return entity.startswith("sensor.") and math.isfinite(float(row.get("state")))
@@ -523,7 +528,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/entities":
                 return self.reply(200, {"entities": [
                     {"entity_id": entity, "name": label(row, entity), "numeric": numeric_sensor(entity, row),
-                     "device_class":str((row.get("attributes") or {}).get("device_class") or "")[:40]}
+                     "device_class":str((row.get("attributes") or {}).get("device_class") or "")[:40],
+                     "light_group":ha_light_group(entity,row)}
                     for entity, row in sorted(available().items())
                 ]})
             if path == "/api/states":

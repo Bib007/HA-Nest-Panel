@@ -94,6 +94,7 @@ def ha(path, data=None):
             {"entity_id":"light.test","state":light_file.read_text() if light_file.exists() else "off","attributes":light_attrs()},
             {"entity_id":"switch.test","state":switch_file.read_text() if switch_file.exists() else "off","attributes":{"friendly_name":"Testkontakt"}},
             {"entity_id":"light.wall","state":wall_file.read_text() if wall_file.exists() else "on","attributes":{"friendly_name":"Stue væg"}},
+            {"entity_id":"light.ha_group","state":"off","attributes":{"friendly_name":"HA køkkengruppe","entity_id":["light.wall","light.test"]}},
             {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}},
             {"entity_id":"binary_sensor.test_window","state":"on","attributes":{"device_class":"window","friendly_name":"Stuevindue"}},
             {"entity_id":"binary_sensor.test_door","state":"off","attributes":{"device_class":"door","friendly_name":"Havedør"}},

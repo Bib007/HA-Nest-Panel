@@ -45,3 +45,5 @@ Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukk
 **Placér Sluk alt eller Godnat:** Vælg en fane, og tryk **Placér Sluk alt** eller **Placér Godnat**. De afløser knappen nederst på skærmen og bruger stadig den eksisterende bekræftelse og det gemte valg af lamper eller automation. Fjern kortet for at få knappen tilbage nederst.
 
 **Godnat i byggeren:** Vælg særskilte lamper, en eksisterende automation eller kun Godnat-visning. Tjek valgte døre og vinduer før bekræftelse. En valgfri besked vises efter bekræftelse, og valgfrit tema gælder til næste planlagte temaskift; uden skema indtil skærmen genåbnes.
+
+**Home Assistant-lysgrupper:** En lysgruppe oprettet som en `light`-hjælper kan vælges som én entitet. Søg efter «lysgruppe», eller brug filteret **Vis kun lysgrupper fra Home Assistant**. Gruppen kan også vælges i lysoversigter og i lampelister. Generelle `group.*`-grupper med blandede enheder behandles ikke som lys.

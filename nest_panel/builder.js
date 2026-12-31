@@ -7,6 +7,8 @@ const sectionsOf = p=>p?.sections || sections;
 const chosenSection = p=>sectionsOf(p).includes(get("catalog-section").value)?get("catalog-section").value:sectionsOf(p)[0];
 const message = text=>{get("status").textContent=text;};
 const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
+const searchLabel = row=>row.name+" "+row.entity_id+(row.light_group?" lysgruppe home assistant":"");
+const optionLabel = row=>row.name+(row.light_group?" · HA-lysgruppe":"");
 const words = text=>text.toLocaleLowerCase("da").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[_./-]+/g," ");
 let previewProfile, previewOrder=[];
 const preview = createPanelRenderer({frame:get("preview-frame"),title:get("preview-title"),tabs:get("preview-tabs"),
@@ -55,7 +57,7 @@ function renderLightsOff() {
   }));
   const terms=words(offFind.value.trim()).split(/\s+/).filter(Boolean);
   get("off-options").replaceChildren(...(enabled ? catalog : []).filter(row=>
-    row.entity_id.startsWith("light.") && terms.every(term=>words(row.name+" "+row.entity_id).includes(term))).slice(0,30).map(row=>{
+    row.entity_id.startsWith("light.") && terms.every(term=>words(searchLabel(row)).includes(term))).slice(0,30).map(row=>{
     const label=document.createElement("label"), input=document.createElement("input");
     input.type="checkbox"; input.value=row.entity_id; input.checked=draft.includes(row.entity_id);
     input.disabled=locked || !input.checked && draft.length>=48;
@@ -63,7 +65,7 @@ function renderLightsOff() {
       update(input.checked ? [...draft,row.entity_id] : draft.filter(e=>e!==row.entity_id));
       [...get("off-options").querySelectorAll("input")].find(el=>el.value===row.entity_id)?.focus();
     };
-    label.append(row.name,input); return label;
+    label.append(optionLabel(row),input); return label;
   }));
 }
 offFind.oninput=renderLightsOff;
@@ -105,7 +107,7 @@ function renderPreview() {
 function catalogView() {
   const target=chosenSection(current());
   const term = words(get("find").value.trim()), parts = term.split(/\s+/).filter(Boolean);
-  const hits = catalog.filter(row=>parts.every(word=>words(row.name+" "+row.entity_id).includes(word)));
+  const hits = catalog.filter(row=>(!get("ha-groups-only").checked||row.light_group)&&parts.every(word=>words(searchLabel(row)).includes(word)));
   if (term) hits.sort((a,b)=>Number(words(b.name).startsWith(term))-Number(words(a.name).startsWith(term)));
   const p = current();
   get("search-summary").textContent = !p ? "Opret eller vælg et panel først." :
@@ -113,7 +115,7 @@ function catalogView() {
   get("entities").replaceChildren(...(p ? hits.slice(0,12) : []).map(row=>{
     const li = document.createElement("li"), text = document.createElement("span"), id = document.createElement("small");
     const add = document.createElement("button");
-    text.textContent = row.name; id.textContent = row.entity_id; text.append(id);
+    text.textContent = optionLabel(row); id.textContent = row.entity_id; text.append(id);
     add.textContent = "+ Tilføj";
     add.setAttribute("aria-label","Tilføj "+row.name);
     const exists = p.tiles.some(t=>t.entity_id===row.entity_id && t.section===target);
@@ -253,7 +255,7 @@ function lightsEditor(tile,index,profile) {
     const all=catalog.filter(e=>(openings?e.entity_id.startsWith("binary_sensor.") &&
       (allSensors.checked || ["door","window","opening","garage_door"].includes(e.device_class) || tile.entity_ids.includes(e.entity_id)):
       e.entity_id.startsWith("light.") || isGroup && e.entity_id.startsWith("switch.")) &&
-      parts.every(w=>words(e.name+" "+e.entity_id).includes(w)));
+      parts.every(w=>words(searchLabel(e)).includes(w)));
     list.replaceChildren(...all.slice(0,24).map(entity=>{
       const check=document.createElement("input");check.type="checkbox";
       check.checked=tile.entity_ids.includes(entity.entity_id);check.disabled=busy || !check.checked && tile.entity_ids.length>=48;
@@ -264,7 +266,7 @@ function lightsEditor(tile,index,profile) {
         [...list.querySelectorAll("input")].find(input=>input.value===entity.entity_id)?.focus();
       };
       check.value=entity.entity_id;
-      return field(entity.name,check);
+      return field(optionLabel(entity),check);
     }));
     if (!all.length || all.length>24) {
       const note=document.createElement("small");
@@ -387,7 +389,7 @@ function nightOptions(id,selected,domain,update){
   const search=get(id+"-find"), terms=words(search.value.trim()).split(/\s+/).filter(Boolean);
   const items=catalog.filter(e=>e.entity_id.startsWith(domain)&&
     (domain!=="binary_sensor."||["door","window","opening","garage_door"].includes(e.device_class)||selected.includes(e.entity_id))&&
-    terms.every(term=>words(e.name+" "+e.entity_id).includes(term)));
+    terms.every(term=>words(searchLabel(e)).includes(term)));
   const visible=[...new Set([...selected,...items.slice(0,24).map(e=>e.entity_id)])];
   get(id+"-options").replaceChildren(...visible.map(entity=>{
     const row=document.createElement("label"), box=document.createElement("input");
@@ -449,7 +451,7 @@ function render() {
   get("profiles").value = active||"";
   get("name").value = p?.name||""; get("theme").value = p?.theme||"warm";
   get("columns").value = String(p?.layout?.columns ?? 0); get("gap").value = p?.layout?.gap || "normal";
-  for (const id of ["profiles","name","theme","find","remove","columns","gap"]) get(id).disabled = !p || busy;
+  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","gap"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("copy").disabled = !p || get("new").disabled;
   get("export-panel").disabled = !p || busy;
@@ -548,7 +550,7 @@ get("add-schedule").onclick=()=>{
   p.schedule.push({at:time,theme:p.schedule.length?"dim":"day"});changed(true);
 };
 get("columns").onchange=applyLayout;get("gap").onchange=applyLayout;
-get("find").oninput=catalogView;
+get("find").oninput=get("ha-groups-only").onchange=catalogView;
 function addLightsTile(kind) {
   const p=current();
   if (!p || busy || p.tiles.length>=24) return;

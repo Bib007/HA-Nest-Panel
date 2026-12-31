@@ -525,6 +525,14 @@ const assert=require('node:assert/strict');
    await screen.getByRole('dialog',{name:'Godnatbesked'}).getByText('Sov godt!',{exact:true}).waitFor();
    await screen.locator('body[data-theme="ocean"]').waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.off','utf8')),['light.test']);
+   await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
+   await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
+   await admin.getByLabel('Vis kun lysgrupper fra Home Assistant').check();
+   await admin.getByRole('button',{name:'Tilføj HA køkkengruppe',exact:true}).waitFor();
+   assert.equal(await admin.locator('#entities li').count(),1);
+   await admin.getByRole('button',{name:'Tilføj HA køkkengruppe',exact:true}).click();
+   await admin.getByLabel('Visning for HA køkkengruppe').selectOption('toggle');
+   await admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('button',{name:'Tænd HA køkkengruppe'}).waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}

@@ -8,6 +8,7 @@
 - Tilføj en niveauskyder til dæmpbare lys og ventilatorer med procentstyring.
 - Placér Sluk alt og Godnat som kort på valgfri faner uden at ændre deres bekræftelse.
 - Konfigurér Godnat i panelbyggeren med egne lamper, kontakttjek, besked og et tema frem til næste planlagte skift.
+- Markér Home Assistant-lysgrupper i entitetsvalg og lampelister, og tilføj et filter til at finde dem hurtigt.
 
 # 0.11.0-beta.10
 

@@ -2,6 +2,8 @@
 
 # Nest Panel for Home Assistant
 
+[Buy me a coffee](https://buymeacoffee.com/bib_007)
+
 Build one touch-friendly panel per room or screen. Display it on Google Nest Hub via DashCast or in a browser on your local network. Your existing Home Assistant dashboards stay unchanged.
 
 [![Add Nest Panel in Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBib007%2FHA-Nest-Panel)
