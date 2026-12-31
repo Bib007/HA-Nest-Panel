@@ -1,13 +1,24 @@
-# HA Nest Panel
+<p align="center"><img src="nest_panel/logo.png" width="360" alt="Nest Panel"></p>
 
-Build lightweight Home Assistant panels for a Nest Hub or a local browser. Create one panel per room or screen, search entities, arrange cards, choose up to four columns and schedule themes by time of day. Preview the actual layout before saving. The app does not change your Home Assistant dashboards.
+# Nest Panel for Home Assistant
 
-## Setup
+Build one touch-friendly panel per room or screen. Display it on Google Nest Hub via DashCast or in a browser on your local network. Your existing Home Assistant dashboards stay unchanged.
 
-Add this repository to the Home Assistant app store, install **Nest Panel**, then open it in the sidebar. Choose **Panelbygger** to create your first panel. Open **Indstillinger** for casting configuration.
+[![Add Nest Panel in Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBib007%2FHA-Nest-Panel)
+[Open the separate beta repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBib007%2FHA-Nest-Panel%23preview)
 
-- **Local screen:** Enable LAN display and map its port in the app settings. Create a read-only screen link for a trusted local network.
-- **Nest Hub:** With Google Cast and DashCast already set up in Home Assistant, choose a screen and start casting in Settings. No custom Google Cast receiver registration.
-- **Administration:** Remains in Home Assistant Ingress. Do not expose the screen port to the internet.
+## Install and cast
 
-See the [local casting guide in Danish](CAST.md) and [changelog](nest_panel/CHANGELOG.md). Check the branch and version before installing.
+1. **Home Assistant Apps:** Add the repository above and install **Nest Panel**. For the preview, add the beta repository instead and choose **Nest Panel Beta**. The Home Assistant Marketplace is for integrations, dashboards, themes and templates; it does not install Supervisor apps.
+2. **Panelbygger:** Create a panel, find entities, choose tabs, and preview before saving. Choose **Indstillinger** to configure your local screen address, screen port and Cast target.
+3. **DashCast (only for Nest Hub):** Install the [DashCast integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexxIT&repository=DashCast&category=integration) through Marketplace or HACS, then add it under **Settings → Devices & services**. It is not required for a normal browser. No custom Google Cast receiver registration is needed.
+4. **Privacy:** Administration stays behind Home Assistant Ingress. Local screen links are opt-in and should stay on a trusted LAN. Grant device control only on the intended screen.
+
+## In this beta
+
+- Arrange cards in up to four columns and set the panel theme by time of day.
+- Expand a sensor graph to see its time and value axes.
+- Confirm **Sluk alt** for only the lights listed in the panel's settings.
+- Choose **Godnat** to switch off those same selected lights or request one existing automation. The screen asks for confirmation, and the automation still checks its conditions.
+
+[Detailed Cast setup](CAST.md) · [Changelog](nest_panel/CHANGELOG.md) · [Issues](https://github.com/Bib007/HA-Nest-Panel/issues)

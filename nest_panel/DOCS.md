@@ -9,3 +9,7 @@ Dette er testversionen fra `#preview`. Den almindelige version ligger på hovedg
 - **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og deles ikke med lokale skærme. Betjening skal vælges pr. felt og pr. skærm. Cast-valget huskes for det valgte panel og den valgte Cast-skærm i samme browser; for et almindeligt skærmlink skal betjening vælges særskilt.
 
 Eksisterende paneler og entiteter ændres ikke ved indlæsning. Nest Panel ændrer ingen Home Assistant-dashboards.
+
+## Godnat
+
+Vælg i Indstillinger, om **Godnat** slukker lamperne fra Sluk alt eller bruger én eksisterende Home Assistant-automation. Skærmen beder om bekræftelse. Aktive automationer kører kun, hvis deres betingelser er opfyldt.

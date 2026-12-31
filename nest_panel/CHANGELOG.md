@@ -1,3 +1,8 @@
+# 0.11.0-beta.3
+
+- Tilføj Godnat med bekræftelse: sluk de valgte lys, eller brug en eksisterende automation uden at springe dens betingelser over.
+- Tilføj logo og genveje til både apprepoet og DashCast. Selve Nest Panel installeres i appbutikken.
+
 # 0.11.0-beta.2
 
 - Mærk udgaven som **Nest Panel Beta** i appbutikken, byggeren, indstillingerne og på skærmen.
