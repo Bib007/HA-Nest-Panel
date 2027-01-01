@@ -1,5 +1,7 @@
+import {createGoodnightMessage} from "./goodnight-message.js";
+import {mountHeaderFields,paintPanelHeader} from "./panel-header.js";
 import {t, locale} from "./i18n.js";
-import {createPanelRenderer, sections, themes, themeAt, updatePanelClock, sectionText} from "./render-panel.js";
+import {createPanelRenderer, sections, themes, themeAt, updatePanelClock, sectionText, canPlaceCard} from "./render-panel.js";
 const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
@@ -10,6 +12,7 @@ function addEditorTile(profile,tile){
   profile.tiles.push(tile);
   expandedCards.add(tile);
   editSection(profile,tile.section);
+  requestedPreviewSection=tile.section;
 }
 function cardEditorName(tile){
   return tile.label || (tile.kind==="lights"?t("Lysoversigt","Light overview"):tile.kind==="openings"?t("Vindues- og døroversigt","Window and door overview"):
@@ -36,19 +39,83 @@ const preview = createPanelRenderer({frame:get("preview-frame"),title:get("previ
   cards:get("preview-cards"),status:get("preview-status"),move: (from,to,after)=>{
     if(!busy && previewProfile===current() && previewOrder[from]===previewProfile.tiles[from] && previewOrder[to]===previewProfile.tiles[to])
       moveCard(previewProfile,from,to,after);
-  }});
+  },place:(index,position)=>{
+    const p=current(), tile=p?.tiles[index];
+    if(!busy && p===previewProfile && tile && tile===previewOrder[index]) setCardPlacement(p,tile,position,true);
+  },edit:{enabled:()=>true,open:openVisualCard}});
+const visualCardDialog=get("visual-card-editor"), visualStage=get("visual-stage");
+const toolsDrawer=get("builder-tools");
+const toolButtons=[...document.querySelectorAll("[data-inspector]")];
+let visualTile, previousTool, requestedPreviewSection;
+get("visual-card-close").textContent=t("Færdig","Done");
+
+function setDrawer(section, trigger) {
+  const close=!section || (!toolsDrawer.hidden && previousTool===trigger);
+  const old=previousTool;
+  toolsDrawer.hidden=close;
+  previousTool=close?null:trigger;
+  for(const button of toolButtons)button.setAttribute("aria-pressed",String(button===previousTool));
+  if(close){old?.focus();return;}
+  if(section==="add-cards"){
+    const p=current();
+    const pressed=[...get("preview-tabs").children].findIndex(button=>button.getAttribute("aria-pressed")==="true");
+    const visible=sectionsOf(p).filter(tab=>p?.tiles.some(tile=>tile.section===tab));
+    if(visible[pressed])get("catalog-section").value=visible[pressed];
+    catalogView();
+  }
+  get(section).scrollIntoView({block:"start"});
+  (section==="add-cards"?get("find"):get(section)).focus({preventScroll:true});
+}
+for(const button of toolButtons)button.onclick=()=>setDrawer(button.dataset.inspector,button);
+get("hide-tools").onclick=()=>setDrawer();
+toolsDrawer.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){event.preventDefault();setDrawer();}
+});
+get("visual-card-close").onclick=()=>visualCardDialog.close();
+visualCardDialog.onclose=()=>{
+  const index=current()?.tiles.indexOf(visualTile);
+  visualTile=undefined;
+  get("night-form-home").append(get("night-form"));
+  get("visual-card-fields").replaceChildren();
+  if(index>=0)get("preview-cards").querySelector('[data-edit-index="'+index+'"] .visual-edit-chip')?.focus();
+};
+function openVisualCard(index){
+  const p=current();
+  if(!p||busy||visualCardDialog.open||p!==previewProfile||p.tiles[index]!==previewOrder[index])return;
+  visualTile=p.tiles[index];
+  renderVisualCard();
+  visualCardDialog.showModal();
+}
+function renderVisualCard(){
+  const p=current(), index=p?.tiles.indexOf(visualTile)??-1;
+  if(index<0){if(visualCardDialog.open)visualCardDialog.close();return;}
+  get("visual-card-title").textContent=t("Redigér kort: ","Edit card: ")+cardEditorName(visualTile);
+  const fields=renderTileEditor(visualTile,index,p);
+  fields.querySelector(".appearance-editor").open=true;
+  fields.querySelector(".drag-handle")?.remove();
+  get("visual-card-fields").replaceChildren(fields);
+  if(visualTile.kind==="panel_action"&&visualTile.action==="night"){
+    const high=get("visual-action-fields"), nightForm=get("night-form");
+    if(nightForm.parentElement!==high)high.append(nightForm);
+    nightUI();
+  }
+}
 const previewViewport=get("preview-viewport");
 function fitPreview(){
-  const scale=Math.min(1,previewViewport.clientWidth/1024);
+  const chrome=visualStage.querySelector(".preview-bar").offsetHeight;
+  const maxHeight=Math.max(180,visualStage.clientHeight-chrome-28);
+  const scale=Math.min(1,previewViewport.clientWidth/1024,maxHeight/600);
   if(!scale)return;
   previewViewport.style.setProperty("--preview-scale",scale);
   previewViewport.style.height=600*scale+"px";
 }
-new ResizeObserver(fitPreview).observe(previewViewport);
+const previewResize=new ResizeObserver(fitPreview);
+previewResize.observe(previewViewport);previewResize.observe(visualStage);
 fitPreview();
 const clock = ()=>{
   const now=new Date(), config=current()?.clock;
   updatePanelClock(get("preview-clock"),now,config?.style||"digital",config?.size);
+  paintPanelHeader(get("preview-clock"),get("preview-title"),now,current()?.header);
   updatePanelClock(get("night-clock-sample"),now,config?.night_style||config?.night?.style||config?.style||"digital",config?.size);
 };
 clock(); setInterval(clock,1000);
@@ -125,6 +192,7 @@ function renderPreview() {
       const result = await api("api/preview",{panel:previewPanel});
       if (request === previewRequest) {
         previewProfile=p;previewOrder=p.tiles.slice();preview(result,minute);
+        if(requestedPreviewSection){preview.selectSection(requestedPreviewSection);requestedPreviewSection=undefined;}
       }
     } catch { if (request===previewRequest) get("preview-status").textContent=t("Preview kunne ikke opdateres.","Could not update the preview."); }
   },180);
@@ -132,7 +200,16 @@ function renderPreview() {
 function catalogView() {
   const target=chosenSection(current());
   const term = words(get("find").value.trim()), parts = term.split(/\s+/).filter(Boolean);
-  const hits = catalog.filter(row=>(!get("ha-groups-only").checked||row.light_group)&&parts.every(word=>words(searchLabel(row)).includes(word)));
+  const kind=get("catalog-kind").value;
+  const fits = row => {
+    const domain=row.entity_id.split(".")[0];
+    if (kind==="graph") return row.numeric;
+    if (kind==="switch") return ["switch","input_boolean"].includes(domain);
+    if (kind==="sensor") return ["sensor","binary_sensor"].includes(domain);
+    return kind==="all" || kind===domain;
+  };
+  const groupOnly=get("ha-groups-only").checked;
+  const hits = catalog.filter(row=>(groupOnly?row.light_group:fits(row))&&parts.every(word=>words(searchLabel(row)).includes(word)));
   if (term) hits.sort((a,b)=>Number(words(b.name).startsWith(term))-Number(words(a.name).startsWith(term)));
   const p = current();
   get("search-summary").textContent = !p ? t("Opret eller vælg et panel først.","Create or select a panel first.") :
@@ -147,7 +224,8 @@ function catalogView() {
     add.disabled = exists || busy || p.tiles.length>=24;
     if (exists) add.textContent = t("Tilføjet","Added");
     add.onclick = ()=>{
-      addEditorTile(p,{entity_id:row.entity_id,section:target,label:""});
+      const displayKind=!groupOnly&&kind==="graph"?"graph":["light","switch"].includes(kind)&&!groupOnly?"toggle":undefined;
+      addEditorTile(p,{entity_id:row.entity_id,section:target,label:"",...(displayKind?{kind:displayKind}:{})});
       changed(true); message(row.name+t(" er tilføjet under "," was added to ")+displaySection(p,target)+".");
     };
     li.append(text,add); return li;
@@ -155,27 +233,114 @@ function catalogView() {
 }
 function changed(rebuild=false) {
   dirty = true;
-  if (rebuild) render(); else {get("save").disabled = busy || !token; renderPreview();}
+  if (rebuild) render(); else {
+    get("save").disabled = busy || !token;
+    get("show-screen").hidden = get("open").hidden = true;
+    renderPreview();
+  }
 }
 let moving;
 function selectSize(tile,name) {
   const size=document.createElement("select"), field=document.createElement("label");
   size.setAttribute("aria-label",t("Størrelse for ","Size for ")+name);
-  size.replaceChildren(...[["normal","Normal"],["wide",t("Bred (2 felter)","Wide (2 columns)")],["full",t("Hel række","Full row")]].map(([value,label])=>new Option(label,value)));
+  const columns=current()?.layout?.columns||0;
+  const widths=[["normal","Normal"],["wide",t("Bred (2 felter)","Wide (2 columns)")]];
+  for(let n=3;n<=columns;n++)widths.push(["span"+n,n+t(" kolonner"," columns")]);
+  if(/^span[3-6]$/.test(tile.size||"") && !widths.some(([value])=>value===tile.size))
+    widths.push([tile.size,tile.size.slice(-1)+t(" kolonner (bredt layout)"," columns (wide layout)")]);
+  widths.push(["full",t("Hel række","Full row")]);
+  size.replaceChildren(...widths.map(([value,label])=>new Option(label,value)));
   size.value=tile.size||"normal";size.disabled=busy;
   size.onchange=()=>{if(size.value==="normal")delete tile.size;else tile.size=size.value;changed();};
-  field.append(t("Størrelse","Size"),size);return field;
+  field.append(t("Kortbredde i gitteret","Card width in grid"),size);return field;
+}
+function setCardPlacement(profile,tile,position,rebuild=false){
+  const columns=profile.layout?.columns||0;
+  const entries=profile.tiles.map((tile,index)=>({tile,index})).filter(entry=>entry.tile.section===tile.section);
+  if(!columns || !canPlaceCard(entries,columns,profile.tiles.indexOf(tile),position)){
+    message(t("Kortet kan ikke være dér. Vælg en ledig placering.","The card won’t fit there. Choose an empty position."));
+    return false;
+  }
+  tile.placement=position;
+  changed(rebuild);
+  return true;
+}
+function placementEditor(tile,label) {
+  const profile=current(), columns=profile?.layout?.columns||0;
+  const controls=document.createElement("div");
+  controls.className="card-placement-editor";
+  if(!columns){
+    const hint=document.createElement("small");
+    hint.textContent=t("Vælg et fast antal kolonner for at placere kort manuelt.","Choose a fixed column count to place cards manually.");
+    const enable=document.createElement("button");
+    enable.type="button";enable.disabled=busy;
+    enable.textContent=t("Aktivér placering i 4 kolonner","Enable placement in 4 columns");
+    enable.onclick=()=>{
+      if(busy||profile!==current())return;
+      get("columns").value="4";
+      applyLayout();
+      if(visualCardDialog.open)renderVisualCard();
+    };
+    controls.append(hint,enable);
+  }else{
+    const inputs={};
+    for(const [key,max,title] of [["column",columns,t("Placering: kolonne","Position: column")],["row",24,t("Placering: række","Position: row")]]){
+      const field=document.createElement("label"), input=document.createElement("input");
+      input.type="number";input.min=1;input.max=max;input.step=key==="row"?.25:1;input.value=tile.placement?.[key]??1;
+      input.disabled=busy;input.setAttribute("aria-label",title+" · "+label);
+      field.append(title,input);controls.append(field);inputs[key]=input;
+    }
+    const apply=document.createElement("button");
+    apply.type="button";apply.disabled=busy;
+    apply.textContent=t("Placér kort","Place card");
+    apply.onclick=()=>{if(setCardPlacement(profile,tile,{column:inputs.column.valueAsNumber,row:inputs.row.valueAsNumber}))reset.disabled=busy;};
+    controls.append(apply);
+  }
+  const reset=document.createElement("button");
+  reset.type="button";reset.disabled=busy||!tile.placement;
+  reset.textContent=t("Placér automatisk","Use automatic placement");
+  reset.onclick=()=>{delete tile.placement;changed();reset.disabled=true;};
+  controls.append(reset);
+  return controls;
 }
 function appearanceEditor(tile,label) {
   const box=document.createElement("details"), summary=document.createElement("summary");
   box.className="appearance-editor";summary.textContent=t("Størrelse og tekst","Size and text");box.append(summary);
-  const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),52,600],
+  const style=document.createElement("select"), styleField=document.createElement("label");
+  const styleText=t("Kortstil","Card style");
+  style.setAttribute("aria-label",styleText+" · "+label);
+  style.replaceChildren(...[["",t("Temaets standard","Theme default")],["outline",t("Ramme","Outline")],
+    ["tinted",t("Farvet flade","Tinted")],["minimal",t("Uden ramme","Minimal")],["accent",t("Accentstribe","Accent stripe")]]
+    .map(([value,text])=>new Option(text,value)));
+  style.value=tile.card_style||"";style.disabled=busy;
+  style.onchange=()=>{if(style.value)tile.card_style=style.value;else delete tile.card_style;changed();};
+  styleField.append(styleText,style);box.append(styleField);
+  const height=document.createElement("select"), heightField=document.createElement("label");
+  const heightText=t("Korthøjde i rækker","Card height in rows");
+  height.setAttribute("aria-label",heightText+" · "+label);
+  height.replaceChildren(
+    ...[0.25,0.5,0.75].map(n=>new Option(new Intl.NumberFormat(locale()).format(n)+t(" række"," row"),String(n))),
+    new Option(t("Standard (1 række)","Default (1 row)"),""),
+    ...[2,3,4,5,6].map(n=>new Option(n+t(" rækker"," rows"),String(n))));
+  height.value=tile.appearance?.rows??"";height.disabled=busy;
+  height.onchange=()=>{
+    const appearance={...tile.appearance}, compact=height.value!==""&&Number(height.value)<1;
+    if(height.value)appearance.rows=Number(height.value);else delete appearance.rows;
+    if(compact)delete appearance.height;
+    if(Object.keys(appearance).length)tile.appearance=appearance;else delete tile.appearance;
+    const minHeight=box.querySelector("[data-dimension=height]");
+    minHeight.value=appearance.height??"";
+    minHeight.disabled=busy||compact;
+    changed();
+  };
+  heightField.append(heightText,height);box.append(heightField);
+  const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),tile.kind==="panel_action"?30:52,600],
                 ["text",t("Tekststørrelse","Text size"),12,40],["button",t("Knapstørrelse","Button size"),44,100]];
   if(tile.kind==="graph")fields.push(["graph",t("Grafhøjde","Chart height"),48,240]);
   for(const [key,text,min,max] of fields){
     const wrapper=document.createElement("label"), input=document.createElement("input");
-    input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";
-    input.value=tile.appearance?.[key]??"";input.disabled=busy;
+    input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";input.dataset.dimension=key;
+    input.value=tile.appearance?.[key]??"";input.disabled=busy||(key==="height"&&tile.appearance?.rows<1);
     input.setAttribute("aria-label",text+t(" i px for "," in px for ")+label);
     input.onchange=()=>{
       const n=input.valueAsNumber, next={...tile.appearance};
@@ -187,6 +352,7 @@ function appearanceEditor(tile,label) {
     };
     wrapper.append(text+" (px)",input);box.append(wrapper);
   }
+  box.append(placementEditor(tile,label));
   return box;
 }
 function moveCard(profile,from,to,after=false) {
@@ -369,7 +535,14 @@ get("add-section").onclick=()=>{
   p.sections=[...existing,t("Fane ","Tab ")+n];changed(true);
   get("section-rows").lastElementChild?.querySelector("input").select();
 };
+const renderHeaderFields=mountHeaderFields(get("clock-style").previousElementSibling,
+  ()=>current()?.header, header=>{
+    const p=current();if(!p||busy)return;
+    if(header)p.header=header;else delete p.header;
+    clock();changed();
+  });
 function renderClockFields(p) {
+  renderHeaderFields(!p||busy);
   const config=p?.clock, night=config?.night;
   get("clock-style").value=config?.style||"digital";get("clock-night").checked=!!night;
   get("clock-size").value=config?.size||"normal";
@@ -415,7 +588,7 @@ function panelActionEditor(tile,index,profile){
   block.append(heading,name,section,selectSize(tile,label),appearanceEditor(tile,label),...reorder(block,profile,index,label),remove);
   return block;
 }
-let nightPlans={}, nightPanel, nightBusy=false, nightLights=[], nightSensors=[];
+let nightPlans={}, nightPanel, nightBusy=false, nightLights=[], nightSensors=[], nightPreviewStep="confirm";
 const nightMode=get("night-mode"), nightAutomation=get("night-automation"), nightStatus=get("night-status");
 const nightNote=get("night-note"), nightTheme=get("night-theme");
 nightTheme.replaceChildren(new Option(t("Behold temaet","Keep current theme"),""),...Object.entries(themes).map(([id,name])=>new Option(name,id)));
@@ -432,9 +605,42 @@ function nightOptions(id,selected,domain,update){
     row.append(nameFor(entity),box);return row;
   }));
 }
+function validNightNote(){
+  return nightNote.value.split("\n").length<=5 && nightNote.value.length<=240;
+}
+function renderNightPreview(){
+  const body=get("night-preview-body"), preview=get("night-preview");
+  get("night-note-count").textContent=nightNote.value.length+" / "+nightNote.maxLength;
+  preview.hidden=nightMode.value==="off";
+  get("night-preview-confirm").setAttribute("aria-pressed",String(nightPreviewStep==="confirm"));
+  get("night-preview-message").setAttribute("aria-pressed",String(nightPreviewStep==="message"));
+  if(preview.hidden){body.replaceChildren();return;}
+  if(nightPreviewStep==="message"){
+    body.dataset.theme=nightTheme.value||get("preview-frame").dataset.theme||"warm";
+    if(nightNote.value.trim()){
+      body.replaceChildren(createGoodnightMessage(nightNote.value,{preview:true}));
+    }else{
+      const empty=document.createElement("p");
+      empty.textContent=t("Ingen besked endnu. Skriv en ovenfor, så vises den her.","No message yet. Write one above to preview it here.");
+      body.replaceChildren(empty);
+    }
+    return;
+  }
+  body.dataset.theme=get("preview-frame").dataset.theme||"warm";
+  const heading=document.createElement("h4"), action=document.createElement("p"), checks=document.createElement("p"), list=document.createElement("ul");
+  heading.textContent=t("Start Godnat?","Start Goodnight?");
+  action.textContent=nightMode.value==="notice"?t("Viser kun Godnatbeskeden.","Only displays the Goodnight message."):
+    nightMode.value==="automation"?t("Kører: ","Runs: ")+(nightAutomation.value?nightAutomation.selectedOptions[0]?.textContent:t("Ingen automation valgt","No automation selected")):
+    (nightMode.value==="lights"?offSaved[active]?.length||0:nightLights.length)+t(" valgte lys slukkes."," selected lights turn off.");
+  checks.textContent=nightSensors.length?t("Skærmen tjekker disse vinduer og døre:","The screen checks these windows and doors:"):
+    t("Der er ikke valgt vinduer eller døre til kontrol.","No windows or doors are selected for checking.");
+  list.className="goodnight-preview-checks";
+  list.replaceChildren(...nightSensors.map(id=>{const item=document.createElement("li");item.textContent=nameFor(id);return item;}));
+  body.replaceChildren(heading,action,checks,...(nightSensors.length?[list]:[]));
+}
 function nightUI(){
   if(nightPanel!==active){
-    nightPanel=active;
+    nightPanel=active;nightPreviewStep="confirm";
     const plan=nightPlans[active];
     nightMode.value=plan?.mode||"off";nightNote.value=plan?.note||"";nightTheme.value=plan?.theme||"";
     nightLights=[...(plan?.light_ids||[])];nightSensors=[...(plan?.sensors||[])];
@@ -444,17 +650,32 @@ function nightUI(){
     nightStatus.textContent="";
   }
   const enabled=saved.has(active)&&offReady&&!busy&&!nightBusy;
+  get("night-prerequisite").hidden=!current()||saved.has(active)||!offReady;
+  get("night-save-panel").disabled=busy||get("save").disabled;
+  nightNote.setCustomValidity(validNightNote()?"":t("Brug højst 5 linjer og 240 tegn.","Use no more than 5 lines and 240 characters."));
   nightMode.disabled=nightNote.disabled=nightTheme.disabled=nightAutomation.disabled=!enabled;
   get("find-automations").disabled=!enabled;
   get("night-picker").hidden=nightMode.value!=="automation";get("night-custom").hidden=nightMode.value!=="custom";
   get("night-extras").hidden=nightMode.value==="off";
   get("night-light-find").disabled=get("night-sensor-find").disabled=!enabled;
-  get("save-night").disabled=!enabled || (nightMode.value==="automation"&&!nightAutomation.value) ||
+  get("save-night").disabled=!enabled || !validNightNote() || (nightMode.value==="automation"&&!nightAutomation.value) ||
     (nightMode.value==="lights"&&!offSaved[active]?.length)||(nightMode.value==="custom"&&!nightLights.length);
   nightOptions("night-light",nightLights,"light.",ids=>{nightLights=ids;});
   nightOptions("night-sensor",nightSensors,"binary_sensor.",ids=>{nightSensors=ids;});
+  renderNightPreview();
 }
 nightMode.onchange=nightAutomation.onchange=get("night-light-find").oninput=get("night-sensor-find").oninput=nightUI;
+nightNote.oninput=()=>{
+  nightUI();
+  if(nightPreviewStep!=="message"){nightPreviewStep="message";renderNightPreview();}
+};
+nightTheme.onchange=()=>{nightPreviewStep="message";renderNightPreview();};
+for(const step of ["confirm","message"])get("night-preview-"+step).onclick=()=>{nightPreviewStep=step;renderNightPreview();};
+get("night-save-panel").onclick=async()=>{
+  if(get("save").disabled)return;
+  await get("save").onclick();
+  if(!saved.has(active))nightStatus.textContent=get("status").textContent;
+};
 get("find-automations").onclick=async()=>{
   const panel=active,previous=nightAutomation.value;
   nightBusy=true;nightUI();
@@ -467,7 +688,7 @@ get("find-automations").onclick=async()=>{
   finally{nightBusy=false;nightUI();}
 };
 get("save-night").onclick=async()=>{
-  if(nightBusy||!saved.has(active))return;
+  if(get("save-night").disabled)return;
   const panel=active, data={panel,mode:nightMode.value,automation:nightAutomation.value,
     note:nightNote.value,theme:nightTheme.value,sensors:nightSensors,light_ids:nightLights};
   nightBusy=true;nightUI();
@@ -489,7 +710,7 @@ function render() {
   get("compact-controls").checked=p?.layout?.compact_controls===true;
   get("compact-height").value=p?.layout?.button_height??28;
   showCompactHeight();
-  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","rows","gap","compact-controls","compact-height"]) get(id).disabled = !p || busy;
+  for (const id of ["profiles","name","theme","find","ha-groups-only","catalog-kind","remove","columns","rows","gap","compact-controls","compact-height"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("copy").disabled = !p || get("new").disabled;
   get("export-panel").disabled = !p || busy;
@@ -497,8 +718,13 @@ function render() {
   get("add-lights").disabled = get("add-light-group").disabled = get("add-openings").disabled = !p || p.tiles.length>=24 || busy;
   get("add-lights-off-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="lights_off");
   get("add-night-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="night");
+  for(const button of toolButtons)button.disabled=!p||busy;
   get("save").disabled = !token || busy || !dirty;
-  get("open").hidden = !saved.has(active);
+  if(visualCardDialog.open)renderVisualCard();
+  const canShow = saved.has(active) && !dirty && !busy;
+  get("show-screen").hidden = !canShow;
+  get("show-screen").href = "settings.html?show=1&panel="+encodeURIComponent(active||"");
+  get("open").hidden = !canShow;
   get("open").href = "display.html?panel="+encodeURIComponent(active||"");
   renderEditor(p);
   scheduleView(p); sectionEditor(p); catalogView(); renderLightsOff(); nightUI(); renderPreview();
@@ -626,12 +852,14 @@ function showCompactHeight(){
 function applyLayout(){
   const p=current(); if(!p)return;
   const columns=Number(get("columns").value),rows=Number(get("rows").value),gap=get("gap").value;
+  const columnsChanged=columns!==(p.layout?.columns||0);
   const compact=get("compact-controls").checked;
   const height=get("compact-height").valueAsNumber;
   const customHeight=Number.isInteger(height)&&height>=22&&height<=44&&height!==28;
   if (!columns && !rows && gap==="normal" && !compact && !customHeight)delete p.layout;
   else p.layout={columns,gap,...(rows?{rows}:{}),...(compact?{compact_controls:true}:{}),...(customHeight?{button_height:height}:{})};
   showCompactHeight();
+  if(columnsChanged)renderEditor(p);
   changed();
 }
 get("theme-preview-time").oninput=renderPreview;
@@ -644,7 +872,12 @@ get("add-schedule").onclick=()=>{
 };
 get("columns").onchange=get("rows").onchange=get("gap").onchange=get("compact-controls").onchange=applyLayout;
 get("compact-height").oninput=applyLayout;
-get("find").oninput=get("ha-groups-only").onchange=catalogView;
+get("find").oninput=catalogView;
+get("ha-groups-only").onchange=catalogView;
+get("catalog-kind").onchange=()=>{
+  if (get("catalog-kind").value!=="light") get("ha-groups-only").checked=false;
+  catalogView();
+};
 function addLightsTile(kind) {
   const p=current();
   if (!p || busy || p.tiles.length>=24) return;
@@ -719,5 +952,6 @@ try {
   const [settings, entities, lan]=await Promise.all([api("api/panels"),api("api/entities"),api("api/lan/status").catch(()=>null)]);
   offReady=!!lan; offSaved=lan?.offLights || {}; nightPlans=lan?.nightPlans || {};
   token=settings.csrf;revision=settings.revision;profiles=settings.panels;catalog=entities.entities;
-  saved=new Set(profiles.map(p=>p.id));active=profiles[0]?.id;render();message(profiles.length?"":t("Tryk Nyt panel for at komme i gang.","Select New panel to get started."));
+  saved=new Set(profiles.map(p=>p.id));const selected=new URLSearchParams(location.search).get("panel");
+  active=saved.has(selected)?selected:profiles[0]?.id;render();message(profiles.length?"":t("Tryk Nyt panel for at komme i gang.","Select New panel to get started."));
 } catch {message(t("Forbindelsen til Home Assistant kunne ikke oprettes.","Could not connect to Home Assistant."));}

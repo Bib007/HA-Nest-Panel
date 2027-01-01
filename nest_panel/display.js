@@ -1,3 +1,5 @@
+import {createGoodnightMessage} from "./goodnight-message.js";
+import {paintPanelHeader} from "./panel-header.js";
 import {t} from "./i18n.js";
 import {createPanelRenderer, themeAt, themes, updatePanelClock, nightClockActive} from "./render-panel.js";
 const get = id => document.getElementById(id);
@@ -42,6 +44,7 @@ panelContent.addEventListener("keydown",keepAwake);
 const clock = () => {
   const now=new Date();
   updatePanelClock(get("clock"),now,snapshot?.clock?.style||"digital",snapshot?.clock?.size);
+  paintPanelHeader(get("clock"),get("title"),now,snapshot?.header);
   if (snapshot) document.body.dataset.theme=goodnightTheme&&now.getTime()<goodnightUntil?goodnightTheme:
     themeAt(snapshot,now.getHours()*60+now.getMinutes());
   syncNight(now);
@@ -110,7 +113,7 @@ async function sendAction(slot, action, group=false) {
     if (--waiting === 0) setTimeout(()=>reload?.(),150);
   }
 }
-let offDialog;
+let offDialog, goodnightMessage;
 const lightsOff = get("lights-off"), nightAction=get("night-action");
 const validNames=names=>Array.isArray(names)&&names.length>0&&names.length<=48&&names.every(name=>typeof name==="string"&&name.length<=120);
 function canPanelAction(night){
@@ -170,11 +173,12 @@ function confirmPanelAction(night=false) {
         goodnightTheme=plan.theme;goodnightUntil=nextThemeChange(new Date(),snapshot?.schedule);clock();
       }
       if(typeof plan?.note==="string"&&plan.note){
-        const note=document.createElement("dialog"), heading=document.createElement("h2"), greeting=document.createElement("p"), done=document.createElement("button");
-        note.className="sensor-dialog";note.setAttribute("aria-label",t("Godnatbesked","Goodnight message"));
-        heading.textContent=t("Godnat","Goodnight");greeting.textContent=plan.note;done.textContent="OK";
-        done.onclick=()=>note.close();note.addEventListener("close",()=>note.remove(),{once:true});
-        note.append(heading,greeting,done);document.body.append(note);note.showModal();
+        const note=document.createElement("dialog"), done=document.createElement("button");
+        note.className="sensor-dialog goodnight-message-dialog";note.setAttribute("aria-label",t("Godnatbesked","Goodnight message"));
+        done.type="button";done.className="goodnight-message-done";done.textContent=t("Tilbage til panelet","Back to panel");
+        done.onclick=()=>note.close();
+        note.addEventListener("close",()=>{note.remove();if(goodnightMessage===note)goodnightMessage=null;clock();},{once:true});
+        note.append(createGoodnightMessage(plan.note),done);document.body.append(note);goodnightMessage=note;note.showModal();
       }
       await reload?.();
       clock();
@@ -192,6 +196,7 @@ function clearScreen(message) {
   last = null;
   snapshot = null;
   goodnightTheme=undefined;goodnightUntil=0;
+  if(goodnightMessage){goodnightMessage.remove();goodnightMessage=null;}
   syncNight(new Date());
   if(offDialog){if(typeof offDialog.close==="function") offDialog.close();else {offDialog.remove();offDialog=null;}}
   updateOffButton();

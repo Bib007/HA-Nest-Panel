@@ -196,10 +196,13 @@ function valid(payload) {
       typeof tile.label === "string" && tile.label.length <= 120 &&
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
-      (tile.size === undefined || ["wide","full"].includes(tile.size)) &&
+      (tile.size === undefined || ["wide","full","span3","span4","span5","span6"].includes(tile.size)) &&
+      (tile.placement===undefined || validCardPlacement(tile.placement)) &&
+      (tile.card_style===undefined || ["outline","tinted","minimal","accent"].includes(tile.card_style)) &&
       (tile.appearance===undefined || (tile.appearance && !Array.isArray(tile.appearance) &&
        Object.entries(tile.appearance).every(([key,n])=>{
-         const bounds={width:[120,1024],height:[52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
+         if(key==="rows"&&[.25,.5,.75].includes(n))return true;
+         const bounds={rows:[2,6],width:[120,1024],height:[tile.panelAction?30:52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
          return (key!=="graph"||Array.isArray(tile.graph))&&Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
        }))) &&
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
@@ -209,7 +212,9 @@ function valid(payload) {
       (tile.control === undefined || ["toggle","press","light_group"].includes(tile.control)) &&
       (tile.level===undefined || (tile.level && (tile.control==="toggle" && ["light","fan"].includes(tile.level.kind) ||
         tile.control==="light_group" && tile.level.kind==="light") &&
-        (tile.level.value===null || Number.isInteger(tile.level.value) && tile.level.value>=0 && tile.level.value<=100))) &&
+        (tile.level.value===null || Number.isInteger(tile.level.value) && tile.level.value>=0 && tile.level.value<=100) &&
+        (tile.level.speed_count===undefined || tile.level.kind==="fan" && Number.isInteger(tile.level.speed_count)
+          && tile.level.speed_count>=2 && tile.level.speed_count<100))) &&
       (tile.control !== "light_group" || ["on","off","mixed","unknown","unavailable"].includes(tile.groupState)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graphUntil === undefined || (Number.isFinite(tile.graphUntil) && tile.graphUntil > 0 && tile.graphUntil < 8640000000000)) &&
@@ -233,21 +238,34 @@ function showOverview(tile) {
   box.append(heading,grid,close);document.body.append(box);box.showModal();
 }
 
+function discreteLevel(level) {
+  if(level.value===null)return null;
+  if(!level.value)return 0;
+  // Accept both rounded and truncated reporting (e.g. 66% or 67% for step 2/3).
+  return Math.max(1,Math.min(level.speed_count,Math.round(level.value*level.speed_count/100)));
+}
+const stepText=n=>n===0?t("Slukket","Off"):t("Trin ","Step ")+n;
+
 function editLevel(tile,apply) {
   const box=document.createElement("dialog"), heading=document.createElement("h2"), input=document.createElement("input");
   const field=document.createElement("label"), output=document.createElement("output"), buttons=document.createElement("div");
   const cancel=document.createElement("button"), save=document.createElement("button");
   const label=tile.level.kind==="light"?t("Lysstyrke","Brightness"):t("Hastighed","Speed");
   box.className="sensor-dialog level-dialog";heading.textContent=label+" · "+tile.label;box.setAttribute("aria-label",heading.textContent);
-  input.type="range";input.min="0";input.max="100";input.value=String(tile.level.value??50);
-  input.setAttribute("aria-label",label+t(" i procent"," in percent"));
-  const update=()=>{output.textContent=input.value+" %";};input.oninput=update;update();
+  const count=tile.level.speed_count;
+  input.type="range";input.min="0";input.max=String(count||100);input.step="1";
+  input.value=String(count?(discreteLevel(tile.level)??Math.ceil(count/2)):(tile.level.value??50));
+  input.setAttribute("aria-label",label+(count?t(" i trin"," in steps"):t(" i procent"," in percent")));
+  const update=()=>{
+    output.textContent=count?stepText(input.valueAsNumber):input.value+" %";
+    input.setAttribute("aria-valuetext",output.textContent);
+  };input.oninput=update;update();
   field.append(input,output);
   const scope=document.createElement("small");
   scope.textContent=t("Kun lamper i gruppen, der kan dæmpes og svarer. Kontakter ændres ikke.","Only available dimmable lights in the group are adjusted. Switches are not changed.");
   cancel.type=save.type="button";cancel.textContent=t("Annullér","Cancel");save.textContent=t("Anvend","Apply");
   cancel.onclick=()=>box.close();
-  save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,n);};
+  save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,count?Math.floor(n*100/count):n);};
   buttons.className="bar";buttons.append(cancel,save);box.append(heading,field);
   if(tile.control==="light_group")box.append(scope);
   box.append(buttons);
@@ -263,12 +281,58 @@ function setPreviewDragImage(transfer, card, label) {
   ghost.className="preview-drag-image";ghost.textContent=label||t("Kort","Card");
   ghost.setAttribute("aria-hidden","true");ghost.style.width=width+"px";
   ghost.style.backgroundColor=colors.backgroundColor;ghost.style.color=colors.color;
-  document.body.append(ghost);
+  (card.closest("dialog")||document.body).append(ghost);
   try{transfer.setDragImage(ghost,Math.round(width/2),Math.round(ghost.offsetHeight/2));}
   finally{requestAnimationFrame(()=>ghost.remove());}
 }
 
-export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,performPanel,move}) {
+// Positions are 1-based. Reserve explicit positions first, then pack remaining cards
+// without overwriting an occupied cell. A pin that no longer fits rolls into auto layout.
+function validCardPlacement(pos) {
+  return pos && typeof pos==="object" && Object.keys(pos).length===2 &&
+    Number.isInteger(pos.column) && pos.column>=1 && pos.column<=6 &&
+    typeof pos.row==="number" && Number.isInteger(pos.row*4) && pos.row>=1 && pos.row<=24;
+}
+function cardGridSize(tile, columns) {
+  const width=tile.size==="full"?columns:tile.size==="wide"?2:Number(tile.size?.match(/^span([3-6])$/)?.[1])||1;
+  return {width:Math.min(columns,width),height:tile.appearance?.rows||1};
+}
+function usesQuarterRows(entries) {
+  return entries.some(({tile})=>tile.appearance?.rows<1 ||
+    (validCardPlacement(tile.placement) && !Number.isInteger(tile.placement.row)));
+}
+function intersects(a,b) {
+  return a.column < b.column+b.width && b.column < a.column+a.width &&
+    a.row < b.row+b.height && b.row < a.row+a.height;
+}
+export function planCardGrid(entries, columns, ignored) {
+  const assigned=new Map(), units=usesQuarterRows(entries)?4:1;
+  const fits=rect=>rect.column>=1 && rect.column+rect.width-1<=columns &&
+    ![...assigned.values()].some(other=>intersects(rect,other));
+  for(const {tile,index} of entries) {
+    if(index===ignored || !validCardPlacement(tile.placement))continue;
+    const rect={...tile.placement,...cardGridSize(tile,columns)};
+    if(fits(rect))assigned.set(index,rect);
+  }
+  for(const {tile,index} of entries) {
+    if(index===ignored || assigned.has(index))continue;
+    const size=cardGridSize(tile,columns);
+    for(let n=0; n<columns*units*(24+24*6); n++){
+      const rect={column:n%columns+1,row:Math.floor(n/columns)/units+1,...size};
+      if(fits(rect)){assigned.set(index,rect);break;}
+    }
+  }
+  return assigned;
+}
+export function canPlaceCard(entries, columns, index, cell, assigned=planCardGrid(entries,columns)) {
+  const tile=entries.find(entry=>entry.index===index)?.tile;
+  if(!tile || !validCardPlacement(cell))return false;
+  const rect={...cell,...cardGridSize(tile,columns)};
+  return rect.column+rect.width-1<=columns &&
+    ![...assigned].some(([other,otherRect])=>other!==index && intersects(rect,otherRect));
+}
+
+export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,performPanel,move,edit,place}) {
   let active, shown, dragged;
   const pending = new Map();
   let previewMinutes;
@@ -306,7 +370,17 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       b.onclick = () => {active = section; render(payload);};
       return b;
     }));
-    cards.replaceChildren(...payload.tiles.map((tile,index)=>({tile,index})).filter(({tile}) => tile.section === active).map(({tile,index}) => {
+    const entries=payload.tiles.map((tile,index)=>({tile,index})).filter(({tile})=>tile.section===active);
+    const columns=payload.layout?.columns||0;
+    const gridEditing=!!(columns && place && edit?.enabled());
+    const units=usesQuarterRows(entries)?4:1;
+    const positioned=!!(columns && entries.length && (units===4 || gridEditing || entries.some(({tile})=>tile.placement)));
+    const gridLine=row=>(row-1)*units+1;
+    cards.toggleAttribute("data-quarter-grid",units===4);
+    const assigned=positioned?planCardGrid(entries,columns):new Map();
+    cards.toggleAttribute("data-positioned-grid",positioned);
+    cards.toggleAttribute("data-edit-grid",gridEditing);
+    const gridCards=entries.map(({tile,index}) => {
       const card = document.createElement("article"), number = document.createElement("strong");
       card.className = "tile";
       if(move){
@@ -330,13 +404,28 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         card.ondrop=event=>{
           if(dragged?.payload!==payload||dragged.index===index)return;
           event.preventDefault();
+          if(gridEditing && (tile.placement || payload.tiles[dragged.index]?.placement)){resetDrag();return;}
           const from=dragged.index, bounds=card.getBoundingClientRect();
           resetDrag();
-          move(from,index,event.clientX>bounds.left+bounds.width/2);
+          move(from,index,event.clientX>bounds.left+bounds.width/2 || (card.dataset.size==="full" && event.clientY>bounds.top+bounds.height/2));
         };
       }
       if (tile.size) card.dataset.size = tile.size;
-      for(const [key,n] of Object.entries(tile.appearance||{}))card.style.setProperty("--tile-"+key,n+"px");
+      if (/^span[3-6]$/.test(tile.size||""))card.style.setProperty("--tile-cols",cardGridSize(tile,columns||2).width);
+      const rect=assigned.get(index);
+      const span=(tile.appearance?.rows||1)*units;
+      if(units===4)card.style.setProperty("--grid-height",span);
+      if(rect){
+        card.dataset.gridTile="";
+        card.style.setProperty("--grid-column",rect.column);
+        card.style.setProperty("--grid-row",gridLine(rect.row));
+        card.style.setProperty("--grid-width",rect.width);
+        card.style.setProperty("--grid-height",span);
+      }
+      if (tile.card_style) card.dataset.cardStyle = tile.card_style;
+      if (tile.appearance?.rows) card.dataset.cardRows = String(tile.appearance.rows);
+      if(tile.appearance?.rows<1)card.dataset.shortCard="";
+      for(const [key,n] of Object.entries(tile.appearance||{}))if(key!=="rows")card.style.setProperty("--tile-"+key,n+"px");
       const names = {unavailable:t("Ikke tilgængelig","Unavailable"),unknown:t("Ukendt","Unknown"),on:t("Tændt","On"),off:t("Slukket","Off")};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
       const hasIcon = !!tile.icon || tile.control==="light_group";
@@ -358,7 +447,16 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         button.append(icon,text);
         const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
         button.disabled=!performPanel||!Array.isArray(names)||(!names.length&&!(tile.panelAction==="night"&&payload.night?.mode==="notice"));
-        button.onclick=()=>performPanel(tile.panelAction);
+        card.dataset.panelAction=tile.panelAction;
+        if(tile.appearance?.rows<1 || tile.appearance?.height && tile.appearance.height<52 && !tile.appearance.rows)card.dataset.slimAction="";
+        if(edit?.enabled()){
+          button.disabled=false;
+          button.setAttribute("aria-label",t("Redigér ","Edit ")+label);
+          card.dataset.editIndex=String(index);
+          card.setAttribute("aria-label",t("Redigér ","Edit ")+label);
+          button.onclick=event=>{event.stopPropagation();edit.open(index);};
+          card.onclick=()=>edit.open(index);
+        }else button.onclick=()=>performPanel(tile.panelAction);
         card.append(button);
         return card;
       }
@@ -444,7 +542,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         const button=document.createElement("button");
         button.className="tile-action level-button";
         const label=tile.level.kind==="light"?t("Lysstyrke","Brightness"):t("Hastighed","Speed");
-        button.textContent=tile.level.value===null?label:tile.level.value+" %";
+        button.textContent=tile.level.value===null?label:tile.level.speed_count?stepText(discreteLevel(tile.level)):tile.level.value+" %";
         button.setAttribute("aria-label",t("Indstil ","Set ")+label.toLocaleLowerCase(locale())+" for "+tile.label);
         button.disabled=!performLevel||tile.slot===undefined;
         button.onclick=()=>editLevel(tile,performLevel);
@@ -467,8 +565,45 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
           card.append(expand);
         }
       }
+      if(edit?.enabled()){
+        const button=document.createElement("button"), name=t("Redigér ","Edit ")+tile.label;
+        card.dataset.editIndex=String(index);
+        card.setAttribute("aria-label",name);
+        button.type="button";button.className="visual-edit-chip";
+        button.textContent=t("✎ Redigér","✎ Edit");
+        button.setAttribute("aria-label",name);
+        button.onclick=event=>{event.stopPropagation();edit.open(index);};
+        card.append(button);
+        card.onclick=event=>{if(!event.target.closest("button,a,input,select"))edit.open(index);};
+      }
       return card;
-    }));
+    });
+    const cells=[];
+    if(gridEditing && entries.length) {
+      const bottom=Math.max(1,...[...assigned.values()].map(rect=>rect.row+rect.height));
+      const limit=Math.min(24,Math.max(payload.layout.rows||3,Math.floor(bottom)));
+      for(let row=1;row<=limit;row+=1/units)for(let column=1;column<=columns;column++){
+        if([...assigned.values()].some(rect=>intersects({row,column,width:1,height:1/units},rect)))continue;
+        const cell=document.createElement("span"), coords={row,column};
+        cell.className="visual-grid-cell";
+        cell.dataset.gridCell=row+":"+column;
+        cell.setAttribute("aria-hidden","true");
+        cell.style.gridArea=gridLine(row)+" / "+column;
+        cell.ondragover=event=>{
+          if(dragged?.payload!==payload || !canPlaceCard(entries,columns,dragged.index,coords,assigned))return;
+          event.preventDefault();event.dataTransfer.dropEffect="move";cell.classList.add("preview-drop");
+        };
+        cell.ondragleave=()=>cell.classList.remove("preview-drop");
+        cell.ondrop=event=>{
+          if(dragged?.payload!==payload || !canPlaceCard(entries,columns,dragged.index,coords,assigned))return;
+          event.preventDefault();
+          const from=dragged.index;dragged=undefined;
+          cell.classList.remove("preview-drop");place(from,coords);
+        };
+        cells.push(cell);
+      }
+    }
+    cards.replaceChildren(...gridCards,...cells);
     const controls = payload.tiles.filter(t=>t.control);
     status.textContent = !cards.children.length ? t("Ingen felter på panelet endnu.","There are no cards on this panel yet.") :
       controls.length && !controls.some(t=>t.slot !== undefined) ?
@@ -476,6 +611,8 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         t("Forhåndsvisning. Knapper virker først på en skærm med betjening slået til.","Preview only. Buttons work on a screen with controls enabled.")) : "";
     return true;
   }
+  render.refresh = () => { if(shown)render(shown); };
+  render.selectSection = section => { active=section; if(shown)render(shown); };
   render.clear = () => { shown = null; active = undefined; };
   return render;
 }

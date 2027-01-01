@@ -6,10 +6,11 @@ Nest Panel does not edit your Home Assistant dashboards. Existing saved panels a
 
 ## Build a panel
 
-- Create one panel per room or screen. Search for entities, add cards to a tab, and give them display names if you want. Edit one tab at a time in the builder. The same entity can appear on multiple tabs.
+- Create one panel per room or screen. Use **Add a card on the panel** in the preview, filter by card type, then search for a device. Add it to the current tab and give it a display name if you want. Edit one tab at a time in the builder. The same entity can appear on multiple tabs.
 - Set card rows and columns independently under **Screen layout**. A fixed number of rows fits the screen height; extra cards scroll inside the panel. Compact controls can be set to **22–44 px** without changing regular mode.
 - The builder previews the **1024 × 600** Nest layout at a scale that fits the browser. Move cards within a tab by dragging in the preview or using the arrows in the numbered card list. Expand a card to edit it, or collapse it to see the list.
 - Set card width, minimum height, text size, or button size. Blank fields use the defaults, and a card cannot exceed the screen width. Graph cards also have an adjustable graph height.
+- For compact controls, choose **¼, ½ or ¾ row** under the card's **Size and text** settings. Four quarter-height buttons, or two half-height buttons, can stack in one regular slot. With fixed columns, drag them into the smaller slots or set the row in quarter increments (for example 1, 1.25, 1.5, 1.75).
 - Choose a theme or up to four daily theme changes, based on the screen's local time.
 - Set different clock styles for the normal screen and the night screen. With night mode enabled, the screen shows only the clock during the chosen hours. Tap the screen to see the panel. The countdown shows when it will return to the clock.
 - Sensor graphs use the last six hours of recorded values. Open a graph for timestamps, values, and units. If there are too few samples, the card still shows the current value.
@@ -18,7 +19,7 @@ Nest Panel does not edit your Home Assistant dashboards. Existing saved panels a
 
 ## Screen settings, Cast, and controls
 
-Local screen access is off by default. In **Settings**, configure the local screen address, test the connection, and choose a screen. See the [DashCast setup guide](https://github.com/Bib007/HA-Nest-Panel/blob/main/CAST.md). The [earlier beta guide](https://github.com/Bib007/HA-Nest-Panel/blob/beta/toggle-style/CAST.md) is retained for reference.
+After saving in the builder, choose **Show on screen**, then **Open in browser** or **Cast to Nest Hub**. Local screen access is off by default: enable it in the app’s Home Assistant configuration. If needed, enter the local IPv4 address and screen port once under **Local connection**. Cast finds available screens automatically when selected. The optional sound, reconnection and restart controls are under **Advanced**. For a browser link, DashCast is not needed. See the [DashCast setup guide](https://github.com/Bib007/HA-Nest-Panel/blob/main/CAST.md). The [earlier beta guide](https://github.com/Bib007/HA-Nest-Panel/blob/beta/toggle-style/CAST.md) is retained for reference.
 
 Controls require a link explicitly permitted to control the panel. Supported lights and fans may also show a level slider. The current browser remembers Cast control permission for each panel and screen. For ordinary browser links, choose that permission separately when creating each link.
 

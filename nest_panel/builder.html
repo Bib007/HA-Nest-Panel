@@ -1,12 +1,23 @@
 <!doctype html>
 <html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nest Panel · Panelbygger</title><link rel="stylesheet" href="panel.css">
-<main class="panel-builder"><nav class="app-nav"><a href="builder.html" aria-current="page">Panelbygger</a><a href="settings.html">Indstillinger</a></nav><p class="app-brand">Nest Panel</p><h1>Byg dit panel</h1><p>Lav ét panel pr. skærm eller rum. Nye paneler er tomme, indtil du vælger felter.</p>
-<nav class="section-shortcuts" aria-label="Genveje i panelbyggeren">
-<a href="#edit-panel">Panel</a><a href="#add-cards">Tilføj kort</a><a href="#edit-cards">Redigér kort</a><a href="#panel-actions">Handlinger</a>
-</nav><div class="split"><section class="box" aria-label="Rediger panel">
-<section class="editor-section" id="edit-panel" aria-label="Panel og design"><h2>Panel og design</h2>
-<div class="bar"><label for="profiles">Gemt panel <select id="profiles"></select></label><button id="new" disabled>Nyt panel</button><button id="copy" type="button" disabled>Kopiér panel</button><button id="remove" disabled>Fjern panel fra kladden</button></div>
+<main class="panel-builder builder-workspace" id="builder-workspace">
+<header class="builder-header">
+<nav class="app-nav" aria-label="Nest Panel-menu"><a href="builder.html" aria-current="page">Panelbygger</a><a href="settings.html">Indstillinger</a></nav>
+<div class="builder-toolbar"><h1>Byg dit panel</h1><div class="bar builder-panel-picker"><label for="profiles">Gemt panel <select id="profiles"></select></label><button id="new" disabled>Nyt panel</button></div>
+<div class="bar builder-tool-buttons" role="group" aria-label="Panelværktøjer">
+<button type="button" id="show-add" class="primary" data-inspector="add-cards" aria-controls="builder-tools" aria-pressed="false" disabled>+ Tilføj kort</button>
+<button type="button" id="show-design" data-inspector="edit-panel" aria-controls="builder-tools" aria-pressed="false" disabled>Design</button>
+<button type="button" id="show-cards" data-inspector="edit-cards" aria-controls="builder-tools" aria-pressed="false" disabled>Kortoversigt</button>
+<button type="button" id="show-actions" data-inspector="panel-actions" aria-controls="builder-tools" aria-pressed="false" disabled>Handlinger</button>
+</div><div class="bar editor-save"><button class="primary" id="save" disabled>Gem paneler</button><a id="show-screen" hidden>Vis på skærm</a><a id="open" hidden>Åbn visning</a></div></div>
+<p id="status" role="status">Indlæser…</p>
+</header>
+<div class="builder-body" id="builder-body">
+<aside class="box builder-tools" id="builder-tools" aria-label="Panelindstillinger" hidden>
+<button type="button" id="hide-tools" class="builder-tools-close" aria-label="Luk panelværktøjer">×</button>
+<section tabindex="-1" class="editor-section" id="edit-panel" aria-label="Panel og design"><h2>Panel og design</h2>
+<div class="bar"><button id="copy" type="button" disabled>Kopiér panel</button><button id="remove" disabled>Fjern panel fra kladden</button></div>
 <label for="name">Panelnavn <input id="name" maxlength="40" placeholder="F.eks. Køkken"></label>
 <label for="theme">Tema <select id="theme"><option value="warm">Varmt mørkt</option><option value="night">Nat</option><option value="day">Dagslys</option><option value="forest">Skov</option><option value="dim">Dæmpet</option><option value="ocean">Hav</option><option value="paper">Papir</option><option value="plum">Blomme</option></select></label>
 <fieldset class="layout-options"><legend>Skærmlayout</legend>
@@ -39,29 +50,27 @@
 <p>Navngiv, tilføj og flyt faner. Flyt først kortene fra faner, du vil fjerne.</p>
 <div id="section-rows"></div><button id="add-section" type="button" disabled>Tilføj fane</button></details>
 </section>
-<section class="editor-section field-picker" id="add-cards"><h2>Tilføj kort</h2>
-<p>Vælg først fanen. Søg efter en enhed, eller vælg en oversigt eller handling.</p><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button> <button id="add-openings" type="button" disabled>Tilføj vindues- og døroversigt</button>
-<button id="add-lights-off-card" type="button" disabled>Placér Sluk alt</button>
-<button id="add-night-card" type="button" disabled>Placér Godnat</button>
-<label for="catalog-section">Tilføj kort på <select id="catalog-section"></select></label>
+<section tabindex="-1" class="editor-section field-picker" id="add-cards"><h2>Tilføj kort</h2>
+<p>Vælg først fanen. Søg efter en enhed, eller vælg en oversigt eller handling.</p><label for="catalog-section">Tilføj kort på <select id="catalog-section"></select></label>
+<label for="catalog-kind">Korttype</label><select id="catalog-kind"><option value="all">Alle enheder</option><option value="light">Lys</option><option value="switch">Kontakter</option><option value="sensor">Sensorer</option><option value="graph">Grafer</option></select>
 <label for="find">Søg efter navn eller entitet <input type="search" id="find" placeholder="F.eks. temperatur, køkken eller lys"></label>
 <label class="inline"><input type="checkbox" id="ha-groups-only"> Vis kun lysgrupper fra Home Assistant</label>
-<p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></section>
-<section class="editor-section" id="edit-cards"><h2>Redigér kort</h2><p>Vælg en fane for kun at se indstillingerne for dens kort. Ændr rækkefølgen med pilene eller i forhåndsvisningen.</p><nav id="editor-tabs" class="editor-tabs" aria-label="Vælg fane til kortindstillinger"></nav><div id="items"></div></section>
-<div class="bar editor-save"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div>
-<p id="status" role="status">Indlæser…</p>
-<section class="editor-section" id="panel-actions"><h2>Handlinger og overførsel</h2><p>Godnat og Sluk alt gemmes hver for sig.</p>
-<details><summary>Godnat på dette panel</summary>
-<p>Vælg en Godnat-handling og eventuelt en besked, et tema og hvilke vinduer og døre, der skal tjekkes.</p>
+<p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul><h3>Færdige kort</h3><div class="bar builder-quick-cards"><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button> <button id="add-openings" type="button" disabled>Tilføj vindues- og døroversigt</button>
+<button id="add-lights-off-card" type="button" disabled>Placér Sluk alt</button>
+<button id="add-night-card" type="button" disabled>Placér Godnat</button></div></section>
+<section tabindex="-1" class="editor-section" id="edit-cards"><h2>Redigér kort</h2><p>Vælg en fane for kun at se indstillingerne for dens kort. Ændr rækkefølgen med pilene eller i forhåndsvisningen.</p><nav id="editor-tabs" class="editor-tabs" aria-label="Vælg fane til kortindstillinger"></nav><div id="items"></div></section>
+<section tabindex="-1" class="editor-section" id="panel-actions"><h2>Handlinger og overførsel</h2><p>Godnat og Sluk alt gemmes hver for sig.</p>
+<details id="night-settings"><summary>Godnat på dette panel</summary><div id="night-form-home"><section id="night-form" class="goodnight-editor" aria-labelledby="night-settings-title">
+<h3 id="night-settings-title">Godnat-rutine</h3><p>Vælg handling, hvad der tjekkes, og hvad skærmen viser.</p><p id="night-prerequisite" hidden>Gem panelet først for at aktivere Godnat-indstillingerne. <button id="night-save-panel" type="button">Gem paneler</button></p>
 <label for="night-mode">Når du trykker Godnat</label><select id="night-mode"><option value="off">Ingen Godnat-knap</option><option value="notice">Vis kun Godnat</option><option value="lights">Sluk lamperne valgt under Sluk alt</option><option value="custom">Sluk særskilt valgte lamper</option><option value="automation">Kør en eksisterende automation</option></select>
 <div id="night-picker" hidden><label for="night-automation">Godnat-automation</label><select id="night-automation"></select><button id="find-automations" type="button">Find automationer</button></div>
 <div id="night-custom" hidden><label for="night-light-find">Søg efter Godnat-lamper</label><input id="night-light-find" type="search"><div id="night-light-options" class="lights-options"></div></div>
 <div id="night-extras" hidden>
-<label for="night-note">Godnatbesked</label><input id="night-note" maxlength="180" placeholder="F.eks. Sov godt!">
+<label for="night-note">Godnatbesked</label><textarea id="night-note" rows="3" maxlength="240" placeholder="F.eks. Sov godt!" aria-describedby="night-note-help"></textarea><small id="night-note-help">Valgfrit. Op til 5 linjer og 240 tegn. <output id="night-note-count" for="night-note"></output></small>
 <label for="night-theme">Tema efter Godnat</label><select id="night-theme"></select>
 <label for="night-sensor-find">Søg efter vinduer og døre til Godnat</label><input id="night-sensor-find" type="search"><div id="night-sensor-options" class="lights-options"></div>
 </div>
-<button id="save-night" type="button">Gem Godnat</button><p id="night-status" role="status"></p></details>
+<section class="goodnight-note-preview" id="night-preview" aria-labelledby="night-preview-title" hidden><h4 id="night-preview-title">Se Godnat på forhånd</h4><p>Kun eksempel. Ingen lamper eller automationer aktiveres.</p><div class="bar" role="group" aria-label="Trin i forhåndsvisning"><button type="button" id="night-preview-confirm" aria-pressed="true">Før Godnat</button><button type="button" id="night-preview-message" aria-pressed="false">Godnatbeskeden</button></div><div class="goodnight-preview-body" id="night-preview-body"></div></section><button id="save-night" type="button">Gem Godnat</button><p id="night-status" role="status"></p></section></div></details>
 <details><summary>Eksportér eller importér opsætning</summary>
 <p>Flyt felter, layout og design mellem udgaver, der har import. Opsætningen indeholder entitetsnavne, men ingen betjeningsnøgler eller skærmlink. Import opretter et nyt panel i kladden.</p>
 <label for="panel-transfer">Panelopsætning som tekst</label>
@@ -71,5 +80,12 @@
 <details><summary>Sluk alt</summary><fieldset id="lights-off-settings" aria-label="Lamper til Sluk alt"><p>Vælg de lamper, knappen skal slukke på dette panel. Uden valgte lamper vises knappen ikke. Skærmen beder altid om bekræftelse.</p><p id="off-help"></p>
 <label for="off-find">Søg efter lamper til Sluk alt</label><input id="off-find" type="search" placeholder="F.eks. stue"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
 <div class="bar"><button id="save-lights-off" type="button" disabled>Gem valg for Sluk alt</button></div><p id="off-status" role="status"></p></fieldset></details>
-</section></section><section class="preview" id="preview" aria-label="Forhåndsvisning"><div class="preview-bar"><strong>Forhåndsvisning</strong><small>Nest-format: 1024 × 600</small></div><div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div></section></div>
+</section></aside>
+<section class="preview builder-canvas visual-stage" id="visual-stage" aria-label="Forhåndsvisning">
+<div class="builder-canvas-inner">
+<div class="preview-bar"><strong>Forhåndsvisning</strong><small>Vælg et kort for at redigere det. Træk kortene for at flytte dem.</small><button type="button" class="canvas-add" data-inspector="add-cards" aria-controls="builder-tools" aria-pressed="false" disabled>+ Tilføj kort på panelet</button></div>
+<div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div>
+</div></section></div>
+<dialog id="visual-card-editor" class="visual-card-editor" aria-labelledby="visual-card-title">
+<header><h2 id="visual-card-title"></h2><button type="button" id="visual-card-close"></button></header><div id="visual-card-fields"></div><div id="visual-action-fields"></div></dialog>
 </main><script type="module" src="builder.js"></script></html>

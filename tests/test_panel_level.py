@@ -20,6 +20,20 @@ class PanelLevelTest(unittest.TestCase):
             ha.assert_called_with("services/fan/set_percentage",{"entity_id":"fan.bedroom","percentage":60})
         self.assertIsNone(level_for(fan,{"state":"on","attributes":{"supported_features":0}}))
 
+    def test_discrete_fans_expose_steps_without_guessing_from_percentage(self):
+        fan={"kind":"toggle","entity_id":"fan.bedroom"}
+        for step in (100 / 3, 33.3):
+            row={"state":"on","attributes":{"supported_features":1,"percentage":67,"percentage_step":step}}
+            self.assertEqual(level_for(fan,row),{"kind":"fan","value":67,"speed_count":3})
+            row["state"]="off"
+            self.assertEqual(level_for(fan,row),{"kind":"fan","value":0,"speed_count":3})
+        self.assertEqual(level_for(fan,{"state":"on","attributes":
+            {"supported_features":1,"percentage":50,"speed_count":4}}),
+            {"kind":"fan","value":50,"speed_count":4})
+        for step in (1, 21, True, float("nan")):
+            row={"state":"on","attributes":{"supported_features":1,"percentage":50,"percentage_step":step}}
+            self.assertEqual(level_for(fan,row),{"kind":"fan","value":50})
+
     def test_on_off_only_light_has_no_level(self):
         light={"kind":"toggle","entity_id":"light.wall"}
         self.assertIsNone(level_for(light,{"state":"off","attributes":{"supported_color_modes":["onoff"]}}))

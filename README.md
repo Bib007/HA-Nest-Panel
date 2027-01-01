@@ -16,8 +16,8 @@ Build one touch-friendly panel per room or screen. Display it on Google Nest Hub
 **Start here: three steps on Home Assistant OS.**
 
 1. **Install.** Use the **Add Nest Panel in Home Assistant** button above to add the app repository. Install and start **Nest Panel**, then open its web UI. The separate beta repository is optional.
-2. **Build your first panel.** In **Panel builder**, create a panel, add one light or sensor, check the preview and save. In **Settings**, enter Home Assistant’s local IPv4 address and screen port. Generate a screen link for your saved panel and open it on a phone or computer on the same network. **Browser-only? You’re done. DashCast is not needed.**
-3. **Cast to a Nest Hub.** Set up Home Assistant’s Google Cast integration and [DashCast](https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexxIT&repository=DashCast&category=integration). In Nest Panel’s **Settings**, load the available screens, choose your Nest Hub and cast the saved panel. No custom Google Cast receiver registration is needed.
+2. **Build your first panel.** In **Panel builder**, create a panel, add a light or sensor from the live preview, and save. Choose **Show on screen**. To use a local browser, choose **Open in browser** and create a screen link. If prompted, enter Home Assistant’s local IPv4 address and screen port once. **No DashCast is needed for browser-only use.**
+3. **Cast to a Nest Hub.** Set up Home Assistant’s Google Cast integration and [DashCast](https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexxIT&repository=DashCast&category=integration). Choose **Show on screen → Cast to Nest Hub**. Nest Panel loads available screens automatically; choose one and cast. No custom Google Cast receiver registration is needed.
 
 Keep screen links on a trusted local network. Administration stays behind Home Assistant Ingress. Enable device controls only on screens you trust. See the [full setup guide](CAST.md) for details.
 
