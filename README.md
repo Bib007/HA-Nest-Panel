@@ -9,6 +9,14 @@ Build one touch-friendly panel per room or screen. Display it on Google Nest Hub
 [![Add Nest Panel in Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBib007%2FHA-Nest-Panel)
 [Open the separate beta repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBib007%2FHA-Nest-Panel%23preview)
 
+## Demo
+
+[![Watch the 27-second Nest Panel demo](Nest-Panel-cover.png)](Nest-Panel-PC-demo.mp4)
+
+[Watch the desktop demo](Nest-Panel-PC-demo.mp4) · Real app UI with sample data.
+
+
+
 ## Install and cast
 
 1. **Home Assistant Apps:** Add the repository above and install **Nest Panel**. For the preview, add the beta repository instead and choose **Nest Panel Beta**. The Home Assistant Marketplace is for integrations, dashboards, themes and templates; it does not install Supervisor apps.
