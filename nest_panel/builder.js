@@ -208,7 +208,8 @@ function catalogView() {
     if (kind==="sensor") return ["sensor","binary_sensor"].includes(domain);
     return kind==="all" || kind===domain;
   };
-  const hits = catalog.filter(row=>fits(row)&&(!get("ha-groups-only").checked||row.light_group)&&parts.every(word=>words(searchLabel(row)).includes(word)));
+  const groupOnly=get("ha-groups-only").checked;
+  const hits = catalog.filter(row=>(groupOnly?row.light_group:fits(row))&&parts.every(word=>words(searchLabel(row)).includes(word)));
   if (term) hits.sort((a,b)=>Number(words(b.name).startsWith(term))-Number(words(a.name).startsWith(term)));
   const p = current();
   get("search-summary").textContent = !p ? t("Opret eller vælg et panel først.","Create or select a panel first.") :
@@ -223,7 +224,7 @@ function catalogView() {
     add.disabled = exists || busy || p.tiles.length>=24;
     if (exists) add.textContent = t("Tilføjet","Added");
     add.onclick = ()=>{
-      const displayKind=kind==="graph"?"graph":["light","switch"].includes(kind)?"toggle":undefined;
+      const displayKind=!groupOnly&&kind==="graph"?"graph":["light","switch"].includes(kind)&&!groupOnly?"toggle":undefined;
       addEditorTile(p,{entity_id:row.entity_id,section:target,label:"",...(displayKind?{kind:displayKind}:{})});
       changed(true); message(row.name+t(" er tilføjet under "," was added to ")+displaySection(p,target)+".");
     };
@@ -872,10 +873,7 @@ get("add-schedule").onclick=()=>{
 get("columns").onchange=get("rows").onchange=get("gap").onchange=get("compact-controls").onchange=applyLayout;
 get("compact-height").oninput=applyLayout;
 get("find").oninput=catalogView;
-get("ha-groups-only").onchange=()=>{
-  if (get("ha-groups-only").checked) get("catalog-kind").value="light";
-  catalogView();
-};
+get("ha-groups-only").onchange=catalogView;
 get("catalog-kind").onchange=()=>{
   if (get("catalog-kind").value!=="light") get("ha-groups-only").checked=false;
   catalogView();
