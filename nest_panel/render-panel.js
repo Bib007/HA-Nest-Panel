@@ -211,7 +211,9 @@ function valid(payload) {
       (tile.control === undefined || ["toggle","press","light_group"].includes(tile.control)) &&
       (tile.level===undefined || (tile.level && (tile.control==="toggle" && ["light","fan"].includes(tile.level.kind) ||
         tile.control==="light_group" && tile.level.kind==="light") &&
-        (tile.level.value===null || Number.isInteger(tile.level.value) && tile.level.value>=0 && tile.level.value<=100))) &&
+        (tile.level.value===null || Number.isInteger(tile.level.value) && tile.level.value>=0 && tile.level.value<=100) &&
+        (tile.level.speed_count===undefined || tile.level.kind==="fan" && Number.isInteger(tile.level.speed_count)
+          && tile.level.speed_count>=2 && tile.level.speed_count<100))) &&
       (tile.control !== "light_group" || ["on","off","mixed","unknown","unavailable"].includes(tile.groupState)) &&
       (tile.slot === undefined || (Number.isInteger(tile.slot) && tile.slot >= 0 && tile.slot < 24)) &&
       (tile.graphUntil === undefined || (Number.isFinite(tile.graphUntil) && tile.graphUntil > 0 && tile.graphUntil < 8640000000000)) &&
@@ -235,21 +237,34 @@ function showOverview(tile) {
   box.append(heading,grid,close);document.body.append(box);box.showModal();
 }
 
+function discreteLevel(level) {
+  if(level.value===null)return null;
+  if(!level.value)return 0;
+  // Accept both rounded and truncated reporting (e.g. 66% or 67% for step 2/3).
+  return Math.max(1,Math.min(level.speed_count,Math.round(level.value*level.speed_count/100)));
+}
+const stepText=n=>n===0?t("Slukket","Off"):t("Trin ","Step ")+n;
+
 function editLevel(tile,apply) {
   const box=document.createElement("dialog"), heading=document.createElement("h2"), input=document.createElement("input");
   const field=document.createElement("label"), output=document.createElement("output"), buttons=document.createElement("div");
   const cancel=document.createElement("button"), save=document.createElement("button");
   const label=tile.level.kind==="light"?t("Lysstyrke","Brightness"):t("Hastighed","Speed");
   box.className="sensor-dialog level-dialog";heading.textContent=label+" · "+tile.label;box.setAttribute("aria-label",heading.textContent);
-  input.type="range";input.min="0";input.max="100";input.value=String(tile.level.value??50);
-  input.setAttribute("aria-label",label+t(" i procent"," in percent"));
-  const update=()=>{output.textContent=input.value+" %";};input.oninput=update;update();
+  const count=tile.level.speed_count;
+  input.type="range";input.min="0";input.max=String(count||100);input.step="1";
+  input.value=String(count?(discreteLevel(tile.level)??Math.ceil(count/2)):(tile.level.value??50));
+  input.setAttribute("aria-label",label+(count?t(" i trin"," in steps"):t(" i procent"," in percent")));
+  const update=()=>{
+    output.textContent=count?stepText(input.valueAsNumber):input.value+" %";
+    input.setAttribute("aria-valuetext",output.textContent);
+  };input.oninput=update;update();
   field.append(input,output);
   const scope=document.createElement("small");
   scope.textContent=t("Kun lamper i gruppen, der kan dæmpes og svarer. Kontakter ændres ikke.","Only available dimmable lights in the group are adjusted. Switches are not changed.");
   cancel.type=save.type="button";cancel.textContent=t("Annullér","Cancel");save.textContent=t("Anvend","Apply");
   cancel.onclick=()=>box.close();
-  save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,n);};
+  save.onclick=async()=>{save.disabled=cancel.disabled=true;const n=input.valueAsNumber;box.close();await apply(tile.slot,count?Math.floor(n*100/count):n);};
   buttons.className="bar";buttons.append(cancel,save);box.append(heading,field);
   if(tile.control==="light_group")box.append(scope);
   box.append(buttons);
@@ -516,7 +531,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         const button=document.createElement("button");
         button.className="tile-action level-button";
         const label=tile.level.kind==="light"?t("Lysstyrke","Brightness"):t("Hastighed","Speed");
-        button.textContent=tile.level.value===null?label:tile.level.value+" %";
+        button.textContent=tile.level.value===null?label:tile.level.speed_count?stepText(discreteLevel(tile.level)):tile.level.value+" %";
         button.setAttribute("aria-label",t("Indstil ","Set ")+label.toLocaleLowerCase(locale())+" for "+tile.label);
         button.disabled=!performLevel||tile.slot===undefined;
         button.onclick=()=>editLevel(tile,performLevel);
