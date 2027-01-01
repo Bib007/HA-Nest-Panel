@@ -110,7 +110,7 @@ def clean_panels(raw, entity_pattern):
                 appearance=tile["appearance"]
                 if not isinstance(appearance,dict) or not appearance.keys() <= APPEARANCE_LIMITS.keys():
                     raise ValueError("Invalid card appearance")
-                if any(type(n) is not int or not APPEARANCE_LIMITS[key][0] <= n <= APPEARANCE_LIMITS[key][1]
+                if any(type(n) is not int or not (30 if key == "height" and tile.get("kind") == "panel_action" else APPEARANCE_LIMITS[key][0]) <= n <= APPEARANCE_LIMITS[key][1]
                        for key,n in appearance.items()):
                     raise ValueError("Card appearance outside limits")
                 if "graph" in appearance and tile.get("kind")!="graph":

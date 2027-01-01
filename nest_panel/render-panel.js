@@ -201,7 +201,7 @@ function valid(payload) {
       (tile.card_style===undefined || ["outline","tinted","minimal","accent"].includes(tile.card_style)) &&
       (tile.appearance===undefined || (tile.appearance && !Array.isArray(tile.appearance) &&
        Object.entries(tile.appearance).every(([key,n])=>{
-         const bounds={rows:[2,6],width:[120,1024],height:[52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
+         const bounds={rows:[2,6],width:[120,1024],height:[tile.panelAction?30:52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
          return (key!=="graph"||Array.isArray(tile.graph))&&Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
        }))) &&
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
@@ -421,7 +421,16 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         button.append(icon,text);
         const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
         button.disabled=!performPanel||!Array.isArray(names)||(!names.length&&!(tile.panelAction==="night"&&payload.night?.mode==="notice"));
-        button.onclick=()=>performPanel(tile.panelAction);
+        card.dataset.panelAction=tile.panelAction;
+        if(tile.appearance?.height && tile.appearance.height<52 && !tile.appearance.rows)card.dataset.slimAction="";
+        if(edit?.enabled()){
+          button.disabled=false;
+          button.setAttribute("aria-label",t("Redigér ","Edit ")+label);
+          card.dataset.editIndex=String(index);
+          card.setAttribute("aria-label",t("Redigér ","Edit ")+label);
+          button.onclick=event=>{event.stopPropagation();edit.open(index);};
+          card.onclick=()=>edit.open(index);
+        }else button.onclick=()=>performPanel(tile.panelAction);
         card.append(button);
         return card;
       }

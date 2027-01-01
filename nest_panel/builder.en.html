@@ -59,17 +59,17 @@
 <button id="add-night-card" type="button" disabled>Place Goodnight</button></div></section>
 <section tabindex="-1" class="editor-section" id="edit-cards"><h2>Edit cards</h2><p>Choose a tab to show only its card settings. Reorder cards with the arrows or in the preview.</p><nav id="editor-tabs" class="editor-tabs" aria-label="Choose a tab to edit its cards"></nav><div id="items"></div></section>
 <section tabindex="-1" class="editor-section" id="panel-actions"><h2>Actions and transfer</h2><p>Goodnight and Lights Off are saved separately.</p>
-<details><summary>Goodnight on this panel</summary>
-<p>Choose a Goodnight action and, optionally, a message, a theme and which windows and doors to check.</p>
+<details id="night-settings"><summary>Goodnight on this panel</summary><div id="night-form-home"><section id="night-form" class="goodnight-editor" aria-labelledby="night-settings-title">
+<h3 id="night-settings-title">Goodnight routine</h3><p>Choose what runs, what gets checked, and what the screen shows.</p><p id="night-prerequisite" hidden>Save the panel first to enable Goodnight settings. <button id="night-save-panel" type="button">Save panels</button></p>
 <label for="night-mode">When you tap Goodnight</label><select id="night-mode"><option value="off">No Goodnight button</option><option value="notice">Only show the Goodnight message</option><option value="lights">Turn off the lights selected under Lights Off</option><option value="custom">Turn off a separate selection of lights</option><option value="automation">Run an existing automation</option></select>
 <div id="night-picker" hidden><label for="night-automation">Goodnight automation</label><select id="night-automation"></select><button id="find-automations" type="button">Find automations</button></div>
 <div id="night-custom" hidden><label for="night-light-find">Search for Goodnight lights</label><input id="night-light-find" type="search"><div id="night-light-options" class="lights-options"></div></div>
 <div id="night-extras" hidden>
-<label for="night-note">Goodnight message</label><input id="night-note" maxlength="180" placeholder="e.g. Sleep well!">
+<label for="night-note">Goodnight message</label><textarea id="night-note" rows="3" maxlength="240" placeholder="e.g. Sleep well!" aria-describedby="night-note-help"></textarea><small id="night-note-help">Optional. Up to 5 lines and 240 characters. <output id="night-note-count" for="night-note"></output></small>
 <label for="night-theme">Theme after Goodnight</label><select id="night-theme"></select>
 <label for="night-sensor-find">Search for windows and doors to check at bedtime</label><input id="night-sensor-find" type="search"><div id="night-sensor-options" class="lights-options"></div>
 </div>
-<button id="save-night" type="button">Save Goodnight</button><p id="night-status" role="status"></p></details>
+<section class="goodnight-note-preview" id="night-preview" aria-labelledby="night-preview-title" hidden><h4 id="night-preview-title">Preview Goodnight</h4><p>Preview only. No lights or automations are activated.</p><div class="bar" role="group" aria-label="Preview step"><button type="button" id="night-preview-confirm" aria-pressed="true">Before Goodnight</button><button type="button" id="night-preview-message" aria-pressed="false">Goodnight message</button></div><div class="goodnight-preview-body" id="night-preview-body"></div></section><button id="save-night" type="button">Save Goodnight</button><p id="night-status" role="status"></p></section></div></details>
 <details><summary>Export or import a panel</summary>
 <p>Transfer cards, layout and design between versions that support import. The exported setup includes entity names but no control keys or screen links. Importing creates a new draft panel.</p>
 <label for="panel-transfer">Panel setup as text</label>
@@ -86,5 +86,5 @@
 <div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">New panel</h2></header><nav id="preview-tabs" aria-label="Preview tabs"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div>
 </div></section></div>
 <dialog id="visual-card-editor" class="visual-card-editor" aria-labelledby="visual-card-title">
-<header><h2 id="visual-card-title"></h2><button type="button" id="visual-card-close"></button></header><div id="visual-card-fields"></div></dialog>
+<header><h2 id="visual-card-title"></h2><button type="button" id="visual-card-close"></button></header><div id="visual-card-fields"></div><div id="visual-action-fields"></div></dialog>
 </main><script type="module" src="builder.js"></script></html>
