@@ -11,9 +11,9 @@ Build one touch-friendly panel per room or screen. Display it on Google Nest Hub
 
 ## Demo
 
-[![Watch the 27-second Nest Panel demo](Nest-Panel-cover.png)](Nest-Panel-PC-demo.mp4)
+https://github.com/user-attachments/assets/a9db8b6f-0af1-488f-a88f-7a41b951512a
 
-[Watch the desktop demo](Nest-Panel-PC-demo.mp4) · Real app UI with sample data.
+[Open the 27-second demo in your browser](https://github.com/user-attachments/assets/a9db8b6f-0af1-488f-a88f-7a41b951512a) · Real app UI with sample data.
 
 
 
