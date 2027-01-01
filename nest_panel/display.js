@@ -1,3 +1,4 @@
+import {paintPanelHeader} from "./panel-header.js";
 import {t} from "./i18n.js";
 import {createPanelRenderer, themeAt, themes, updatePanelClock, nightClockActive} from "./render-panel.js";
 const get = id => document.getElementById(id);
@@ -42,6 +43,7 @@ panelContent.addEventListener("keydown",keepAwake);
 const clock = () => {
   const now=new Date();
   updatePanelClock(get("clock"),now,snapshot?.clock?.style||"digital",snapshot?.clock?.size);
+  paintPanelHeader(get("clock"),get("title"),now,snapshot?.header);
   if (snapshot) document.body.dataset.theme=goodnightTheme&&now.getTime()<goodnightUntil?goodnightTheme:
     themeAt(snapshot,now.getHours()*60+now.getMinutes());
   syncNight(now);

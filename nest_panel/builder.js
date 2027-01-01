@@ -1,5 +1,6 @@
+import {mountHeaderFields,paintPanelHeader} from "./panel-header.js";
 import {t, locale} from "./i18n.js";
-import {createPanelRenderer, sections, themes, themeAt, updatePanelClock, sectionText} from "./render-panel.js";
+import {createPanelRenderer, sections, themes, themeAt, updatePanelClock, sectionText, canPlaceCard} from "./render-panel.js";
 const get = id=>document.getElementById(id);
 let profiles = [], catalog = [], token, revision, active, saved = new Set(), busy = false, dirty = false;
 let timer, previewRequest = 0;
@@ -10,6 +11,7 @@ function addEditorTile(profile,tile){
   profile.tiles.push(tile);
   expandedCards.add(tile);
   editSection(profile,tile.section);
+  requestedPreviewSection=tile.section;
 }
 function cardEditorName(tile){
   return tile.label || (tile.kind==="lights"?t("Lysoversigt","Light overview"):tile.kind==="openings"?t("Vindues- og døroversigt","Window and door overview"):
@@ -26,10 +28,7 @@ const editorSection = p=>{
 function editSection(p,section){
   if(p&&sectionsOf(p).includes(section))editorSections.set(p.id,section);
 }
-const message = text=>{
-  get("status").textContent=text;
-  if(visualDialog.open)get("visual-status").textContent=text;
-};
+const message = text=>{get("status").textContent=text;};
 const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
 const searchLabel = row=>row.name+" "+row.entity_id+(row.light_group?" lysgruppe home assistant light group":"");
 const optionLabel = row=>row.name+(row.light_group?t(" · HA-lysgruppe"," · HA light group"):"");
@@ -39,43 +38,48 @@ const preview = createPanelRenderer({frame:get("preview-frame"),title:get("previ
   cards:get("preview-cards"),status:get("preview-status"),move: (from,to,after)=>{
     if(!busy && previewProfile===current() && previewOrder[from]===previewProfile.tiles[from] && previewOrder[to]===previewProfile.tiles[to])
       moveCard(previewProfile,from,to,after);
-  },edit:{enabled:()=>visualDialog.open,open:openVisualCard}});
-const visualDialog=get("visual-editor"), visualCardDialog=get("visual-card-editor");
-const previewHome=get("preview"), visualStage=get("visual-stage");
-let visualTile;
-get("visual-open").textContent=t("Redigér i fuld skærm","Edit fullscreen");
-get("visual-title").textContent=t("Visuel panelredigering","Visual panel editor");
-get("visual-help").textContent=t("Vælg et kort for at redigere det. Træk kortene for at ændre rækkefølgen. Ændringer gemmes først med Gem paneler.","Select a card to edit it. Drag cards to reorder them. Changes are saved only when you choose Save panels.");
-get("visual-save").textContent=t("Gem paneler","Save panels");
-get("visual-close").textContent=t("Tilbage til byggeren","Back to builder");
+  },place:(index,position)=>{
+    const p=current(), tile=p?.tiles[index];
+    if(!busy && p===previewProfile && tile && tile===previewOrder[index]) setCardPlacement(p,tile,position,true);
+  },edit:{enabled:()=>true,open:openVisualCard}});
+const visualCardDialog=get("visual-card-editor"), visualStage=get("visual-stage");
+const toolsDrawer=get("builder-tools");
+const toolButtons=[...document.querySelectorAll("[data-inspector]")];
+let visualTile, previousTool, requestedPreviewSection;
 get("visual-card-close").textContent=t("Færdig","Done");
-get("visual-open").onclick=()=>{
-  if(!current()||busy)return;
-  get("visual-status").textContent="";
-  visualDialog.showModal();
-  visualStage.append(previewViewport);
-  fitPreview();
-  preview.selectSection(editorSection(current()));
-};
-get("visual-close").onclick=()=>visualDialog.close();
-get("visual-save").onclick=()=>get("save").click();
-visualDialog.onclose=()=>{
-  get("visual-status").textContent="";
-  previewHome.append(previewViewport);
-  fitPreview();
-  preview.refresh();
-  get("visual-open").focus();
-};
+
+function setDrawer(section, trigger) {
+  const close=!section || (!toolsDrawer.hidden && previousTool===trigger);
+  const old=previousTool;
+  toolsDrawer.hidden=close;
+  previousTool=close?null:trigger;
+  for(const button of toolButtons)button.setAttribute("aria-pressed",String(button===previousTool));
+  if(close){old?.focus();return;}
+  if(section==="add-cards"){
+    const p=current();
+    const pressed=[...get("preview-tabs").children].findIndex(button=>button.getAttribute("aria-pressed")==="true");
+    const visible=sectionsOf(p).filter(tab=>p?.tiles.some(tile=>tile.section===tab));
+    if(visible[pressed])get("catalog-section").value=visible[pressed];
+    catalogView();
+  }
+  get(section).scrollIntoView({block:"start"});
+  (section==="add-cards"?get("find"):get(section)).focus({preventScroll:true});
+}
+for(const button of toolButtons)button.onclick=()=>setDrawer(button.dataset.inspector,button);
+get("hide-tools").onclick=()=>setDrawer();
+toolsDrawer.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){event.preventDefault();setDrawer();}
+});
 get("visual-card-close").onclick=()=>visualCardDialog.close();
 visualCardDialog.onclose=()=>{
   const index=current()?.tiles.indexOf(visualTile);
   visualTile=undefined;
   get("visual-card-fields").replaceChildren();
-  if(index>=0)get("preview-cards").querySelector('[data-edit-index="'+index+'"]')?.focus();
+  if(index>=0)get("preview-cards").querySelector('[data-edit-index="'+index+'"] .visual-edit-chip')?.focus();
 };
 function openVisualCard(index){
   const p=current();
-  if(busy||!visualDialog.open||visualCardDialog.open||p!==previewProfile||p.tiles[index]!==previewOrder[index])return;
+  if(!p||busy||visualCardDialog.open||p!==previewProfile||p.tiles[index]!==previewOrder[index])return;
   visualTile=p.tiles[index];
   renderVisualCard();
   visualCardDialog.showModal();
@@ -91,7 +95,8 @@ function renderVisualCard(){
 }
 const previewViewport=get("preview-viewport");
 function fitPreview(){
-  const maxHeight=visualDialog.open?Math.max(240,visualStage.clientHeight):600;
+  const chrome=visualStage.querySelector(".preview-bar").offsetHeight;
+  const maxHeight=Math.max(180,visualStage.clientHeight-chrome-28);
   const scale=Math.min(1,previewViewport.clientWidth/1024,maxHeight/600);
   if(!scale)return;
   previewViewport.style.setProperty("--preview-scale",scale);
@@ -103,6 +108,7 @@ fitPreview();
 const clock = ()=>{
   const now=new Date(), config=current()?.clock;
   updatePanelClock(get("preview-clock"),now,config?.style||"digital",config?.size);
+  paintPanelHeader(get("preview-clock"),get("preview-title"),now,current()?.header);
   updatePanelClock(get("night-clock-sample"),now,config?.night_style||config?.night?.style||config?.style||"digital",config?.size);
 };
 clock(); setInterval(clock,1000);
@@ -179,6 +185,7 @@ function renderPreview() {
       const result = await api("api/preview",{panel:previewPanel});
       if (request === previewRequest) {
         previewProfile=p;previewOrder=p.tiles.slice();preview(result,minute);
+        if(requestedPreviewSection){preview.selectSection(requestedPreviewSection);requestedPreviewSection=undefined;}
       }
     } catch { if (request===previewRequest) get("preview-status").textContent=t("Preview kunne ikke opdateres.","Could not update the preview."); }
   },180);
@@ -209,16 +216,71 @@ function catalogView() {
 }
 function changed(rebuild=false) {
   dirty = true;
-  if (rebuild) render(); else {get("visual-save").disabled=get("save").disabled = busy || !token; renderPreview();}
+  if (rebuild) render(); else {get("save").disabled = busy || !token; renderPreview();}
 }
 let moving;
 function selectSize(tile,name) {
   const size=document.createElement("select"), field=document.createElement("label");
   size.setAttribute("aria-label",t("Størrelse for ","Size for ")+name);
-  size.replaceChildren(...[["normal","Normal"],["wide",t("Bred (2 felter)","Wide (2 columns)")],["full",t("Hel række","Full row")]].map(([value,label])=>new Option(label,value)));
+  const columns=current()?.layout?.columns||0;
+  const widths=[["normal","Normal"],["wide",t("Bred (2 felter)","Wide (2 columns)")]];
+  for(let n=3;n<=columns;n++)widths.push(["span"+n,n+t(" kolonner"," columns")]);
+  if(/^span[3-6]$/.test(tile.size||"") && !widths.some(([value])=>value===tile.size))
+    widths.push([tile.size,tile.size.slice(-1)+t(" kolonner (bredt layout)"," columns (wide layout)")]);
+  widths.push(["full",t("Hel række","Full row")]);
+  size.replaceChildren(...widths.map(([value,label])=>new Option(label,value)));
   size.value=tile.size||"normal";size.disabled=busy;
   size.onchange=()=>{if(size.value==="normal")delete tile.size;else tile.size=size.value;changed();};
   field.append(t("Kortbredde i gitteret","Card width in grid"),size);return field;
+}
+function setCardPlacement(profile,tile,position,rebuild=false){
+  const columns=profile.layout?.columns||0;
+  const entries=profile.tiles.map((tile,index)=>({tile,index})).filter(entry=>entry.tile.section===tile.section);
+  if(!columns || !canPlaceCard(entries,columns,profile.tiles.indexOf(tile),position)){
+    message(t("Kortet kan ikke være dér. Vælg en ledig placering.","The card won’t fit there. Choose an empty position."));
+    return false;
+  }
+  tile.placement=position;
+  changed(rebuild);
+  return true;
+}
+function placementEditor(tile,label) {
+  const profile=current(), columns=profile?.layout?.columns||0;
+  const controls=document.createElement("div");
+  controls.className="card-placement-editor";
+  if(!columns){
+    const hint=document.createElement("small");
+    hint.textContent=t("Vælg et fast antal kolonner for at placere kort manuelt.","Choose a fixed column count to place cards manually.");
+    const enable=document.createElement("button");
+    enable.type="button";enable.disabled=busy;
+    enable.textContent=t("Aktivér placering i 4 kolonner","Enable placement in 4 columns");
+    enable.onclick=()=>{
+      if(busy||profile!==current())return;
+      get("columns").value="4";
+      applyLayout();
+      if(visualCardDialog.open)renderVisualCard();
+    };
+    controls.append(hint,enable);
+  }else{
+    const inputs={};
+    for(const [key,max,title] of [["column",columns,t("Placering: kolonne","Position: column")],["row",24,t("Placering: række","Position: row")]]){
+      const field=document.createElement("label"), input=document.createElement("input");
+      input.type="number";input.min=1;input.max=max;input.step=1;input.value=tile.placement?.[key]??1;
+      input.disabled=busy;input.setAttribute("aria-label",title+" · "+label);
+      field.append(title,input);controls.append(field);inputs[key]=input;
+    }
+    const apply=document.createElement("button");
+    apply.type="button";apply.disabled=busy;
+    apply.textContent=t("Placér kort","Place card");
+    apply.onclick=()=>{if(setCardPlacement(profile,tile,{column:inputs.column.valueAsNumber,row:inputs.row.valueAsNumber}))reset.disabled=busy;};
+    controls.append(apply);
+  }
+  const reset=document.createElement("button");
+  reset.type="button";reset.disabled=busy||!tile.placement;
+  reset.textContent=t("Placér automatisk","Use automatic placement");
+  reset.onclick=()=>{delete tile.placement;changed();reset.disabled=true;};
+  controls.append(reset);
+  return controls;
 }
 function appearanceEditor(tile,label) {
   const box=document.createElement("details"), summary=document.createElement("summary");
@@ -235,7 +297,8 @@ function appearanceEditor(tile,label) {
   const height=document.createElement("select"), heightField=document.createElement("label");
   const heightText=t("Korthøjde i rækker","Card height in rows");
   height.setAttribute("aria-label",heightText+" · "+label);
-  height.replaceChildren(new Option(t("Standard (1 række)","Default (1 row)"),""),new Option(t("2 rækker","2 rows"),"2"),new Option(t("3 rækker","3 rows"),"3"));
+  height.replaceChildren(new Option(t("Standard (1 række)","Default (1 row)"),""),
+    ...[2,3,4,5,6].map(n=>new Option(n+t(" rækker"," rows"),String(n))));
   height.value=tile.appearance?.rows??"";height.disabled=busy;
   height.onchange=()=>{
     const appearance={...tile.appearance};
@@ -262,6 +325,7 @@ function appearanceEditor(tile,label) {
     };
     wrapper.append(text+" (px)",input);box.append(wrapper);
   }
+  box.append(placementEditor(tile,label));
   return box;
 }
 function moveCard(profile,from,to,after=false) {
@@ -444,7 +508,14 @@ get("add-section").onclick=()=>{
   p.sections=[...existing,t("Fane ","Tab ")+n];changed(true);
   get("section-rows").lastElementChild?.querySelector("input").select();
 };
+const renderHeaderFields=mountHeaderFields(get("clock-style").previousElementSibling,
+  ()=>current()?.header, header=>{
+    const p=current();if(!p||busy)return;
+    if(header)p.header=header;else delete p.header;
+    clock();changed();
+  });
 function renderClockFields(p) {
+  renderHeaderFields(!p||busy);
   const config=p?.clock, night=config?.night;
   get("clock-style").value=config?.style||"digital";get("clock-night").checked=!!night;
   get("clock-size").value=config?.size||"normal";
@@ -572,8 +643,8 @@ function render() {
   get("add-lights").disabled = get("add-light-group").disabled = get("add-openings").disabled = !p || p.tiles.length>=24 || busy;
   get("add-lights-off-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="lights_off");
   get("add-night-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="night");
-  get("visual-open").disabled=!p||busy;
-  get("visual-save").disabled=get("save").disabled = !token || busy || !dirty;
+  for(const button of toolButtons)button.disabled=!p||busy;
+  get("save").disabled = !token || busy || !dirty;
   if(visualCardDialog.open)renderVisualCard();
   get("open").hidden = !saved.has(active);
   get("open").href = "display.html?panel="+encodeURIComponent(active||"");
@@ -703,12 +774,14 @@ function showCompactHeight(){
 function applyLayout(){
   const p=current(); if(!p)return;
   const columns=Number(get("columns").value),rows=Number(get("rows").value),gap=get("gap").value;
+  const columnsChanged=columns!==(p.layout?.columns||0);
   const compact=get("compact-controls").checked;
   const height=get("compact-height").valueAsNumber;
   const customHeight=Number.isInteger(height)&&height>=22&&height<=44&&height!==28;
   if (!columns && !rows && gap==="normal" && !compact && !customHeight)delete p.layout;
   else p.layout={columns,gap,...(rows?{rows}:{}),...(compact?{compact_controls:true}:{}),...(customHeight?{button_height:height}:{})};
   showCompactHeight();
+  if(columnsChanged)renderEditor(p);
   changed();
 }
 get("theme-preview-time").oninput=renderPreview;

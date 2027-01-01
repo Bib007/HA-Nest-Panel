@@ -86,6 +86,24 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 
 .card-settings>summary>.drag-handle{margin-left:auto;padding-inline:.35rem}.card-settings>summary:has(>.drag-handle)::after{margin-left:.1rem}
 
+/* Opt-in top bar uses the same elements and layout on the editor canvas and screen. */
+#panel-content>header[data-clock-position],#preview-frame>header[data-clock-position]{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"clock title meta";gap:6px clamp(6px,2vw,20px)}
+#panel-content>header[data-clock-position=center],#preview-frame>header[data-clock-position=center]{grid-template-areas:"title clock meta"}
+#panel-content>header[data-clock-position=right],#preview-frame>header[data-clock-position=right]{grid-template-areas:"meta title clock"}
+#panel-content>header[data-clock-position=hidden],#preview-frame>header[data-clock-position=hidden]{grid-template-areas:"clock title meta"}
+header[data-clock-position]>.clock{grid-area:clock;justify-self:start;line-height:1.04}
+header[data-clock-position=right]>.clock{justify-self:end}
+header[data-clock-position]>:is(h1,h2){grid-area:title;min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:center}
+#panel-content>header[data-clock-position]>h1,#preview-frame>header[data-clock-position]>h2{font-size:clamp(1.05rem,3.8vw,2.1rem);margin:.23em 0;line-height:1.1}
+#panel-content>header[data-clock-position]>.clock,#preview-frame>header[data-clock-position]>.clock{font-size:clamp(1.18rem,4vw,2rem)}
+.panel-header-meta{grid-area:meta;justify-self:end;min-width:0;display:grid;gap:3px;text-align:right;font-size:clamp(.65rem,1.8vw,.9rem);color:var(--muted);overflow-wrap:anywhere;line-height:1.16}
+.panel-header-meta[hidden],header[data-clock-position]>[hidden]{display:none}
+header[data-clock-position=right]>.panel-header-meta{justify-self:start;text-align:left}
+.panel-header-note{color:var(--accent);font-weight:650}
+.panel-header-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:.7em 0;padding:12px;border:1px solid #665443;border-radius:12px}
+.panel-header-fields legend{font-weight:650;padding:0 6px}
+.panel-header-fields input:not([type=checkbox]){min-width:0;width:100%}
+
 .night-clock-choice{margin:.6rem 0;padding:.6rem;border:1px solid #574c43;border-radius:8px}.night-clock-sample{display:flex;align-items:center;gap:.65rem;color:var(--muted);font-size:.875rem;min-height:44px}.night-clock-sample>.clock{font-size:1.15rem;flex-shrink:0}
 
 .screen-action:not([hidden]),.cards[data-compact-controls=true] .tile .screen-action{display:inline-flex;align-items:center;justify-content:center;gap:.45em;line-height:1.15}.screen-action-icon{flex:0 0 auto;font-size:1.25em;line-height:1;color:var(--accent)}.screen-action-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.screen-action{font-weight:650}.cards[data-compact-controls=true] .tile .screen-action{padding-inline:4px}
@@ -146,7 +164,50 @@ body[data-theme=plum] .tile,.screen-preview[data-theme=plum] .tile{border-color:
 .visual-card-editor .appearance-editor{min-width:min(100%,17rem)}
 .visual-card-editor .appearance-editor label{margin:5px 0}
 .tile[data-edit-index]{position:relative;cursor:grab}
-.tile[data-edit-index]:hover,.tile[data-edit-index]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
-.visual-edit-chip{position:absolute;inset:auto 4px 4px auto;pointer-events:none;font-size:.67rem;padding:3px 6px;border-radius:6px;background:var(--bg);color:var(--accent);opacity:0}
-.tile[data-edit-index]:hover .visual-edit-chip,.tile[data-edit-index]:focus-visible .visual-edit-chip{opacity:1}
+.tile[data-edit-index]:hover,.tile[data-edit-index]:focus-within{outline:2px solid var(--accent);outline-offset:-3px}
+.visual-edit-chip{position:absolute;inset:4px 4px auto auto;cursor:pointer;font-size:.67rem;padding:3px 6px;border-radius:6px;background:var(--bg);color:var(--accent);opacity:0}
+.tile[data-edit-index]:hover .visual-edit-chip,.tile[data-edit-index]:focus-within .visual-edit-chip{opacity:1}
 @media (hover:none){.visual-edit-chip{opacity:1}}
+
+/* Fixed-size cards and optional, per-tab pinned coordinates. */
+.tile:is([data-size=span3],[data-size=span4],[data-size=span5],[data-size=span6]){grid-column:span var(--tile-cols,2)}
+.tile[data-card-rows="4"]{grid-row:span 4;--tile-row-min:336px;--expanded-chart-min:288px}
+.tile[data-card-rows="5"]{grid-row:span 5;--tile-row-min:420px;--expanded-chart-min:360px}
+.tile[data-card-rows="6"]{grid-row:span 6;--tile-row-min:504px;--expanded-chart-min:432px}
+.cards[data-rows="0"]>.tile:is([data-card-rows="4"],[data-card-rows="5"],[data-card-rows="6"]){min-height:max(var(--tile-height,0px),var(--tile-row-min))}
+.cards[data-positioned-grid]>.tile[data-grid-tile]{grid-column:var(--grid-column)/span var(--grid-width);grid-row:var(--grid-row)/span var(--grid-height)}
+.cards[data-positioned-grid][data-rows="0"]{grid-auto-rows:minmax(66px,auto)}
+.cards[data-edit-grid]>.visual-grid-cell{min-height:20px;min-width:0;border:1px dashed color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px;background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.cards[data-edit-grid]>.visual-grid-cell.preview-drop{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.card-placement-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card-placement-editor>small{grid-column:1/-1}
+@media(max-width:550px){
+  .display .cards[data-positioned-grid]>.tile[data-grid-tile]{grid-column:auto;grid-row:span var(--grid-height)}
+  .display .cards[data-positioned-grid]>.tile[data-grid-tile]:is([data-size=wide],[data-size=span3],[data-size=span4],[data-size=span5],[data-size=span6],[data-size=full]){grid-column:1/-1}
+  .display .cards>.tile:is([data-size=span3],[data-size=span4],[data-size=span5],[data-size=span6]){grid-column:1/-1}
+}
+
+/* One full-page workspace: a persistent canvas with an optional tools inspector. */
+.builder-workspace{max-width:none!important;margin:0;padding:0;display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;background:radial-gradient(ellipse at 60% 19%,color-mix(in srgb,var(--card),var(--accent) 10%),var(--bg) 67%)}
+.builder-header{display:block;position:relative;z-index:2;padding:4px clamp(8px,2vw,24px);background:var(--card);border-bottom:1px solid #625344}
+.builder-header .app-nav{margin:0;padding:0 0 3px;border:0}
+.builder-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.builder-toolbar>h1{font-size:clamp(1rem,2vw,1.35rem);margin:0 6px 0 0}
+.builder-toolbar button,.builder-toolbar select{padding:7px 9px}
+.builder-toolbar .editor-save{margin:0;margin-inline-start:auto;padding:0;border:0}
+.builder-panel-picker>label{display:flex;align-items:center;gap:6px}
+.builder-header #status{min-height:0;margin:3px 0 0;font-size:.8rem}
+.builder-header #status:empty{display:none}
+.builder-body{position:relative;min-width:0;min-height:0;display:flex;flex-direction:row-reverse}
+.builder-body>.builder-canvas{position:static;align-self:stretch;border:0;overflow:auto;min-width:0;flex:1;background:transparent;padding:10px 12px}
+.builder-canvas-inner{width:min(100%,1024px)}
+.builder-canvas .preview-bar{padding:4px 2px 6px;min-height:28px}
+.builder-canvas .preview-bar small{font-size:.77rem}
+.builder-canvas #preview-viewport{box-shadow:0 16px 42px #0005;border:1px solid #665443;box-sizing:content-box}
+.builder-tools{width:min(410px,42%);min-width:0;overflow:auto;overscroll-behavior:contain;border-radius:0;border-inline-start:1px solid #665443;align-content:start;padding:12px;scroll-padding-top:42px}
+.builder-tools .editor-section{scroll-margin-top:6px}
+.builder-tools-close{position:sticky;top:0;z-index:1;justify-self:end;padding:4px 11px;font-size:1.1rem}
+.builder-quick-cards button{font-size:.82rem}
+@media(max-width:700px){.builder-toolbar{gap:5px}.builder-toolbar .editor-save{margin-inline-start:0}.builder-tools{position:absolute;inset:0 0 0 auto;z-index:1;width:min(410px,94%);box-shadow:-12px 0 36px #0008}.builder-canvas .preview-bar small{display:none}}
+
+.builder-canvas .tile button:disabled{pointer-events:none}
