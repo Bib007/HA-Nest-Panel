@@ -247,3 +247,7 @@ header[data-clock-position=right]>.panel-header-meta{justify-self:start;text-ali
 .cards[data-quarter-grid]>.tile[data-short-card] .bulb-icon{width:15px;height:15px}
 .cards[data-quarter-grid]>.tile[data-short-card][data-slim-action]{height:auto;align-self:stretch;overflow:hidden;padding:1px 3px}
 .cards[data-quarter-grid]>.tile[data-short-card][data-slim-action]>.screen-action{min-height:0;padding:0 6px}
+
+#show-screen{display:inline-flex;align-items:center;min-height:44px;padding:8px 13px;border:1px solid var(--accent);border-radius:10px;font-weight:650;text-decoration:none}
+.canvas-add{margin-inline-start:auto}
+#show-screen-choices p{margin:0}

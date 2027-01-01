@@ -1,5 +1,7 @@
 import {t} from "./i18n.js";
 const get = id=>document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const guided = query.get("show") === "1";
 const address = get("lan-address"), direct = get("direct-mode"), device = get("cast-device");
 const panels = get("cast-panel"), status = get("lan-status"), help = get("cast-help");
 const out = get("lan-link"), replaceCast = get("replace-dashcast");
@@ -90,6 +92,7 @@ function controls() {
   replaceCast.disabled = busy || !replacing;
   get("send-cast").disabled = get("make-link").disabled || !screensLoaded || !device.value || (replacing && !replaceCast.checked);
   get("save-cast").disabled = !value || !csrf;
+  if (guided) for(const id of ["show-in-browser","show-on-cast"]) get(id).disabled = busy || !value || !panels.value || !enabled;
 }
 function clear() {
   watch = null;
@@ -142,7 +145,11 @@ allow.onchange = () => {
 panels.onchange = () => {watchdog.checked=watchReplace.checked=quietSound.checked=replaceCast.checked=false;soundStatus.textContent="";allowLink.checked=false;restoreScreenChoice();restoreRestartChoice();clear();controls();};
 get("lan-form").onsubmit = async event => {
   event.preventDefault();
-  try {await api("api/lan/settings",{address:currentAddress(),force:direct.checked});get("settings-status").textContent = t("Cast-indstillingerne er gemt.","Cast settings saved.");}
+  try {
+    await api("api/lan/settings",{address:currentAddress(),force:direct.checked});
+    get("settings-status").textContent = t("Cast-indstillingerne er gemt.","Cast settings saved.");
+    if(guided) {get("cast-setup").open=false;get("show-in-browser").focus();}
+  }
   catch {get("settings-status").textContent = t("Kunne ikke gemme indstillingerne.","Could not save the settings.");}
 };
 get("make-link").onclick = async () => {
@@ -169,6 +176,7 @@ get("stop-link").onclick = async () => {
   finally {busy = false; controls();}
 };
 get("refresh-screens").onclick = async () => {
+  if (get("refresh-screens").disabled) return;
   const requestedPanel = panels.value;
   const previous = device.value || readPreference("last-screen:"+requestedPanel);
   screensLoaded = false;
@@ -244,9 +252,38 @@ try {
   enabled = settings.enabled; csrf = saved.csrf; savedPanels = saved.panels;
   address.value = settings.address || ""; direct.checked = settings.force === true;
   panels.replaceChildren(...saved.panels.map(p=>new Option(p.name,p.id)));
-  const selected = new URLSearchParams(location.search).get("panel");
+  const selected = query.get("panel");
   if (saved.panels.some(p=>p.id===selected)) panels.value = selected;
   get("lan-form").hidden = get("screen-actions").hidden = get("cast-controls").hidden = !enabled;
+  if (guided) {
+    get("settings-title").textContent = t("Vis på skærm","Show on screen");
+    get("settings-intro").textContent = panels.selectedOptions[0]?.textContent || "";
+    get("settings-nav").querySelector("a[href='builder.html']").href = "builder.html?panel="+encodeURIComponent(panels.value);
+    get("settings-nav").querySelector("[aria-current]").removeAttribute("aria-current");
+    get("connection-title").textContent = t("Lokal forbindelse","Local connection");
+    get("cast-setup").open = !enabled || !currentAddress();
+    get("show-screen-choices").hidden = !enabled || !panels.value;
+    get("cast-panel-choice").hidden = true;
+    get("legacy-setup").hidden = true;
+    get("destination-title").textContent = t("Visning","Display");
+    get("cast-method-title").textContent = t("Cast til Nest Hub","Cast to Nest Hub");
+    get("browser-method-title").textContent = t("Åbn i browser","Open in browser");
+    if (enabled && !currentAddress()) get("lan-help").textContent = t(
+      "Første gang: Angiv din Home Assistants lokale IP-adresse og skærmport. Du skal kun gøre det én gang.",
+      "First time: Enter your Home Assistant local IP address and screen port. You only need to do this once.");
+    get("screen-actions").hidden = true;
+    function selectDestination(mode) {
+      get("show-in-browser").setAttribute("aria-pressed",String(mode==="browser"));
+      get("show-on-cast").setAttribute("aria-pressed",String(mode==="cast"));
+      get("cast-controls").hidden = mode!=="cast";
+      get("browser-controls").hidden = mode!=="browser";
+      get("screen-actions").hidden = false;
+      get("screen-actions").open = true;
+      if (mode==="cast" && !screensLoaded) get("refresh-screens").click();
+    }
+    get("show-in-browser").onclick=()=>selectDestination("browser");
+    get("show-on-cast").onclick=()=>selectDestination("cast");
+  } else get("cast-advanced").open = true;
   if (!enabled) get("lan-help").textContent = t("Slå lan_display til og vælg værtsport i Home Assistants app-konfiguration. Gem, og genstart appen.","Enable lan_display and choose a host port in the Home Assistant app configuration. Save, then restart the app.");
   else if (!panels.value) status.textContent = t("Gem et panel i panelbyggeren først.","Save a panel in the panel builder first.");
   controls();

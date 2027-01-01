@@ -10,7 +10,7 @@
 <button type="button" id="show-design" data-inspector="edit-panel" aria-controls="builder-tools" aria-pressed="false" disabled>Design</button>
 <button type="button" id="show-cards" data-inspector="edit-cards" aria-controls="builder-tools" aria-pressed="false" disabled>Card list</button>
 <button type="button" id="show-actions" data-inspector="panel-actions" aria-controls="builder-tools" aria-pressed="false" disabled>Actions</button>
-</div><div class="bar editor-save"><button class="primary" id="save" disabled>Save panels</button><a id="open" hidden>Open display</a></div></div>
+</div><div class="bar editor-save"><button class="primary" id="save" disabled>Save panels</button><a id="show-screen" hidden>Show on screen</a><a id="open" hidden>Open display</a></div></div>
 <p id="status" role="status">Loading…</p>
 </header>
 <div class="builder-body" id="builder-body">
@@ -52,6 +52,7 @@
 </section>
 <section tabindex="-1" class="editor-section field-picker" id="add-cards"><h2>Add cards</h2>
 <p>Choose a tab first. Search for a device, or choose an overview or action.</p><label for="catalog-section">Add cards to <select id="catalog-section"></select></label>
+<label for="catalog-kind">Card type</label><select id="catalog-kind"><option value="all">All devices</option><option value="light">Lights</option><option value="switch">Switches</option><option value="sensor">Sensors</option><option value="graph">Charts</option></select>
 <label for="find">Search by name or entity <input type="search" id="find" placeholder="e.g. temperature, kitchen or light"></label>
 <label class="inline"><input type="checkbox" id="ha-groups-only"> Show only Home Assistant light groups</label>
 <p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul><h3>Ready-made cards</h3><div class="bar builder-quick-cards"><button id="add-lights" type="button" disabled>Add light overview</button> <button id="add-light-group" type="button" disabled>Add light group</button> <button id="add-openings" type="button" disabled>Add window and door overview</button>
@@ -82,7 +83,7 @@
 </section></aside>
 <section class="preview builder-canvas visual-stage" id="visual-stage" aria-label="Preview">
 <div class="builder-canvas-inner">
-<div class="preview-bar"><strong>Preview</strong><small>Select a card to edit it. Drag cards to move them.</small></div>
+<div class="preview-bar"><strong>Preview</strong><small>Select a card to edit it. Drag cards to move them.</small><button type="button" class="canvas-add" data-inspector="add-cards" aria-controls="builder-tools" aria-pressed="false" disabled>+ Add a card on the panel</button></div>
 <div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">New panel</h2></header><nav id="preview-tabs" aria-label="Preview tabs"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div>
 </div></section></div>
 <dialog id="visual-card-editor" class="visual-card-editor" aria-labelledby="visual-card-title">

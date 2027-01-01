@@ -200,7 +200,16 @@ function renderPreview() {
 function catalogView() {
   const target=chosenSection(current());
   const term = words(get("find").value.trim()), parts = term.split(/\s+/).filter(Boolean);
-  const hits = catalog.filter(row=>(!get("ha-groups-only").checked||row.light_group)&&parts.every(word=>words(searchLabel(row)).includes(word)));
+  const kind=get("catalog-kind").value;
+  const fits = row => {
+    const domain=row.entity_id.split(".")[0];
+    if (kind==="graph") return row.numeric;
+    if (kind==="switch") return ["switch","input_boolean"].includes(domain);
+    if (kind==="sensor") return ["sensor","binary_sensor"].includes(domain);
+    return kind==="all" || kind===domain;
+  };
+  const groupOnly=get("ha-groups-only").checked;
+  const hits = catalog.filter(row=>(groupOnly?row.light_group:fits(row))&&parts.every(word=>words(searchLabel(row)).includes(word)));
   if (term) hits.sort((a,b)=>Number(words(b.name).startsWith(term))-Number(words(a.name).startsWith(term)));
   const p = current();
   get("search-summary").textContent = !p ? t("Opret eller vælg et panel først.","Create or select a panel first.") :
@@ -215,7 +224,8 @@ function catalogView() {
     add.disabled = exists || busy || p.tiles.length>=24;
     if (exists) add.textContent = t("Tilføjet","Added");
     add.onclick = ()=>{
-      addEditorTile(p,{entity_id:row.entity_id,section:target,label:""});
+      const displayKind=!groupOnly&&kind==="graph"?"graph":["light","switch"].includes(kind)&&!groupOnly?"toggle":undefined;
+      addEditorTile(p,{entity_id:row.entity_id,section:target,label:"",...(displayKind?{kind:displayKind}:{})});
       changed(true); message(row.name+t(" er tilføjet under "," was added to ")+displaySection(p,target)+".");
     };
     li.append(text,add); return li;
@@ -223,7 +233,11 @@ function catalogView() {
 }
 function changed(rebuild=false) {
   dirty = true;
-  if (rebuild) render(); else {get("save").disabled = busy || !token; renderPreview();}
+  if (rebuild) render(); else {
+    get("save").disabled = busy || !token;
+    get("show-screen").hidden = get("open").hidden = true;
+    renderPreview();
+  }
 }
 let moving;
 function selectSize(tile,name) {
@@ -696,7 +710,7 @@ function render() {
   get("compact-controls").checked=p?.layout?.compact_controls===true;
   get("compact-height").value=p?.layout?.button_height??28;
   showCompactHeight();
-  for (const id of ["profiles","name","theme","find","ha-groups-only","remove","columns","rows","gap","compact-controls","compact-height"]) get(id).disabled = !p || busy;
+  for (const id of ["profiles","name","theme","find","ha-groups-only","catalog-kind","remove","columns","rows","gap","compact-controls","compact-height"]) get(id).disabled = !p || busy;
   get("new").disabled = !token || profiles.length>=8 || busy;
   get("copy").disabled = !p || get("new").disabled;
   get("export-panel").disabled = !p || busy;
@@ -707,7 +721,10 @@ function render() {
   for(const button of toolButtons)button.disabled=!p||busy;
   get("save").disabled = !token || busy || !dirty;
   if(visualCardDialog.open)renderVisualCard();
-  get("open").hidden = !saved.has(active);
+  const canShow = saved.has(active) && !dirty && !busy;
+  get("show-screen").hidden = !canShow;
+  get("show-screen").href = "settings.html?show=1&panel="+encodeURIComponent(active||"");
+  get("open").hidden = !canShow;
   get("open").href = "display.html?panel="+encodeURIComponent(active||"");
   renderEditor(p);
   scheduleView(p); sectionEditor(p); catalogView(); renderLightsOff(); nightUI(); renderPreview();
@@ -855,7 +872,12 @@ get("add-schedule").onclick=()=>{
 };
 get("columns").onchange=get("rows").onchange=get("gap").onchange=get("compact-controls").onchange=applyLayout;
 get("compact-height").oninput=applyLayout;
-get("find").oninput=get("ha-groups-only").onchange=catalogView;
+get("find").oninput=catalogView;
+get("ha-groups-only").onchange=catalogView;
+get("catalog-kind").onchange=()=>{
+  if (get("catalog-kind").value!=="light") get("ha-groups-only").checked=false;
+  catalogView();
+};
 function addLightsTile(kind) {
   const p=current();
   if (!p || busy || p.tiles.length>=24) return;
@@ -930,5 +952,6 @@ try {
   const [settings, entities, lan]=await Promise.all([api("api/panels"),api("api/entities"),api("api/lan/status").catch(()=>null)]);
   offReady=!!lan; offSaved=lan?.offLights || {}; nightPlans=lan?.nightPlans || {};
   token=settings.csrf;revision=settings.revision;profiles=settings.panels;catalog=entities.entities;
-  saved=new Set(profiles.map(p=>p.id));active=profiles[0]?.id;render();message(profiles.length?"":t("Tryk Nyt panel for at komme i gang.","Select New panel to get started."));
+  saved=new Set(profiles.map(p=>p.id));const selected=new URLSearchParams(location.search).get("panel");
+  active=saved.has(selected)?selected:profiles[0]?.id;render();message(profiles.length?"":t("Tryk Nyt panel for at komme i gang.","Select New panel to get started."));
 } catch {message(t("Forbindelsen til Home Assistant kunne ikke oprettes.","Could not connect to Home Assistant."));}
