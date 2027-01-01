@@ -42,10 +42,20 @@ const {chromium}=require('playwright-core');
   await note.fill('one\ntwo\nthree\nfour\nfive\nsix');
   assert.equal(await editor.getByRole('button',{name:'Save Goodnight',exact:true}).isDisabled(),true);
   await note.fill('Sleep well!\nSee you tomorrow.');
-  await editor.getByLabel('Card height in rows · Goodnight').selectOption('3');
-  await editor.getByLabel('Compact button height (34 px)').check();
-  assert.equal(await editor.getByLabel('Card height in rows · Goodnight').inputValue(),'');
-  assert.equal(await editor.getByLabel('Minimum card height in px for Goodnight').inputValue(),'34');
+  const height=editor.getByLabel('Card height in rows · Goodnight');
+  const card=page.locator('#preview-cards [data-panel-action=night]');
+  const pixels=async()=>card.evaluate(el=>el.offsetHeight);
+  const measured=[];
+  for(const rows of ['0.25','0.5','0.75','']){
+    await height.selectOption(rows);
+    await page.waitForFunction(value=>document.querySelector('#preview-cards [data-panel-action=night]')?.getAttribute('data-card-rows')===value, rows||null);
+    measured.push(await pixels());
+  }
+  assert.ok(measured[0]>=22);
+  assert.ok(measured.every((value,i)=>i===0||measured[i-1]<value),String(measured));
+  await height.selectOption('4');
+  await height.selectOption('0.25');
+  assert.equal(await editor.getByLabel('Minimum card height in px for Goodnight').isDisabled(),true);
   await editor.getByRole('button',{name:'Save Goodnight',exact:true}).click();
   await editor.getByText('Goodnight settings saved. Cast again to apply them.',{exact:true}).waitFor();
   await editor.getByRole('button',{name:'Done',exact:true}).click();
@@ -55,12 +65,55 @@ const {chromium}=require('playwright-core');
   await goodnight.click();
   assert.equal(await editor.locator('#night-note').inputValue(),'Sleep well!\nSee you tomorrow.');
   assert.equal(await editor.getByLabel('Theme after Goodnight').inputValue(),'ocean');
-  assert.equal(await editor.getByLabel('Compact button height (34 px)').isChecked(),true);
+  assert.equal(await height.inputValue(),'0.25');
   await editor.getByRole('button',{name:'Done',exact:true}).click();
   await page.getByRole('button',{name:'Actions',exact:true}).click();
   await page.getByText('Goodnight on this panel',{exact:true}).click();
   assert.equal(await page.locator('#panel-actions #night-note').inputValue(),'Sleep well!\nSee you tomorrow.');
   assert.equal(await page.locator('#night-note').count(),1);
+  // Four independent controls occupy one row, both in the editor and on the display.
+  await page.locator('#show-design').click();
+  await page.locator('#columns').selectOption('2');
+  await page.locator('#rows').selectOption('4');
+  await page.locator('#show-add').click();
+  const names=['Testlampe','Testknap','Stepped fixture fan'];
+  for(const name of names){
+    await page.locator('#find').fill(name);
+    await page.getByRole('button',{name:'Add '+name,exact:true}).click();
+  }
+  await page.locator('#hide-tools').click();
+  for(const name of ['Goodnight',...names]){
+    await page.locator('#preview-cards .tile[aria-label="Edit '+name+'"]').click({position:{x:15,y:12}});
+    const cardEditor=page.getByRole('dialog',{name:'Edit card: '+name,exact:true});
+    await cardEditor.getByLabel('Size for '+name,{exact:true}).selectOption('wide');
+    await cardEditor.getByLabel('Card height in rows · '+name,{exact:true}).selectOption('0.25');
+    await cardEditor.getByRole('button',{name:'Done',exact:true}).click();
+  }
+  const compact=page.locator('#preview-cards[data-quarter-grid] > .tile[data-short-card]');
+  const checkStack=async cards=>{
+    assert.equal(await cards.count(),4);
+    const rects=await cards.evaluateAll(els=>els.map(el=>{
+      const r=el.getBoundingClientRect();
+      return [r.left,r.top,r.width,r.bottom];
+    }));
+    assert.ok(rects.every(([x, ,width])=>Math.abs(x-rects[0][0])<1&&Math.abs(width-rects[0][2])<1));
+    for(let i=1;i<rects.length;i++)assert.ok(rects[i][1]>=rects[i-1][3]);
+    const [first]=rects;
+    assert.ok(rects[3][3]-first[1]<4.1*(rects[1][1]-first[1]));
+  };
+  await compact.nth(3).waitFor();
+  await checkStack(compact);
+  await page.getByRole('button',{name:'Save panels',exact:true}).click();
+  await page.getByText('Panels saved.',{exact:true}).waitFor();
+  const href=await page.getByRole('link',{name:'Open display',exact:true}).getAttribute('href');
+  const display=await browser.newPage({viewport:{width:1024,height:600}});
+  await display.goto(new URL(href,page.url()).href);
+  const live=display.locator('#cards[data-quarter-grid] > .tile[data-short-card]');
+  await live.nth(3).waitFor();
+  await checkStack(live);
+  await display.setViewportSize({width:390,height:600});
+  await checkStack(live);
+  await display.close();
   assert.deepEqual(actionRequests,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS: edit Goodnight from canvas, save prerequisite, safe two-stage preview, validation, compact height, persistence, shared Actions editor');

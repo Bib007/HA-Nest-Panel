@@ -1,5 +1,8 @@
 # 0.12.0-beta.3
 
+## Unreleased
+- Choose ¼, ½ or ¾ row from the same card-height picker as the larger sizes. Compact cards can stack inside one layout slot in the editor and display.
+
 ## English
 
 - Click Goodnight in the builder to edit its card, message and action without leaving the canvas.

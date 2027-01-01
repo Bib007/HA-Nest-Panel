@@ -272,7 +272,7 @@ function placementEditor(tile,label) {
     const inputs={};
     for(const [key,max,title] of [["column",columns,t("Placering: kolonne","Position: column")],["row",24,t("Placering: række","Position: row")]]){
       const field=document.createElement("label"), input=document.createElement("input");
-      input.type="number";input.min=1;input.max=max;input.step=1;input.value=tile.placement?.[key]??1;
+      input.type="number";input.min=1;input.max=max;input.step=key==="row"?.25:1;input.value=tile.placement?.[key]??1;
       input.disabled=busy;input.setAttribute("aria-label",title+" · "+label);
       field.append(title,input);controls.append(field);inputs[key]=input;
     }
@@ -304,39 +304,29 @@ function appearanceEditor(tile,label) {
   const height=document.createElement("select"), heightField=document.createElement("label");
   const heightText=t("Korthøjde i rækker","Card height in rows");
   height.setAttribute("aria-label",heightText+" · "+label);
-  height.replaceChildren(new Option(t("Standard (1 række)","Default (1 row)"),""),
+  height.replaceChildren(
+    ...[0.25,0.5,0.75].map(n=>new Option(new Intl.NumberFormat(locale()).format(n)+t(" række"," row"),String(n))),
+    new Option(t("Standard (1 række)","Default (1 row)"),""),
     ...[2,3,4,5,6].map(n=>new Option(n+t(" rækker"," rows"),String(n))));
   height.value=tile.appearance?.rows??"";height.disabled=busy;
   height.onchange=()=>{
-    const appearance={...tile.appearance};
+    const appearance={...tile.appearance}, compact=height.value!==""&&Number(height.value)<1;
     if(height.value)appearance.rows=Number(height.value);else delete appearance.rows;
+    if(compact)delete appearance.height;
     if(Object.keys(appearance).length)tile.appearance=appearance;else delete tile.appearance;
+    const minHeight=box.querySelector("[data-dimension=height]");
+    minHeight.value=appearance.height??"";
+    minHeight.disabled=busy||compact;
     changed();
   };
   heightField.append(heightText,height);box.append(heightField);
-  let compactPreset;
-  if(tile.kind==="panel_action"){
-    compactPreset=document.createElement("input");
-    const wrapper=document.createElement("label");
-    wrapper.className="inline";
-    compactPreset.type="checkbox";compactPreset.checked=tile.appearance?.height===34;compactPreset.disabled=busy;
-    compactPreset.onchange=()=>{
-      const appearance={...tile.appearance};
-      if(compactPreset.checked){appearance.height=34;delete appearance.rows;height.value="";}
-      else delete appearance.height;
-      if(Object.keys(appearance).length)tile.appearance=appearance;else delete tile.appearance;
-      box.querySelector("[data-dimension=height]").value=appearance.height??"";
-      changed();
-    };
-    wrapper.append(compactPreset,t("Kompakt knaphøjde (34 px)","Compact button height (34 px)"));box.append(wrapper);
-  }
   const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),tile.kind==="panel_action"?30:52,600],
                 ["text",t("Tekststørrelse","Text size"),12,40],["button",t("Knapstørrelse","Button size"),44,100]];
   if(tile.kind==="graph")fields.push(["graph",t("Grafhøjde","Chart height"),48,240]);
   for(const [key,text,min,max] of fields){
     const wrapper=document.createElement("label"), input=document.createElement("input");
     input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";input.dataset.dimension=key;
-    input.value=tile.appearance?.[key]??"";input.disabled=busy;
+    input.value=tile.appearance?.[key]??"";input.disabled=busy||(key==="height"&&tile.appearance?.rows<1);
     input.setAttribute("aria-label",text+t(" i px for "," in px for ")+label);
     input.onchange=()=>{
       const n=input.valueAsNumber, next={...tile.appearance};
@@ -344,7 +334,6 @@ function appearanceEditor(tile,label) {
       else if(Number.isInteger(n)&&n>=min&&n<=max)next[key]=n;
       else{input.value=tile.appearance?.[key]??"";message(t("Brug ","Use ")+min+"–"+max+" px for "+text.toLocaleLowerCase(locale())+".");return;}
       if(Object.keys(next).length)tile.appearance=next;else delete tile.appearance;
-      if(key==="height"&&compactPreset)compactPreset.checked=next.height===34;
       changed();
     };
     wrapper.append(text+" (px)",input);box.append(wrapper);

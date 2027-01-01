@@ -230,3 +230,20 @@ header[data-clock-position=right]>.panel-header-meta{justify-self:start;text-ali
 .goodnight-preview-checks{margin:.45rem 0;padding-inline-start:1.2rem;color:var(--muted)}
 .goodnight-preview-note{padding:9px;border-radius:12px}
 .goodnight-preview-note[data-theme]{background:var(--card);color:var(--cream)}
+
+/* Split each logical row into four tracks only on tabs that use quarter rows. */
+.cards[data-quarter-grid]{--quarter-gap:10px;row-gap:0;align-content:start}
+.cards[data-quarter-grid][data-gap=compact]{--quarter-gap:6px}
+.cards[data-quarter-grid][data-gap=spacious]{--quarter-gap:18px}
+.cards[data-quarter-grid][data-rows="0"]{grid-auto-rows:28px}
+.cards[data-quarter-grid][data-rows]:not([data-rows="0"]){row-gap:0;grid-auto-rows:max(28px,calc(100% / var(--screen-rows) / 4))}
+.cards[data-quarter-grid]>.tile{min-height:0;min-block-size:0;margin-block-end:var(--quarter-gap);overflow:auto}
+.cards[data-quarter-grid]:not([data-positioned-grid])>.tile{grid-row:span var(--grid-height)}
+.cards[data-quarter-grid]>.tile[data-short-card]{margin-block-end:min(5px,var(--quarter-gap));padding:2px 6px;border-radius:8px;font-size:var(--tile-text,.83rem)}
+.cards[data-quarter-grid]>.tile[data-short-card] strong{display:inline;margin:0 0 0 .4em;font-size:inherit}
+.cards[data-quarter-grid]>.tile[data-short-card].light-tile{grid-template-columns:minmax(0,1fr) auto;column-gap:4px}
+.cards[data-quarter-grid]>.tile[data-short-card] .tile-action{margin:0;min-height:20px;height:auto;padding:0 4px;font-size:.8rem}
+.cards[data-quarter-grid]>.tile[data-short-card] .light-action{width:20px;height:20px;padding:0}
+.cards[data-quarter-grid]>.tile[data-short-card] .bulb-icon{width:15px;height:15px}
+.cards[data-quarter-grid]>.tile[data-short-card][data-slim-action]{height:auto;align-self:stretch;overflow:hidden;padding:1px 3px}
+.cards[data-quarter-grid]>.tile[data-short-card][data-slim-action]>.screen-action{min-height:0;padding:0 6px}
