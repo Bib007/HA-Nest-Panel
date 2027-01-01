@@ -6,7 +6,8 @@ from datetime import datetime
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
 THEMES = ("warm", "night", "day", "forest", "dim", "ocean", "paper", "plum")
-APPEARANCE_LIMITS = {"width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100), "graph":(48,240)}
+CARD_STYLES = ("outline", "tinted", "minimal", "accent")
+APPEARANCE_LIMITS = {"rows":(2,3), "width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100), "graph":(48,240)}
 CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
@@ -85,6 +86,10 @@ def clean_panels(raw, entity_pattern):
             if size not in TILE_SIZES:
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
+            if isinstance(tile, dict) and "card_style" in tile:
+                if tile["card_style"] not in CARD_STYLES:
+                    raise ValueError("Invalid card style")
+                geometry["card_style"] = tile["card_style"]
             if isinstance(tile,dict) and "appearance" in tile:
                 appearance=tile["appearance"]
                 if not isinstance(appearance,dict) or not appearance.keys() <= APPEARANCE_LIMITS.keys():
@@ -97,7 +102,7 @@ def clean_panels(raw, entity_pattern):
                 if appearance:
                     geometry["appearance"]=appearance
             if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group", "openings"):
-                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert", "appearance"} or tile["section"] not in sections:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert", "appearance", "card_style"} or tile["section"] not in sections:
                     raise ValueError("Invalid light overview")
                 group_control = tile.get("group_control", False)
                 if type(group_control) is not bool:
@@ -122,7 +127,7 @@ def clean_panels(raw, entity_pattern):
                                **({"tab_alert":True} if tab_alert else {})})
                 continue
             if isinstance(tile,dict) and tile.get("kind") == "panel_action":
-                if not {"kind","action","label","section"} <= tile.keys() <= {"kind","action","label","section","size","appearance"} or tile["section"] not in sections:
+                if not {"kind","action","label","section"} <= tile.keys() <= {"kind","action","label","section","size","appearance","card_style"} or tile["section"] not in sections:
                     raise ValueError("Invalid panel action")
                 action=tile["action"]
                 if action not in ("lights_off","night") or action in actions:
@@ -131,7 +136,7 @@ def clean_panels(raw, entity_pattern):
                 result.append({"kind":"panel_action","action":action,"section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True),**geometry})
                 continue
-            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size", "appearance"}:
+            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size", "appearance", "card_style"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
@@ -270,7 +275,7 @@ def dimmable_group_members(tile, current):
 def display_payload(profile, current, label, history=None, *, controls=False, history_until=None, lang="da"):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
-        geometry = {key:tile[key] for key in ("size","appearance") if key in tile}
+        geometry = {key:tile[key] for key in ("size","appearance","card_style") if key in tile}
         if tile.get("kind") == "panel_action":
             action=tile["action"]
             tiles.append({"label":tile["label"] or (_local(lang,"Godnat","Goodnight") if action=="night" else _local(lang,"Sluk alt","Turn off all")),

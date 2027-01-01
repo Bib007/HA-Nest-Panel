@@ -197,9 +197,10 @@ function valid(payload) {
       typeof tile.value === "string" && tile.value.length <= 96 &&
       typeof tile.unit === "string" && tile.unit.length <= 24 &&
       (tile.size === undefined || ["wide","full"].includes(tile.size)) &&
+      (tile.card_style===undefined || ["outline","tinted","minimal","accent"].includes(tile.card_style)) &&
       (tile.appearance===undefined || (tile.appearance && !Array.isArray(tile.appearance) &&
        Object.entries(tile.appearance).every(([key,n])=>{
-         const bounds={width:[120,1024],height:[52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
+         const bounds={rows:[2,3],width:[120,1024],height:[52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
          return (key!=="graph"||Array.isArray(tile.graph))&&Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
        }))) &&
       (tile.lights === undefined || (tile.lights && Array.isArray(tile.lights.on) && tile.lights.on.length <= 48 &&
@@ -263,12 +264,12 @@ function setPreviewDragImage(transfer, card, label) {
   ghost.className="preview-drag-image";ghost.textContent=label||t("Kort","Card");
   ghost.setAttribute("aria-hidden","true");ghost.style.width=width+"px";
   ghost.style.backgroundColor=colors.backgroundColor;ghost.style.color=colors.color;
-  document.body.append(ghost);
+  (card.closest("dialog")||document.body).append(ghost);
   try{transfer.setDragImage(ghost,Math.round(width/2),Math.round(ghost.offsetHeight/2));}
   finally{requestAnimationFrame(()=>ghost.remove());}
 }
 
-export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,performPanel,move}) {
+export function createPanelRenderer({frame,title,tabs,cards,status,perform,performLevel,performPanel,move,edit}) {
   let active, shown, dragged;
   const pending = new Map();
   let previewMinutes;
@@ -332,11 +333,13 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
           event.preventDefault();
           const from=dragged.index, bounds=card.getBoundingClientRect();
           resetDrag();
-          move(from,index,event.clientX>bounds.left+bounds.width/2);
+          move(from,index,event.clientX>bounds.left+bounds.width/2 || (card.dataset.size==="full" && event.clientY>bounds.top+bounds.height/2));
         };
       }
       if (tile.size) card.dataset.size = tile.size;
-      for(const [key,n] of Object.entries(tile.appearance||{}))card.style.setProperty("--tile-"+key,n+"px");
+      if (tile.card_style) card.dataset.cardStyle = tile.card_style;
+      if (tile.appearance?.rows) card.dataset.cardRows = String(tile.appearance.rows);
+      for(const [key,n] of Object.entries(tile.appearance||{}))if(key!=="rows")card.style.setProperty("--tile-"+key,n+"px");
       const names = {unavailable:t("Ikke tilgængelig","Unavailable"),unknown:t("Ukendt","Unknown"),on:t("Tændt","On"),off:t("Slukket","Off")};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
       const hasIcon = !!tile.icon || tile.control==="light_group";
@@ -467,6 +470,21 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
           card.append(expand);
         }
       }
+      if(edit?.enabled()){
+        const hint=document.createElement("span");
+        card.tabIndex=0;
+        card.dataset.editIndex=String(index);
+        card.setAttribute("role","button");
+        card.setAttribute("aria-label",t("Redigér ","Edit ")+tile.label);
+        for(const child of card.children)child.inert=true;
+        hint.className="visual-edit-chip";hint.textContent=t("✎ Redigér","✎ Edit");
+        hint.setAttribute("aria-hidden","true");card.append(hint);
+        card.onclick=()=>edit.open(index);
+        card.onkeydown=event=>{
+          if(event.key!=="Enter"&&event.key!==" ")return;
+          event.preventDefault();edit.open(index);
+        };
+      }
       return card;
     }));
     const controls = payload.tiles.filter(t=>t.control);
@@ -476,6 +494,8 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         t("Forhåndsvisning. Knapper virker først på en skærm med betjening slået til.","Preview only. Buttons work on a screen with controls enabled.")) : "";
     return true;
   }
+  render.refresh = () => { if(shown)render(shown); };
+  render.selectSection = section => { active=section; if(shown)render(shown); };
   render.clear = () => { shown = null; active = undefined; };
   return render;
 }

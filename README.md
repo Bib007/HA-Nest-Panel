@@ -1,6 +1,8 @@
 <p align="center"><img src="nest_panel/logo.png" width="360" alt="Nest Panel"></p>
 
-# Nest Panel for Home Assistant
+# Nest Panel Beta for Home Assistant
+
+> **Preview channel: 0.12.0-beta.1.** Install **Nest Panel Beta** using the beta repository link below. [Go to the stable channel](https://github.com/Bib007/HA-Nest-Panel).
 
 [Buy me a coffee](https://buymeacoffee.com/bib_007)
 

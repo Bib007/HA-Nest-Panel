@@ -26,7 +26,10 @@ const editorSection = p=>{
 function editSection(p,section){
   if(p&&sectionsOf(p).includes(section))editorSections.set(p.id,section);
 }
-const message = text=>{get("status").textContent=text;};
+const message = text=>{
+  get("status").textContent=text;
+  if(visualDialog.open)get("visual-status").textContent=text;
+};
 const nameFor = id=>catalog.find(row=>row.entity_id===id)?.name || id;
 const searchLabel = row=>row.name+" "+row.entity_id+(row.light_group?" lysgruppe home assistant light group":"");
 const optionLabel = row=>row.name+(row.light_group?t(" · HA-lysgruppe"," · HA light group"):"");
@@ -36,15 +39,66 @@ const preview = createPanelRenderer({frame:get("preview-frame"),title:get("previ
   cards:get("preview-cards"),status:get("preview-status"),move: (from,to,after)=>{
     if(!busy && previewProfile===current() && previewOrder[from]===previewProfile.tiles[from] && previewOrder[to]===previewProfile.tiles[to])
       moveCard(previewProfile,from,to,after);
-  }});
+  },edit:{enabled:()=>visualDialog.open,open:openVisualCard}});
+const visualDialog=get("visual-editor"), visualCardDialog=get("visual-card-editor");
+const previewHome=get("preview"), visualStage=get("visual-stage");
+let visualTile;
+get("visual-open").textContent=t("Redigér i fuld skærm","Edit fullscreen");
+get("visual-title").textContent=t("Visuel panelredigering","Visual panel editor");
+get("visual-help").textContent=t("Vælg et kort for at redigere det. Træk kortene for at ændre rækkefølgen. Ændringer gemmes først med Gem paneler.","Select a card to edit it. Drag cards to reorder them. Changes are saved only when you choose Save panels.");
+get("visual-save").textContent=t("Gem paneler","Save panels");
+get("visual-close").textContent=t("Tilbage til byggeren","Back to builder");
+get("visual-card-close").textContent=t("Færdig","Done");
+get("visual-open").onclick=()=>{
+  if(!current()||busy)return;
+  get("visual-status").textContent="";
+  visualDialog.showModal();
+  visualStage.append(previewViewport);
+  fitPreview();
+  preview.selectSection(editorSection(current()));
+};
+get("visual-close").onclick=()=>visualDialog.close();
+get("visual-save").onclick=()=>get("save").click();
+visualDialog.onclose=()=>{
+  get("visual-status").textContent="";
+  previewHome.append(previewViewport);
+  fitPreview();
+  preview.refresh();
+  get("visual-open").focus();
+};
+get("visual-card-close").onclick=()=>visualCardDialog.close();
+visualCardDialog.onclose=()=>{
+  const index=current()?.tiles.indexOf(visualTile);
+  visualTile=undefined;
+  get("visual-card-fields").replaceChildren();
+  if(index>=0)get("preview-cards").querySelector('[data-edit-index="'+index+'"]')?.focus();
+};
+function openVisualCard(index){
+  const p=current();
+  if(busy||!visualDialog.open||visualCardDialog.open||p!==previewProfile||p.tiles[index]!==previewOrder[index])return;
+  visualTile=p.tiles[index];
+  renderVisualCard();
+  visualCardDialog.showModal();
+}
+function renderVisualCard(){
+  const p=current(), index=p?.tiles.indexOf(visualTile)??-1;
+  if(index<0){if(visualCardDialog.open)visualCardDialog.close();return;}
+  get("visual-card-title").textContent=t("Redigér kort: ","Edit card: ")+cardEditorName(visualTile);
+  const fields=renderTileEditor(visualTile,index,p);
+  fields.querySelector(".appearance-editor").open=true;
+  fields.querySelector(".drag-handle")?.remove();
+  get("visual-card-fields").replaceChildren(fields);
+}
 const previewViewport=get("preview-viewport");
 function fitPreview(){
-  const scale=Math.min(1,previewViewport.clientWidth/1024);
+  const maxHeight=visualDialog.open?Math.max(240,visualStage.clientHeight):600;
+  const scale=Math.min(1,previewViewport.clientWidth/1024,maxHeight/600);
   if(!scale)return;
   previewViewport.style.setProperty("--preview-scale",scale);
   previewViewport.style.height=600*scale+"px";
 }
-new ResizeObserver(fitPreview).observe(previewViewport);
+const previewResize=new ResizeObserver(fitPreview);
+previewResize.observe(previewViewport);previewResize.observe(visualStage);
 fitPreview();
 const clock = ()=>{
   const now=new Date(), config=current()?.clock;
@@ -155,7 +209,7 @@ function catalogView() {
 }
 function changed(rebuild=false) {
   dirty = true;
-  if (rebuild) render(); else {get("save").disabled = busy || !token; renderPreview();}
+  if (rebuild) render(); else {get("visual-save").disabled=get("save").disabled = busy || !token; renderPreview();}
 }
 let moving;
 function selectSize(tile,name) {
@@ -164,11 +218,32 @@ function selectSize(tile,name) {
   size.replaceChildren(...[["normal","Normal"],["wide",t("Bred (2 felter)","Wide (2 columns)")],["full",t("Hel række","Full row")]].map(([value,label])=>new Option(label,value)));
   size.value=tile.size||"normal";size.disabled=busy;
   size.onchange=()=>{if(size.value==="normal")delete tile.size;else tile.size=size.value;changed();};
-  field.append(t("Størrelse","Size"),size);return field;
+  field.append(t("Kortbredde i gitteret","Card width in grid"),size);return field;
 }
 function appearanceEditor(tile,label) {
   const box=document.createElement("details"), summary=document.createElement("summary");
   box.className="appearance-editor";summary.textContent=t("Størrelse og tekst","Size and text");box.append(summary);
+  const style=document.createElement("select"), styleField=document.createElement("label");
+  const styleText=t("Kortstil","Card style");
+  style.setAttribute("aria-label",styleText+" · "+label);
+  style.replaceChildren(...[["",t("Temaets standard","Theme default")],["outline",t("Ramme","Outline")],
+    ["tinted",t("Farvet flade","Tinted")],["minimal",t("Uden ramme","Minimal")],["accent",t("Accentstribe","Accent stripe")]]
+    .map(([value,text])=>new Option(text,value)));
+  style.value=tile.card_style||"";style.disabled=busy;
+  style.onchange=()=>{if(style.value)tile.card_style=style.value;else delete tile.card_style;changed();};
+  styleField.append(styleText,style);box.append(styleField);
+  const height=document.createElement("select"), heightField=document.createElement("label");
+  const heightText=t("Korthøjde i rækker","Card height in rows");
+  height.setAttribute("aria-label",heightText+" · "+label);
+  height.replaceChildren(new Option(t("Standard (1 række)","Default (1 row)"),""),new Option(t("2 rækker","2 rows"),"2"),new Option(t("3 rækker","3 rows"),"3"));
+  height.value=tile.appearance?.rows??"";height.disabled=busy;
+  height.onchange=()=>{
+    const appearance={...tile.appearance};
+    if(height.value)appearance.rows=Number(height.value);else delete appearance.rows;
+    if(Object.keys(appearance).length)tile.appearance=appearance;else delete tile.appearance;
+    changed();
+  };
+  heightField.append(heightText,height);box.append(heightField);
   const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),52,600],
                 ["text",t("Tekststørrelse","Text size"),12,40],["button",t("Knapstørrelse","Button size"),44,100]];
   if(tile.kind==="graph")fields.push(["graph",t("Grafhøjde","Chart height"),48,240]);
@@ -497,7 +572,9 @@ function render() {
   get("add-lights").disabled = get("add-light-group").disabled = get("add-openings").disabled = !p || p.tiles.length>=24 || busy;
   get("add-lights-off-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="lights_off");
   get("add-night-card").disabled=!p||busy||p.tiles.length>=24||p.tiles.some(t=>t.action==="night");
-  get("save").disabled = !token || busy || !dirty;
+  get("visual-open").disabled=!p||busy;
+  get("visual-save").disabled=get("save").disabled = !token || busy || !dirty;
+  if(visualCardDialog.open)renderVisualCard();
   get("open").hidden = !saved.has(active);
   get("open").href = "display.html?panel="+encodeURIComponent(active||"");
   renderEditor(p);
