@@ -1,3 +1,87 @@
+# 0.12.0
+
+## English
+
+- Build panels in a full-screen editor. Add and filter cards from the live preview, click to edit, and drag to rearrange. Use quarter-row heights for compact controls.
+- Choose **Show on screen** after saving. Open a local browser link or automatically find a Nest Hub to cast to. Advanced Cast options are out of the way.
+- Customize clock placement, date formats and header details. Edit the Goodnight card directly on the panel, and see numbered steps for fans with fixed speeds.
+- English remains the default for new installations. Danish is available, and existing saved panels and language preferences are retained.
+
+## Dansk
+
+- Byg i fuld skærm. Tilføj og filtrér kort fra forhåndsvisningen, klik for at redigere, og træk for at flytte dem. Brug kvartrækker til kompakte knapper.
+- Vælg **Vis på skærm** efter gemning. Åbn et lokalt skærmlink, eller find automatisk en Nest Hub at caste til. De avancerede Cast-valg ligger for sig.
+- Tilpas urets placering, datoformat og toplinje. Redigér Godnat-kortet direkte på panelet, og se trin som tal på ventilatorer med faste niveauer.
+- Engelsk er stadig standard ved ny installation. Dansk kan vælges, og eksisterende paneler og sprogvalg bevares.
+
+# 0.12.0-beta.5
+
+## English
+
+- After saving a panel, choose Show on screen to open a local browser link or cast to a Nest Hub. Screen discovery starts when you choose Cast.
+- Add cards directly from the preview toolbar and filter for lights, switches, sensors or charts. The Cast options for sound, reconnection and restart stay under Advanced in the guided flow.
+
+## Dansk
+
+- Vælg Vis på skærm efter gemning for at åbne et lokalt skærmlink eller caste til Nest Hub. Skærmene søges automatisk, når du vælger Cast.
+- Tilføj kort direkte fra forhåndsvisningen og filtrér på lys, kontakter, sensorer eller grafer. Lyd, genforbindelse og genstart ligger under Avanceret i det nye Cast-flow.
+
+# 0.12.0-beta.4
+
+## English
+
+- Choose ¼, ½ or ¾ row from the same card-height picker as the larger sizes. Four quarter-height buttons can stack inside one regular row slot.
+- Use quarter-row positions when dragging or placing cards in a fixed-column grid. The builder and display use the same layout.
+
+## Dansk
+
+- Vælg 0,25, 0,5 eller 0,75 række i den almindelige højdevælger. Op til fire kvarthøje knapper kan stables i ét almindeligt felt.
+- Placér kort i kvarte rækker med træk og slip eller via kortindstillingerne, når panelet har faste kolonner. Byggeren og visningen bruger samme gitter.
+
+# 0.12.0-beta.3
+
+## English
+
+- Click Goodnight in the builder to edit its card, message and action without leaving the canvas.
+- Choose a compact 34 px card height or set a custom action-card height down to 30 px.
+- Preview a Goodnight message before saving. Messages support five lines, and the live panel shows a dedicated night-style message after confirmation.
+- Fans with fixed speeds show numbered steps in the card and speed picker; continuously variable fans and lights still use percent.
+
+## Dansk
+
+- Tryk på Godnat i byggeren for at redigere kort, besked og handling direkte på panelet.
+- Vælg et kompakt kort på 34 px, eller justér højden ned til 30 px.
+- Se Godnat-beskeden før du gemmer. Beskeder kan have op til fem linjer og vises i en særskilt mørk besked efter bekræftelse.
+- Ventilatorer med faste hastigheder viser nummererede trin på kort og i vælgeren; trinløse ventilatorer og lys bruger stadig procent.
+
+# 0.12.0-beta.2
+
+## English
+
+- Build and edit panels in one full-screen workspace. Add cards from the toolbar, edit them directly on the canvas, and open the tools for design, tabs and actions without leaving the builder.
+- With a fixed column count, drop cards onto empty grid cells or set their row and column in card settings. Choose more widths and heights, or return a card to automatic placement.
+- Move the clock to the left, centre or right, or hide it on the normal screen. Add a local date, weekday or short note to the top bar. Existing panels keep their default layout.
+
+## Dansk
+
+- Byg og redigér i én fuldskærmsbygger. Tilføj kort fra værktøjslinjen, redigér direkte på panelet, og åbn design, faner og handlinger uden at forlade byggeren.
+- Med et fast antal kolonner kan du slippe kort på ledige felter eller vælge række og kolonne i kortindstillingerne. Vælg flere bredder og højder, eller slå automatisk placering til igen.
+- Flyt uret til venstre, midten eller højre, eller skjul det på den normale skærm. Tilføj lokal dato, ugedag eller en kort tekst i toplinjen. Eksisterende paneler bevarer deres standardlayout.
+
+# 0.12.0-beta.1
+
+## English
+
+- Edit a panel in a full-screen visual workspace. Open settings from the card itself and drag cards into order within a tab.
+- Set card width and height independently. Larger graph cards give the chart more room instead of only enlarging the frame.
+- Choose a style for each card. Existing panels keep their appearance unless you change it.
+
+## Dansk
+
+- Redigér panelet i fuld skærm. Åbn indstillinger direkte på kortet, og flyt kortene med træk og slip på fanen.
+- Justér kortets bredde og højde hver for sig. Et større grafkort giver selve grafen mere plads, ikke bare en større ramme.
+- Vælg stil for hvert kort. Eksisterende paneler beholder deres udseende, medmindre du ændrer det.
+
 # 0.11.0
 
 - English is the default in the app, panel display and setup guides. Switch to Danish in the app header. Saved panel names, tab names and Home Assistant entity names are not translated.

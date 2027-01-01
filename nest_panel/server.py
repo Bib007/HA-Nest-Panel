@@ -262,7 +262,12 @@ def clean_night(plan):
         if not isinstance(plan["automation"],str) or not AUTOMATION.fullmatch(plan["automation"]):
             raise ValueError("Invalid Godnat automation")
         clean.update(automation=plan["automation"],name=clean_text(plan["name"],120))
-    note = clean_text(plan.get("note",""),180,empty=True)
+    note = plan.get("note","")
+    if not isinstance(note, str):
+        raise ValueError("Invalid Godnat message")
+    note = note.replace("\r\n", "\n").strip()
+    if len(note)>240 or note.count("\n")>4 or any((ord(char)<32 and char!="\n") or ord(char)==127 for char in note):
+        raise ValueError("Invalid Godnat message")
     theme = plan.get("theme","")
     sensors = night_ids(plan.get("sensors",[]),"binary_sensor.")
     if theme and theme not in THEMES:
@@ -547,7 +552,7 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
                   "/display.html", "/display.js", "/render-panel.js", "/panel.css", "/settings.html", "/settings.js", "/legacy.html",
-                  "/i18n.js", "/cast-link.js"}
+                  "/i18n.js", "/cast-link.js", "/panel-header.js", "/goodnight-message.js"}
         if path in static:
             target = "builder.html" if path in ("/", "/index.html") else path.lstrip("/")
             kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")

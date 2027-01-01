@@ -108,7 +108,7 @@ class ScreenSessions:
 
 class ScreenHandler(BaseHTTPRequestHandler):
     assets = {"/display.html": "text/html", "/display.js": "text/javascript", "/render-panel.js": "text/javascript",
-              "/panel.css": "text/css", "/i18n.js":"text/javascript"}
+              "/panel.css": "text/css", "/i18n.js":"text/javascript", "/panel-header.js":"text/javascript", "/goodnight-message.js":"text/javascript"}
 
     def log_message(self, _format, *_args):
         return

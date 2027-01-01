@@ -23,6 +23,13 @@ wall_file = Path(str(state_file) + ".wall")
 group_file = Path(str(state_file) + ".group")
 switch_file = Path(str(state_file) + ".switch")
 button_file = Path(str(state_file) + ".button")
+fan_file = Path(str(state_file) + ".fan")
+def fixture_fan(entity):
+    stepped=entity == "fan.stepped"
+    value=int(fan_file.read_text()) if stepped and fan_file.exists() else (33 if stepped else 47)
+    return {"entity_id":entity, "state":"on" if value else "off", "attributes":{
+        "friendly_name":"Stepped fixture fan" if stepped else "Continuous fixture fan",
+        "supported_features":1,"percentage":value,"percentage_step":100/3 if stepped else 1}}
 def ha(path, data=None):
     if path.startswith("history/period/"):
         now = datetime.now(timezone.utc)
@@ -59,6 +66,12 @@ def ha(path, data=None):
         import json
         night_file.write_text(json.dumps(data))
         return []
+    if path in ("states/fan.stepped","states/fan.continuous"):
+        return fixture_fan(path.split("/")[1])
+    if path == "services/fan/set_percentage":
+        assert data["entity_id"] == "fan.stepped"
+        fan_file.write_text(str(data["percentage"]))
+        return []
     if path == "states/input_button.test":
         return {"entity_id":"input_button.test","state":"unknown","attributes":{"friendly_name":"Testknap"}}
     if path == "states/light.test":
@@ -89,7 +102,7 @@ def ha(path, data=None):
         button_file.write_text("pressed")
         return []
     value = state_file.read_text() if state_file.exists() else "21.2"
-    return [ha("states/media_player.test_stale"),{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
+    return [fixture_fan("fan.stepped"),fixture_fan("fan.continuous"),ha("states/media_player.test_stale"),{"entity_id":"media_player.test_hub","state":"idle","attributes":{"friendly_name":"Fiktiv Nest Hub"}},
             {"entity_id":"media_player.test_spare","state":"idle","attributes":{"friendly_name":"Anden skærm"}},
             {"entity_id":"media_player.test_busy","state":"playing","attributes":{"friendly_name":"Optaget skærm"}},
             {"entity_id":"automation.test_night","state":"on","attributes":{"friendly_name":"Fiktiv godnat"}},
