@@ -1,3 +1,15 @@
+# Unreleased
+
+## English
+
+- After saving a panel, choose Show on screen to open a local browser link or cast to a Nest Hub. Screen discovery starts when you choose Cast.
+- Add cards directly from the preview toolbar and filter for lights, switches, sensors or charts. The Cast options for sound, reconnection and restart stay under Advanced in the guided flow.
+
+## Dansk
+
+- Vælg Vis på skærm efter gemning for at åbne et lokalt skærmlink eller caste til Nest Hub. Skærmene søges automatisk, når du vælger Cast.
+- Tilføj kort direkte fra forhåndsvisningen og filtrér på lys, kontakter, sensorer eller grafer. Lyd, genforbindelse og genstart ligger under Avanceret i det nye Cast-flow.
+
 # 0.12.0-beta.4
 
 ## English

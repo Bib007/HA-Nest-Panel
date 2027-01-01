@@ -1,19 +1,21 @@
 <!doctype html>
 <html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nest Panel · Indstillinger</title><link rel="stylesheet" href="panel.css">
-<main class="settings"><nav class="app-nav"><a href="builder.html">Panelbygger</a><a href="settings.html" aria-current="page">Indstillinger</a></nav>
-<p class="app-brand">Nest Panel</p><h1>Indstillinger</h1><p>Her styrer du skærm og casting. Felterne i panelet vælger du i panelbyggeren.</p>
-<details class="box settings-stage" id="cast-setup" open><summary>1. Lokal forbindelse</summary>
+<main class="settings"><nav class="app-nav" id="settings-nav"><a href="builder.html">Panelbygger</a><a href="settings.html" aria-current="page">Indstillinger</a></nav>
+<p class="app-brand" id="settings-brand">Nest Panel</p><h1 id="settings-title">Indstillinger</h1><p id="settings-intro">Her styrer du skærm og casting. Felterne i panelet vælger du i panelbyggeren.</p>
+<section class="box" id="show-screen-choices" aria-label="Sådan vil du vise panelet" hidden>
+<p>Panelet er gemt. Vælg, hvor det skal vises.</p><div class="bar"><button id="show-in-browser" type="button" aria-pressed="false">Åbn i browser</button><button id="show-on-cast" type="button" aria-pressed="false">Cast til Nest Hub</button></div></section>
+<details class="box settings-stage" id="cast-setup" open><summary id="connection-title">1. Lokal forbindelse</summary>
 <p id="lan-help">Angiv Home Assistants IP og den værtsport, du har sat til 8100/tcp i appens netværksindstillinger. Brug et betroet lokalnet; visningen bruger HTTP.</p>
 <form id="lan-form" hidden><label for="lan-address">Home Assistants lokale IP og skærmport
 <input id="lan-address" required inputmode="url" placeholder="192.168.1.10:8100"></label>
 <label class="inline"><input type="checkbox" id="direct-mode"> Åbn siden direkte på skærmen (prøv dette, hvis Hubben ikke reagerer på tryk, eller kun DashCast-logoet vises)</label>
 <div class="bar"><button id="save-cast" type="submit">Gem Cast-indstillinger</button><a id="probe" target="_blank" rel="noopener noreferrer" hidden>Test skærmport i ny fane</a></div></form>
 <p id="settings-status" role="status"></p></details>
-<details class="box settings-stage" id="screen-actions" open hidden><summary>2. Vælg panel og skærm</summary>
-<label for="cast-panel">Panel</label><select id="cast-panel"></select>
+<details class="box settings-stage" id="screen-actions" open hidden><summary id="destination-title">2. Vælg panel og skærm</summary>
+<div id="cast-panel-choice"><label for="cast-panel">Panel</label><select id="cast-panel"></select></div>
 <details id="cast-controls" class="cast-method" open hidden>
-<summary>2.1 Cast til Nest Hub</summary><section aria-label="Cast til Nest Hub"><button id="refresh-screens" type="button">Find skærme</button>
+<summary id="cast-method-title">2.1 Cast til Nest Hub</summary><section aria-label="Cast til Nest Hub"><button id="refresh-screens" type="button">Find skærme</button>
 <label for="cast-device">Cast-skærm
 <select id="cast-device" disabled><option value="">Find skærme først</option></select></label>
 <label class="inline"><input type="checkbox" id="allow-controls" disabled> Tillad betjening fra denne skærm</label>
@@ -21,7 +23,7 @@
 <p id="control-note">Vælg en skærm først. Valget huskes i denne browser for dette panel og denne skærm.</p>
 <div class="bar"><button id="send-cast" class="primary" type="button" disabled>Cast panel</button></div>
 <p id="cast-help" role="status"></p>
-<label class="inline"><input type="checkbox" id="quiet-sound"> Dæmp lyden, mens panelet åbner</label>
+<details id="cast-advanced"><summary>Avanceret</summary><label class="inline"><input type="checkbox" id="quiet-sound"> Dæmp lyden, mens panelet åbner</label>
 <small>Gælder den valgte skærm, også ved automatisk genforbindelse. Virker kun, hvis skærmen svarer med sin lydstyrke. Nest Panel slår ikke lydløs fra.</small>
 <p id="quiet-sound-status" role="status"></p>
 <details><summary>Automatisk genforbindelse</summary>
@@ -36,11 +38,11 @@
 <details><summary>Genstart fra Home Assistant</summary>
 <p>Opret en knaphjælper i Home Assistant, vælg den her, og start Cast. Knappen kan hente panelet tilbage med et tryk. Den gælder kun for denne session og lukker ikke andre apps.</p>
 <div class="bar"><button id="find-restart-buttons" type="button">Find knaphjælpere</button><label for="restart-button">Knap til at genstarte Cast <select id="restart-button" disabled><option value="">Ingen knap</option></select></label></div>
-<p id="restart-status" role="status"></p></details></section></details>
-<details class="cast-method" open><summary>2.2 Åbn via skærmlink</summary><section aria-label="Skærmlink i browseren"><p>Brug dette på en lokal browser eller en anden skærm.</p><label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
+<p id="restart-status" role="status"></p></details></details></section></details>
+<details class="cast-method" id="browser-controls" open><summary id="browser-method-title">2.2 Åbn via skærmlink</summary><section aria-label="Skærmlink i browseren"><p>Brug dette på en lokal browser eller en anden skærm.</p><label class="inline"><input type="checkbox" id="allow-link-controls"> Tillad betjening via skærmlink</label>
 <div class="bar"><button id="make-link" type="button" disabled>Opret skærmlink</button><button type="button" id="stop-link" disabled>Luk skærmlink</button></div>
 <div id="lan-output" hidden><label>Skærmlink til DashCast<input id="lan-link" readonly></label><a id="open-link" target="_blank" rel="noopener noreferrer">Åbn panelet i ny fane</a></div>
 </section></details>
 <p id="lan-status" role="status"></p></details>
-<details><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
+<details id="legacy-setup"><summary>Ældre opsætning</summary><p><a href="setup.html">Redigér den oprindelige visning</a></p></details></main>
 <script type="module" src="settings.js"></script></html>

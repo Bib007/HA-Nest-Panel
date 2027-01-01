@@ -10,7 +10,7 @@
 <button type="button" id="show-design" data-inspector="edit-panel" aria-controls="builder-tools" aria-pressed="false" disabled>Design</button>
 <button type="button" id="show-cards" data-inspector="edit-cards" aria-controls="builder-tools" aria-pressed="false" disabled>Kortoversigt</button>
 <button type="button" id="show-actions" data-inspector="panel-actions" aria-controls="builder-tools" aria-pressed="false" disabled>Handlinger</button>
-</div><div class="bar editor-save"><button class="primary" id="save" disabled>Gem paneler</button><a id="open" hidden>Åbn visning</a></div></div>
+</div><div class="bar editor-save"><button class="primary" id="save" disabled>Gem paneler</button><a id="show-screen" hidden>Vis på skærm</a><a id="open" hidden>Åbn visning</a></div></div>
 <p id="status" role="status">Indlæser…</p>
 </header>
 <div class="builder-body" id="builder-body">
@@ -52,6 +52,7 @@
 </section>
 <section tabindex="-1" class="editor-section field-picker" id="add-cards"><h2>Tilføj kort</h2>
 <p>Vælg først fanen. Søg efter en enhed, eller vælg en oversigt eller handling.</p><label for="catalog-section">Tilføj kort på <select id="catalog-section"></select></label>
+<label for="catalog-kind">Korttype</label><select id="catalog-kind"><option value="all">Alle enheder</option><option value="light">Lys</option><option value="switch">Kontakter</option><option value="sensor">Sensorer</option><option value="graph">Grafer</option></select>
 <label for="find">Søg efter navn eller entitet <input type="search" id="find" placeholder="F.eks. temperatur, køkken eller lys"></label>
 <label class="inline"><input type="checkbox" id="ha-groups-only"> Vis kun lysgrupper fra Home Assistant</label>
 <p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul><h3>Færdige kort</h3><div class="bar builder-quick-cards"><button id="add-lights" type="button" disabled>Tilføj lysoversigt</button> <button id="add-light-group" type="button" disabled>Tilføj lysgruppe</button> <button id="add-openings" type="button" disabled>Tilføj vindues- og døroversigt</button>
@@ -82,7 +83,7 @@
 </section></aside>
 <section class="preview builder-canvas visual-stage" id="visual-stage" aria-label="Forhåndsvisning">
 <div class="builder-canvas-inner">
-<div class="preview-bar"><strong>Forhåndsvisning</strong><small>Vælg et kort for at redigere det. Træk kortene for at flytte dem.</small></div>
+<div class="preview-bar"><strong>Forhåndsvisning</strong><small>Vælg et kort for at redigere det. Træk kortene for at flytte dem.</small><button type="button" class="canvas-add" data-inspector="add-cards" aria-controls="builder-tools" aria-pressed="false" disabled>+ Tilføj kort på panelet</button></div>
 <div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div>
 </div></section></div>
 <dialog id="visual-card-editor" class="visual-card-editor" aria-labelledby="visual-card-title">
