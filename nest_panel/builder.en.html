@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest Panel · Panel Builder</title><link rel="stylesheet" href="panel.css">
+<main class="panel-builder"><nav class="app-nav"><a href="builder.html" aria-current="page">Panel Builder</a><a href="settings.html">Settings</a></nav><p class="app-brand">Nest Panel</p><h1>Build your panel</h1><p>Create one panel per screen or room. New panels are empty until you add cards.</p>
+<nav class="section-shortcuts" aria-label="Panel Builder shortcuts">
+<a href="#edit-panel">Panel</a><a href="#add-cards">Add cards</a><a href="#edit-cards">Edit cards</a><a href="#panel-actions">Actions</a>
+</nav><div class="split"><section class="box" aria-label="Edit panel">
+<section class="editor-section" id="edit-panel" aria-label="Panel and design"><h2>Panel and design</h2>
+<div class="bar"><label for="profiles">Saved panel <select id="profiles"></select></label><button id="new" disabled>New panel</button><button id="copy" type="button" disabled>Duplicate panel</button><button id="remove" disabled>Remove panel from draft</button></div>
+<label for="name">Panel name <input id="name" maxlength="40" placeholder="e.g. Kitchen"></label>
+<label for="theme">Theme <select id="theme"><option value="warm">Warm dark</option><option value="night">Night</option><option value="day">Daylight</option><option value="forest">Forest</option><option value="dim">Dim</option><option value="ocean">Ocean</option><option value="paper">Paper</option><option value="plum">Plum</option></select></label>
+<fieldset class="layout-options"><legend>Screen layout</legend>
+<label for="columns">Card columns</label><select id="columns"><option value="0">Automatic</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+<label for="rows">Card rows</label><select id="rows"><option value="0">Automatic</option><option value="1">1 row</option><option value="2">2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option><option value="5">5 rows</option><option value="6">6 rows</option></select>
+<small class="row-layout-hint">Fit cards to the height of the screen. Scroll to see additional cards.</small>
+<label class="inline"><input id="compact-controls" type="checkbox"> Smaller buttons and denser cards</label>
+<div id="compact-height-field" hidden><label for="compact-height">Button height in compact layout</label>
+<input id="compact-height" type="range" min="22" max="44" step="1" value="28"><output id="compact-height-value" for="compact-height">28 px</output>
+<small>Applies to all buttons on this panel in compact layout.</small></div>
+<label for="gap">Space between cards</label><select id="gap"><option value="compact">Compact</option><option value="normal">Normal</option><option value="spacious">Spacious</option></select>
+</fieldset>
+<fieldset id="theme-schedule"><legend>Themes by time of day</legend>
+<p>Without a schedule, the theme above is used. A scheduled theme stays active until the next one starts, even across midnight. Times are local to the screen.</p>
+<div id="schedule-rows"></div><button id="add-schedule" type="button" disabled>Add time</button>
+<label for="theme-preview-time">Try a theme at a specific time (preview only)</label><input id="theme-preview-time" type="time">
+</fieldset>
+<details><summary>Clock and night display</summary>
+<label for="clock-style">Clock on the normal screen</label><select id="clock-style"><option value="digital">Digital clock</option><option value="seconds">Digital clock with seconds</option><option value="analog">Analogue clock</option></select>
+<div id="clock-size-field" hidden><label for="clock-size">Analogue clock size</label><select id="clock-size"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></div>
+<div class="night-clock-choice"><label for="clock-night-style">Clock on the night screen</label><select id="clock-night-style"><option value="">Same as the normal screen</option><option value="digital">Digital clock</option><option value="seconds">Digital clock with seconds</option><option value="analog">Analogue clock</option></select>
+<p>You can select a clock before turning on the night display.</p><div class="night-clock-sample" aria-hidden="true">Example <span id="night-clock-sample" class="clock"></span></div></div>
+<label class="inline"><input type="checkbox" id="clock-night"> Show only the clock at night</label>
+<div id="clock-night-settings" hidden>
+<label for="clock-night-start">From <input type="time" id="clock-night-start" value="22:00"></label>
+<label for="clock-night-end">To <input type="time" id="clock-night-end" value="07:00"></label>
+<label for="clock-night-timeout">Seconds before returning to the clock <input id="clock-night-timeout" type="number" value="15" min="5" max="120" step="1"></label>
+</div></details>
+<details><summary>Tabs and order</summary>
+<p>Name, add and reorder tabs. Move cards off a tab before removing it.</p>
+<div id="section-rows"></div><button id="add-section" type="button" disabled>Add tab</button></details>
+</section>
+<section class="editor-section field-picker" id="add-cards"><h2>Add cards</h2>
+<p>Choose a tab first. Search for a device, or choose an overview or action.</p><button id="add-lights" type="button" disabled>Add light overview</button> <button id="add-light-group" type="button" disabled>Add light group</button> <button id="add-openings" type="button" disabled>Add window and door overview</button>
+<button id="add-lights-off-card" type="button" disabled>Place Lights Off</button>
+<button id="add-night-card" type="button" disabled>Place Goodnight</button>
+<label for="catalog-section">Add cards to <select id="catalog-section"></select></label>
+<label for="find">Search by name or entity <input type="search" id="find" placeholder="e.g. temperature, kitchen or light"></label>
+<label class="inline"><input type="checkbox" id="ha-groups-only"> Show only Home Assistant light groups</label>
+<p id="search-summary" role="status"></p><ul id="entities" class="entity-results"></ul></section>
+<section class="editor-section" id="edit-cards"><h2>Edit cards</h2><p>Choose a tab to show only its card settings. Reorder cards with the arrows or in the preview.</p><nav id="editor-tabs" class="editor-tabs" aria-label="Choose a tab to edit its cards"></nav><div id="items"></div></section>
+<div class="bar editor-save"><button class="primary" id="save" disabled>Save panels</button><a id="open" hidden>Open display</a></div>
+<p id="status" role="status">Loading…</p>
+<section class="editor-section" id="panel-actions"><h2>Actions and transfer</h2><p>Goodnight and Lights Off are saved separately.</p>
+<details><summary>Goodnight on this panel</summary>
+<p>Choose a Goodnight action and, optionally, a message, a theme and which windows and doors to check.</p>
+<label for="night-mode">When you tap Goodnight</label><select id="night-mode"><option value="off">No Goodnight button</option><option value="notice">Only show the Goodnight message</option><option value="lights">Turn off the lights selected under Lights Off</option><option value="custom">Turn off a separate selection of lights</option><option value="automation">Run an existing automation</option></select>
+<div id="night-picker" hidden><label for="night-automation">Goodnight automation</label><select id="night-automation"></select><button id="find-automations" type="button">Find automations</button></div>
+<div id="night-custom" hidden><label for="night-light-find">Search for Goodnight lights</label><input id="night-light-find" type="search"><div id="night-light-options" class="lights-options"></div></div>
+<div id="night-extras" hidden>
+<label for="night-note">Goodnight message</label><input id="night-note" maxlength="180" placeholder="e.g. Sleep well!">
+<label for="night-theme">Theme after Goodnight</label><select id="night-theme"></select>
+<label for="night-sensor-find">Search for windows and doors to check at bedtime</label><input id="night-sensor-find" type="search"><div id="night-sensor-options" class="lights-options"></div>
+</div>
+<button id="save-night" type="button">Save Goodnight</button><p id="night-status" role="status"></p></details>
+<details><summary>Export or import a panel</summary>
+<p>Transfer cards, layout and design between versions that support import. The exported setup includes entity names but no control keys or screen links. Importing creates a new draft panel.</p>
+<label for="panel-transfer">Panel setup as text</label>
+<textarea id="panel-transfer" rows="5" spellcheck="false" maxlength="131072"></textarea>
+<div class="bar"><button id="export-panel" type="button" disabled>Copy setup as text</button><button id="import-panel" type="button" disabled>Paste setup as a new panel</button></div>
+<p id="transfer-status" role="status"></p></details>
+<details><summary>Lights Off</summary><fieldset id="lights-off-settings" aria-label="Lights for Lights Off"><p>Choose which lights the button turns off on this panel. The button stays hidden until you select lights. The screen always asks for confirmation.</p><p id="off-help"></p>
+<label for="off-find">Search for lights to turn off</label><input id="off-find" type="search" placeholder="e.g. living room"><p id="off-count"></p><div id="off-picked" class="light-picks"></div><div id="off-options" class="lights-options"></div>
+<div class="bar"><button id="save-lights-off" type="button" disabled>Save Lights Off settings</button></div><p id="off-status" role="status"></p></fieldset></details>
+</section></section><section class="preview" id="preview" aria-label="Preview"><div class="preview-bar"><strong>Preview</strong><small>Nest screen: 1024 × 600</small><button type="button" id="visual-open" disabled></button></div><div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">New panel</h2></header><nav id="preview-tabs" aria-label="Preview tabs"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div></section></div>
+<dialog id="visual-editor" class="visual-editor" aria-labelledby="visual-title">
+<header class="visual-toolbar"><div><h2 id="visual-title"></h2><p id="visual-help"></p></div><div class="bar"><button type="button" id="visual-save" class="primary"></button><button type="button" id="visual-close"></button></div></header>
+<p id="visual-status" role="status"></p><div class="visual-stage" id="visual-stage"></div></dialog>
+<dialog id="visual-card-editor" class="visual-card-editor" aria-labelledby="visual-card-title">
+<header><h2 id="visual-card-title"></h2><button type="button" id="visual-card-close"></button></header><div id="visual-card-fields"></div></dialog>
+</main><script type="module" src="builder.js"></script></html>

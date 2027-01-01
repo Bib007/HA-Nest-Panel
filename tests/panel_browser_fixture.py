@@ -111,9 +111,11 @@ with TemporaryDirectory() as root:
     server.CAST_SETTINGS = Path(root) / "cast-settings.json"
     server.OFF_LIGHTS = Path(root) / "lights-off.json"
     server.NIGHT_SETTINGS = Path(root) / "godnat.json"
+    server.LANGUAGE_SETTINGS = Path(root) / "language.json"
     screen = server.ThreadingHTTPServer(("127.0.0.1", 17844), server.ScreenHandler)
     screen.sessions, screen.payload, screen.root = server.SCREENS, server.display_for, server.ROOT
     screen.enabled, screen.profile_lock = server.lan_enabled, server.PROFILE_LOCK
+    screen.language = server.app_language
     screen.perform_action, screen.read_toggle = server.perform_action, server.read_toggle
     screen.perform_level = server.perform_level
     screen.perform_lights_off, screen.perform_night = server.perform_lights_off, server.perform_night

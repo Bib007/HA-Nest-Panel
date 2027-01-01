@@ -63,6 +63,24 @@ class GraphHistoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             clean_panels([profile],pattern)
 
+    def test_card_rows_and_style_are_optional_bounded_and_projected(self):
+        pattern = re.compile(r"light\.[a-z_]+")
+        item = {"entity_id":"light.test","section":"Hjem","label":"Test","size":"wide",
+                "appearance":{"rows":3,"height":120},"card_style":"tinted"}
+        profile = {"id":"p","name":"Panel","theme":"warm","tiles":[item]}
+        parsed = clean_panels([profile],pattern)[0]
+        self.assertEqual(parsed,profile)
+        tile = display_payload(parsed,{},lambda _,e:e)["tiles"][0]
+        self.assertEqual((tile["size"],tile["appearance"]["rows"],tile["card_style"]),("wide",3,"tinted"))
+        for invalid in (1,4,True,"2"):
+            item["appearance"]["rows"] = invalid
+            with self.assertRaises(ValueError):
+                clean_panels([profile],pattern)
+        item["appearance"]["rows"]=2
+        item["card_style"]="unsupported"
+        with self.assertRaises(ValueError):
+            clean_panels([profile],pattern)
+
     def test_graph_is_optional_and_old_tiles_are_kept(self):
         pattern = re.compile(r"(sensor|light)\.[a-z_]+")
         item = {"entity_id":"sensor.test","section":"Klima","label":"Test"}

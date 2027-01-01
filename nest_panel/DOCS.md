@@ -1,59 +1,43 @@
-# Nest Panel Beta
+# Nest Panel
 
-Dette er testversionen fra `#preview`. Den almindelige version ligger på hovedgrenen.
+Open **Nest Panel** in the Home Assistant sidebar. If it does not appear there, enable the sidebar shortcut from the app's Info page. The stable app uses English by default. You can select Danish in the app settings. The separate `#preview` repository is for beta versions.
 
-Åbn **Nest Panel** i Home Assistants sidepanel. Aktivér genvejen fra appens Info-side, hvis den ikke allerede vises.
+Nest Panel does not edit your Home Assistant dashboards. Existing saved panels and entity names stay unchanged when you open the app.
 
-- **Panelbygger:** Opret et panel pr. skærm, søg efter felter, og tilføj dem fra søgeresultaterne. Vælg fane, visningsnavn og korttype, og se det samme layout i forhåndsvisningen og på skærmen. Mini-grafer bruger de seneste seks timers registrerede målinger fra numeriske sensorer. Tryk **Forstør graf** for at se klokkeslæt, værdier og enhed. Ved for lidt historik vises værdien stadig. Vælg op til fire kolonner, kortbredder og afstand i **Skærmlayout**. Flyt kort inden for fanerne ved at trække i håndtaget eller bruge pilene. Under **Design i løbet af døgnet** kan du vælge op til fire daglige skift efter skærmens lokale tid. Vælg **Tilføj lysoversigt** for at følge op til 48 lamper på ét kort. Kortet viser antal og navne på de tændte lys og markerer lys uden forbindelse separat.
-- **Indstillinger:** Gem skærmadresse, test forbindelsen og vælg den Cast-skærm, du vil sende til. Lokal LAN-visning er slået fra som standard. Se [vejledningen til DashCast](https://github.com/Bib007/HA-Nest-Panel/blob/beta/toggle-style/CAST.md).
-- **Ældre opsætning:** Den oprindelige visning ligger under Indstillinger → Ældre opsætning. Den gamle betjeningsnøgle er uændret og deles ikke med lokale skærme. Betjening skal vælges pr. felt og pr. skærm. Cast-valget huskes for det valgte panel og den valgte Cast-skærm i samme browser; for et almindeligt skærmlink skal betjening vælges særskilt.
+## Build a panel
 
-Eksisterende paneler og entiteter ændres ikke ved indlæsning. Nest Panel ændrer ingen Home Assistant-dashboards.
+- Create one panel per room or screen. Search for entities, add cards to a tab, and give them display names if you want. Edit one tab at a time in the builder. The same entity can appear on multiple tabs.
+- Set card rows and columns independently under **Screen layout**. A fixed number of rows fits the screen height; extra cards scroll inside the panel. Compact controls can be set to **22–44 px** without changing regular mode.
+- The builder previews the **1024 × 600** Nest layout at a scale that fits the browser. Move cards within a tab by dragging in the preview or using the arrows in the numbered card list. Expand a card to edit it, or collapse it to see the list.
+- Set card width, minimum height, text size, or button size. Blank fields use the defaults, and a card cannot exceed the screen width. Graph cards also have an adjustable graph height.
+- Choose a theme or up to four daily theme changes, based on the screen's local time.
+- Set different clock styles for the normal screen and the night screen. With night mode enabled, the screen shows only the clock during the chosen hours. Tap the screen to see the panel. The countdown shows when it will return to the clock.
+- Sensor graphs use the last six hours of recorded values. Open a graph for timestamps, values, and units. If there are too few samples, the card still shows the current value.
+- Use the light overview to track up to 48 lights and see which are on or unavailable. Window and door overviews report open and unavailable contacts separately. Open either overview for details, or enable an alert badge on its tab.
+- Use a light group to control selected lights and switches as one card. Adjust brightness for supported lights in the group without changing switches. Home Assistant light-group helpers are also searchable as individual light entities. General `group.*` entities containing mixed devices are not treated as lights.
 
-## Godnat
+## Screen settings, Cast, and controls
 
-Vælg lamper under **Panelbygger → Sluk alt**, og tryk **Gem valg for Sluk alt**. Fjern alle valgte lamper for at fjerne knappen. Start Cast igen efter en ændring.
+Local screen access is off by default. In **Settings**, configure the local screen address, test the connection, and choose a screen. See the [DashCast setup guide](https://github.com/Bib007/HA-Nest-Panel/blob/main/CAST.md). The [earlier beta guide](https://github.com/Bib007/HA-Nest-Panel/blob/beta/toggle-style/CAST.md) is retained for reference.
 
-Vælg i Indstillinger, om **Godnat** slukker lamperne fra Sluk alt eller bruger én eksisterende Home Assistant-automation. Skærmen beder om bekræftelse. Aktive automationer kører kun, hvis deres betingelser er opfyldt.
+Controls require a link explicitly permitted to control the panel. Supported lights and fans may also show a level slider. The current browser remembers Cast control permission for each panel and screen. For ordinary browser links, choose that permission separately when creating each link.
 
-Under **Indstillinger → Automatisk genforbindelse** kan du vælge en stilleperiode og slå genforbindelse til for næste Cast. Den kræver en bekræftet panelvisning og forsøger kun igen, når Home Assistant melder skærmen ledig. Den ændrer ikke lydstyrken. Efter en genstart af appen skal du caste manuelt igen.
+If a known old DashCast receiver is still open, you can choose to close it before casting the panel. The app does not close another active app. Optional automatic reconnection requires a confirmed display and respects quiet hours. A separate choice allows recovery of a recognized stalled DashCast receiver. Check the reconnect status under **Settings**. After restarting the app, start Cast again.
 
-**Dæmp lyden, mens panelet åbner** er frivilligt for den valgte Cast-session. Når en ledig skærm, også i Cast-hviletilstand, rapporterer sin lydstyrke og ikke er på lydløs, sænker appen den kort til 5 %. Efter Cast forsøger den at gendanne den tidligere lydstyrke, hvis den ikke er ændret undervejs. Tjek skærmens lydstyrke, hvis appen viser, at den ikke kunne bekræftes.
+Optionally reduce the screen's volume while the panel opens. On an available screen that reports its volume and is not muted, Nest Panel briefly lowers it to 5%, then restores the previous volume if it has not changed in the meantime. Check the device's volume if restoration cannot be confirmed.
 
-**Lysgruppe:** Vælg **Tilføj lysgruppe** i panelbyggeren, giv gruppen et navn, og vælg lamper og kontakter. På skærmen viser ét kort samlet status. Tryk på pæren for at tænde gruppen, eller slukke den, når alle lamper er tændt. Det kræver et skærmlink med betjening.
+### Restart Cast from Home Assistant
 
-Hvis en gammel DashCast-visning stadig er åben, så vælg skærmen i **Indstillinger** og markér **Luk den eksisterende DashCast-visning, og start dette panel**. Nest Panel gør det kun, når Home Assistant kan genkende DashCast. Andre aktive apps skal lukkes på skærmen.
+Create a **Button** helper under **Settings → Devices & services → Helpers** in Home Assistant. In Nest Panel, select the panel and screen, then select that helper under the option to restart from Home Assistant. Start Cast. Once the screen has confirmed the first display, the app checks for button presses about every 15 seconds. The helper is attached to one Cast session. Start Cast again after an app restart. A busy screen showing another app, a revoked or expired link, and quiet hours are respected. Presses made during quiet hours are not replayed later.
 
-**Kopiér panel:** Vælg et panel i byggeren, og tryk **Kopiér panel**. Felter, valgte lamper, layout og designskema følger med. Kopien bliver et nyt panel og arver ikke skærmlink, særskilt Sluk alt-opsætning eller Godnat-automation.
+### Lights off and Goodnight
 
-**Flyt en opsætning:** Åbn eksport/import i panelbyggeren og kopiér teksten fra det valgte panel. Indsæt den i en installation med import, og gem den nye kladde. Entiteterne skal findes i den anden installation. Skærmadgang, Sluk alt og Godnat følger ikke med. Stabil 0.10.2 har ikke import.
+Choose the lights for **Lights off** in the builder. **Goodnight** can turn off lights, run an existing automation when its conditions are met, or show a message without running an action. Its confirmation lists open selected windows and doors, not the lights that will be switched off. You can also show a message and use a temporary theme.
 
-Hvis skærmen stadig viser en fastlåst DashCast-visning, kan du slå **Må lukke en fastlåst DashCast-visning ved genforbindelse** til før næste Cast. Det virker kun, når Home Assistant kan genkende DashCast, og respekterer stilleperioden. **Tjek genforbindelse** viser, om genforbindelsen er aktiv, venter eller har forsøgt igen. Den gælder kun den aktuelle Cast-session og overlever ikke en appgenstart.
+Both buttons include an icon and text. Place either action on a tab to move it from the bottom of the screen to a card. Removing the action card restores the bottom button. The same confirmation and control permissions apply in either location.
 
-**Faner og rækkefølge:** Navngiv og flyt faner. Vælg fane før du tilføjer kort; samme entitet kan bruges på forskellige faner. På en lysoversigt kan du få en advarsel på fanen, når lys er tændt eller ikke svarer.
+## Copy, export, and legacy settings
 
-**Vinduer og døre:** Tilføj en oversigt med dine kontaktsensorer. Vælg *Vis alle binære sensorer*, hvis en dørkontakt mangler enhedsklasse. Åbne og ukendte sensorer tælles hver for sig. **Se detaljer** åbner en kortvisning for både vindues- og lysoversigter.
-
-**Ur og natvisning:** Vælg urtype og nattens tidsrum i panelbyggeren. Om natten viser skærmen kun uret. Tryk for at vise panelet, og brug cirklen i hjørnet til at se tiden tilbage. Tidsrummet følger skærmens lokale ur.
-
-**Nest-forhåndsvisning:** Byggeren gengiver 1024 × 600 skaleret efter den plads, du har. Flyt et kort inden for samme fane ved at trække det direkte i forhåndsvisningen. Slip til venstre eller højre på målkortet for at placere det før eller efter. Pileknapperne i kortlisten virker også.
-
-**Størrelse og tekst:** Åbn et korts størrelsesindstillinger for at vælge bredde, mindstehøjde, tekststørrelse og knapstørrelse. Tomme felter bruger standarden. Kortbredden begrænses til pladsen på skærmen. Ventilatorikonet drejer, når blæseren er tændt, medmindre skærmen foretrækker reduceret bevægelse.
-
-**Niveau:** Betjenbare lys og ventilatorer viser en niveauknap, når Home Assistant melder støtte til lysstyrke eller procenthastighed. Åbn skyderen og tryk **Anvend**. Den bruger samme skærmtilladelse som tænd/sluk.
-
-**Placér Sluk alt eller Godnat:** Vælg en fane, og tryk **Placér Sluk alt** eller **Placér Godnat**. De afløser knappen nederst på skærmen og bruger stadig den eksisterende bekræftelse og det gemte valg af lamper eller automation. Fjern kortet for at få knappen tilbage nederst.
-
-**Godnat i byggeren:** Vælg særskilte lamper, en eksisterende automation eller kun Godnat-visning. Tjek valgte døre og vinduer før bekræftelse. En valgfri besked vises efter bekræftelse, og valgfrit tema gælder til næste planlagte temaskift; uden skema indtil skærmen genåbnes.
-
-**Home Assistant-lysgrupper:** En lysgruppe oprettet som en `light`-hjælper kan vælges som én entitet. Søg efter «lysgruppe», eller brug filteret **Vis kun lysgrupper fra Home Assistant**. Gruppen kan også vælges i lysoversigter og i lampelister. Generelle `group.*`-grupper med blandede enheder behandles ikke som lys.
-
-### Genstart Cast fra Home Assistant
-
-Opret en **Knap** under **Indstillinger → Enheder og tjenester → Hjælpere**.
-I Nest Panel vælger du panel og skærm, åbner **Genstart fra Home Assistant**,
-finder knaphjælperen og trykker **Cast panel**. Brug derefter knappen i Home
-Assistant. Appen tjekker den cirka hvert 15. sekund, efter at skærmen har bekræftet
-den første visning. En knap er knyttet til én session; start Cast igen efter en
-genstart af appen. Optagede skærme med andre apps, udløbne skærmlinks og en
-eventuel stilleperiode respekteres. Tryk under stilleperioden gemmes ikke til senere.
+- **Copy a panel:** Copies the layout, cards, and theme schedule. It does not inherit screen links or separate Lights off and Goodnight settings.
+- **Export or import a panel:** Copy the exported configuration text and paste it into a compatible installation. The same entities must exist there. An import creates a new draft that you can save. It does not carry over screen access, Lights off, or Goodnight. Stable 0.10.2 did not support importing.
+- **Legacy setup:** The original panel setup is available under **Settings**. Its old control key is separate from local screen links.

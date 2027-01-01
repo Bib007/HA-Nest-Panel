@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nest Panel · Cast-test</title><link rel="stylesheet" href="panel.css">
-<main><h1>Test Google Cast</h1><p id="sender-info">Denne test sender kun fiktive værdier. Kør den via HTTPS på en computer med Google Cast-understøttelse.</p>
-<form id="config"><label>Registreret Receiver ID<input id="app-id" required pattern="[A-Fa-f0-9]{8}" placeholder="Receiver ID"></label><button type="submit" class="primary" id="start" disabled>Vælg skærm og send testpanel</button></form>
-<button id="stop" type="button">Stop live-opdateringer</button><p id="status" role="status">Indlæser Google Cast…</p></main>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nest Panel · Cast test</title><link rel="stylesheet" href="panel.css">
+<main><h1>Test Google Cast</h1><p id="sender-info">This test sends fictional values only. Open it over HTTPS in a desktop browser that supports Google Cast.</p>
+<form id="config"><label>Registered Receiver ID<input id="app-id" required pattern="[A-Fa-f0-9]{8}" placeholder="Receiver ID"></label><button type="submit" class="primary" id="start" disabled>Choose a screen and send the test panel</button></form>
+<button id="stop" type="button">Stop live updates</button><p id="status" role="status">Loading Google Cast…</p></main>
 <script src="sender.js"></script><script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script></html>

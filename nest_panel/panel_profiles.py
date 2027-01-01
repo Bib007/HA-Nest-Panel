@@ -6,7 +6,8 @@ from datetime import datetime
 PANEL_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 SECTIONS = ("Hjem", "Lys", "Klima", "Energi", "Musik", "Mere")
 THEMES = ("warm", "night", "day", "forest", "dim", "ocean", "paper", "plum")
-APPEARANCE_LIMITS = {"width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100), "graph":(48,240)}
+CARD_STYLES = ("outline", "tinted", "minimal", "accent")
+APPEARANCE_LIMITS = {"rows":(2,3), "width":(120,1024), "height":(52,600), "text":(12,40), "button":(44,100), "graph":(48,240)}
 CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 TOGGLE_DOMAINS = {"light", "switch", "fan", "input_boolean"}
 BUTTON_DOMAINS = {"button", "input_button"}
@@ -85,6 +86,10 @@ def clean_panels(raw, entity_pattern):
             if size not in TILE_SIZES:
                 raise ValueError("Invalid tile size")
             geometry = {"size": size} if size != "normal" else {}
+            if isinstance(tile, dict) and "card_style" in tile:
+                if tile["card_style"] not in CARD_STYLES:
+                    raise ValueError("Invalid card style")
+                geometry["card_style"] = tile["card_style"]
             if isinstance(tile,dict) and "appearance" in tile:
                 appearance=tile["appearance"]
                 if not isinstance(appearance,dict) or not appearance.keys() <= APPEARANCE_LIMITS.keys():
@@ -97,7 +102,7 @@ def clean_panels(raw, entity_pattern):
                 if appearance:
                     geometry["appearance"]=appearance
             if isinstance(tile, dict) and tile.get("kind") in ("lights", "light_group", "openings"):
-                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert", "appearance"} or tile["section"] not in sections:
+                if not {"kind", "entity_ids", "section", "label"} <= tile.keys() <= {"kind", "entity_ids", "section", "label", "size", "name_limit", "group_control", "tab_alert", "appearance", "card_style"} or tile["section"] not in sections:
                     raise ValueError("Invalid light overview")
                 group_control = tile.get("group_control", False)
                 if type(group_control) is not bool:
@@ -122,7 +127,7 @@ def clean_panels(raw, entity_pattern):
                                **({"tab_alert":True} if tab_alert else {})})
                 continue
             if isinstance(tile,dict) and tile.get("kind") == "panel_action":
-                if not {"kind","action","label","section"} <= tile.keys() <= {"kind","action","label","section","size","appearance"} or tile["section"] not in sections:
+                if not {"kind","action","label","section"} <= tile.keys() <= {"kind","action","label","section","size","appearance","card_style"} or tile["section"] not in sections:
                     raise ValueError("Invalid panel action")
                 action=tile["action"]
                 if action not in ("lights_off","night") or action in actions:
@@ -131,7 +136,7 @@ def clean_panels(raw, entity_pattern):
                 result.append({"kind":"panel_action","action":action,"section":tile["section"],
                                "label":clean_text(tile["label"],48,empty=True),**geometry})
                 continue
-            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size", "appearance"}:
+            if not isinstance(tile, dict) or not {"entity_id", "label", "section"} <= tile.keys() <= {"entity_id", "label", "section", "kind", "visual", "size", "appearance", "card_style"}:
                 raise ValueError("Invalid tile")
             entity, section = tile["entity_id"], tile["section"]
             if (not isinstance(entity, str) or not entity_pattern.fullmatch(entity)
@@ -161,7 +166,11 @@ def tile_entities(tile):
         return ()
     return tile["entity_ids"] if tile.get("kind") in ("lights", "light_group", "openings") else (tile["entity_id"],)
 
-def lights_status(tile, current, label):
+def _local(lang, danish, english):
+    return english if lang == "en" else danish
+
+
+def lights_status(tile, current, label, lang="da"):
     on, unknown = [], 0
     for entity in tile["entity_ids"]:
         row = current.get(entity, {})
@@ -172,14 +181,15 @@ def lights_status(tile, current, label):
             unknown += 1
     total = len(tile["entity_ids"])
     if on:
-        value = f"{len(on)} lys mangler"
+        count=len(on)
+        value = _local(lang,f"{count} lys mangler",f"{count} {'light is' if count == 1 else 'lights are'} still on")
     elif unknown:
-        value = "Ikke alle lys svarer"
+        value = _local(lang,"Ikke alle lys svarer","Some lights are not responding")
     elif total:
-        value = "Alle valgte lys er slukket"
+        value = _local(lang,"Alle valgte lys er slukket","All selected lights are off")
     else:
-        value = "Ingen lys valgt"
-    return {"label":tile["label"] or "Lys der mangler at blive slukket", "section":tile["section"],
+        value = _local(lang,"Ingen lys valgt","No lights selected")
+    return {"label":tile["label"] or _local(lang,"Lys der mangler at blive slukket","Lights left on"), "section":tile["section"],
             "value":value, "unit":"", "lights":{"on":on if len(on) <= tile.get("name_limit", MAX_LIGHTS) else [],"unknown":unknown},
             **({"tabAlert":True} if tile.get("tab_alert") and (on or unknown) else {})}
 
@@ -193,37 +203,38 @@ def overview_details(tile, current, label, kind):
         items.append({"name":label(row,entity),"state":state})
     return {"kind":kind,"items":items}
 
-def openings_status(tile, current, label):
+def openings_status(tile, current, label, lang="da"):
     detail = overview_details(tile,current,label,"openings")
     states = [item["state"] for item in detail["items"]]
     total, opened, unknown = len(states), states.count("on"), states.count("unknown")
     if not total:
-        value = "Ingen sensorer valgt"
+        value = _local(lang,"Ingen sensorer valgt","No sensors selected")
     elif opened:
-        value = f"{opened} af {total} åbne"
+        value = _local(lang,f"{opened} af {total} åbne",f"{opened} of {total} open")
     elif unknown:
-        value = "Ingen åbne bekræftet"
+        value = _local(lang,"Ingen åbne bekræftet","None confirmed open")
     else:
-        value = "Alle lukkede"
+        value = _local(lang,"Alle lukkede","All closed")
     if unknown:
-        value += f" · {unknown} uden forbindelse"
-    return {"label":tile["label"] or "Vinduer og døre", "section":tile["section"], "unit":"", "value":value,
+        value += _local(lang,f" · {unknown} uden forbindelse",f" · {unknown} unavailable")
+    return {"label":tile["label"] or _local(lang,"Vinduer og døre","Windows and doors"), "section":tile["section"], "unit":"", "value":value,
             "overview":detail, **({"tabAlert":True} if tile.get("tab_alert") and (opened or unknown) else {})}
 
-def light_group_status(tile, current):
+def light_group_status(tile, current, lang="da"):
     states = [current.get(entity, {}).get("state") for entity in tile["entity_ids"]]
     total, on, off = len(states), states.count("on"), states.count("off")
     unknown = total - on - off
     if not total:
-        return "unavailable", "Ingen lys valgt"
+        return "unavailable", _local(lang,"Ingen lys valgt","No lights selected")
     if unknown == total:
-        return "unavailable", "Lysene svarer ikke"
+        return "unavailable", _local(lang,"Lysene svarer ikke","The lights are not responding")
     if not unknown and on == total:
-        return "on", f"Alle {total} tændt"
+        return "on", _local(lang,f"Alle {total} tændt",f"All {total} on")
     if not unknown and off == total:
-        return "off", f"Alle {total} slukket"
+        return "off", _local(lang,f"Alle {total} slukket",f"All {total} off")
     return ("unknown" if unknown else "mixed",
-            f"{on} af {total} tændt" + (f" · {unknown} uden forbindelse" if unknown else ""))
+            _local(lang,f"{on} af {total} tændt",f"{on} of {total} on") +
+            (_local(lang,f" · {unknown} uden forbindelse",f" · {unknown} unavailable") if unknown else ""))
 
 def level_for(tile, row):
     if tile.get("kind") != "toggle" or not isinstance(row,dict) or row.get("state") not in ("on","off"):
@@ -261,25 +272,25 @@ def dimmable_group_members(tile, current):
             result[entity] = level["value"]
     return result
 
-def display_payload(profile, current, label, history=None, *, controls=False, history_until=None):
+def display_payload(profile, current, label, history=None, *, controls=False, history_until=None, lang="da"):
     tiles = []
     for slot, tile in enumerate(profile["tiles"]):
-        geometry = {key:tile[key] for key in ("size","appearance") if key in tile}
+        geometry = {key:tile[key] for key in ("size","appearance","card_style") if key in tile}
         if tile.get("kind") == "panel_action":
             action=tile["action"]
-            tiles.append({"label":tile["label"] or ("Godnat" if action=="night" else "Sluk alt"),
+            tiles.append({"label":tile["label"] or (_local(lang,"Godnat","Goodnight") if action=="night" else _local(lang,"Sluk alt","Turn off all")),
                           "section":tile["section"],"value":"","unit":"","panelAction":action,**geometry})
             continue
         if tile.get("kind") == "lights":
-            tiles.append({**lights_status(tile, current, label), **geometry,
+            tiles.append({**lights_status(tile, current, label, lang), **geometry,
                           "overview":overview_details(tile, current, label, "lights")})
             continue
         if tile.get("kind") == "openings":
-            tiles.append({**openings_status(tile,current,label), **geometry})
+            tiles.append({**openings_status(tile,current,label,lang), **geometry})
             continue
         if tile.get("kind") == "light_group":
-            state, status = light_group_status(tile, current)
-            item = {"label":tile["label"] or "Lysgruppe", "section":tile["section"], "unit":"",
+            state, status = light_group_status(tile, current, lang)
+            item = {"label":tile["label"] or _local(lang,"Lysgruppe","Light group"), "section":tile["section"], "unit":"",
                     "value":status, "control":"light_group", "groupState":state, **geometry}
             adjustable = dimmable_group_members(tile, current)
             if adjustable:

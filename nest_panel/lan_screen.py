@@ -107,7 +107,8 @@ class ScreenSessions:
             return {"rendered": session.rendered is not None and now - session.rendered < 30, "stage": session.stage}
 
 class ScreenHandler(BaseHTTPRequestHandler):
-    assets = {"/display.html": "text/html", "/display.js": "text/javascript", "/render-panel.js": "text/javascript", "/panel.css": "text/css"}
+    assets = {"/display.html": "text/html", "/display.js": "text/javascript", "/render-panel.js": "text/javascript",
+              "/panel.css": "text/css", "/i18n.js":"text/javascript"}
 
     def log_message(self, _format, *_args):
         return
@@ -144,7 +145,15 @@ class ScreenHandler(BaseHTTPRequestHandler):
                     self.server.sessions.page_opened(query.get("attempt", [""])[0])
                 except ValueError:
                     return self.send_data(400)
-            return self.send_data(200, (self.server.root / url.path[1:]).read_bytes(), self.assets[url.path])
+            name = url.path[1:]
+            mime = self.assets[url.path]
+            if mime == "text/html":
+                from ui_locale import html_asset
+                lang = getattr(self.server, "language", lambda: "da")()
+                data = html_asset(self.server.root, name, lang)
+            else:
+                data = (self.server.root / name).read_bytes()
+            return self.send_data(200, data, mime)
         if url.path == "/api/screen/state":
             return self.toggle_state(url.query)
         if self.path != "/api/screen":

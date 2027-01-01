@@ -1,3 +1,26 @@
+# 0.12.0-beta.1
+
+## English
+
+- Edit a panel in a full-screen visual workspace. Open settings from the card itself and drag cards into order within a tab.
+- Set card width and height independently. Larger graph cards give the chart more room instead of only enlarging the frame.
+- Choose a style for each card. Existing panels keep their appearance unless you change it.
+
+## Dansk
+
+- Redigér panelet i fuld skærm. Åbn indstillinger direkte på kortet, og flyt kortene med træk og slip på fanen.
+- Justér kortets bredde og højde hver for sig. Et større grafkort giver selve grafen mere plads, ikke bare en større ramme.
+- Vælg stil for hvert kort. Eksisterende paneler beholder deres udseende, medmindre du ændrer det.
+
+# 0.11.0
+
+- English is the default in the app, panel display and setup guides. Switch to Danish in the app header. Saved panel names, tab names and Home Assistant entity names are not translated.
+- Design panels with adjustable rows and columns, numbered collapsible card settings, drag-and-drop ordering, custom tabs and resizable charts.
+- Use separate normal and night clocks, light-group dimming, named Lights Off and Goodnight buttons, and opt-in Cast restart via a Home Assistant button helper.
+- Local display and control remain opt-in. The stable channel uses the same app slug as 0.10.2 and does not change your Home Assistant dashboards.
+
+## Preview history
+
 # 0.11.0-beta.14
 
 - Vælg kort i højden separat fra kort i bredden. Faste rækker tilpasses skærmen, og ekstra kort kan rulles frem uden at flytte resten af panelet.

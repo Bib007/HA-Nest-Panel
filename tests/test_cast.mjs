@@ -56,7 +56,8 @@ test("Cast receiver acknowledges only valid display data from the active sender"
 test("live bridge requires the HTTPS sender and checks exact window, origin and channel", async () => {
   globalThis.document = {getElementById: () => null};
   const source = await readFile(new URL("../nest_panel/cast-link.js", import.meta.url), "utf8");
-  const {senderURL, accepts} = await import(asURL(source));
+  const i18n = asURL(await readFile(new URL("../nest_panel/i18n.js",import.meta.url),"utf8"));
+  const {senderURL, accepts} = await import(asURL(source.replace("./i18n.js",i18n)));
   const url = senderURL("https://cast.example/preview/sender.html");
   assert.equal(url.origin,"https://cast.example");
   for (const bad of ["http://cast.example/sender.html","https://cast.example/","https://u@cast.example/sender.html",

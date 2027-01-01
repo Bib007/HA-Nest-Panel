@@ -1,14 +1,14 @@
-# Cast fra et gemt panel · eksperimentel v0.5.0
+# Experimental custom Google Cast receiver
 
-Appens **Panelbygger → Cast et gemt panel** kobler et valgt panel til en separat HTTPS-afsender. Administratorfladen forbliver bag Home Assistant Ingress; Cast-komponenterne åbner ingen ny port på HAOS.
+This is a developer experiment, not the production Nest Panel casting route. For normal use, follow the [DashCast guide](CAST.md). The regular app does not require Google Cast developer registration.
 
-## Engangsopsætning for en test
+## Test the standalone sender and receiver
 
-1. Host kun mappen `cast_receiver/` som statiske HTTPS-filer på en vært, du stoler på. Der er ikke noget Home Assistant-API eller nogen husdata i mappen.
-2. Registrér `cast.html` som **Custom Receiver** i [Google Cast Developer Console](https://developers.google.com/cast/docs/registration) og registrér din testskærm. Gem Receiver ID'et. Test først med fiktive data. Denne kode har ikke en forhåndsregistreret Receiver ID og er ikke afprøvet på en fysisk skærm endnu.
-3. Åbn `sender.html` direkte for at afprøve en demo med fiktive data; brug Cast i en understøttet desktopbrowser. Vælg kun den skærm, du faktisk vil afbryde.
-4. For live visning: gem et panel, indtast HTTPS-adressen til din `sender.html` i Panelbygger, og åbn afsenderen. Indtast Receiver ID og vælg skærmen der. Hold begge faner åbne. Stop i appen eller ved at lukke forbindelsen i browserens Cast-menu.
+1. Host only `cast_receiver/` as static HTTPS files on a host you trust. It does not contain Home Assistant credentials, house data, or a Home Assistant API.
+2. Register `cast.html` as a **Custom Receiver** in the [Google Cast Developer Console](https://developers.google.com/cast/docs/registration) and register your test screen. Keep the Receiver ID. No pre-registered receiver is provided, and this experiment has not been verified on physical hardware.
+3. Open `sender.html` over HTTPS in a desktop browser that supports Google Cast. Enter the Receiver ID, then select the test screen. The standalone demo uses fictional values.
+4. Stop sending updates from the sender page or close the Cast session in the browser's Cast menu.
 
-Browseren udveksler kun det valgte panels visningsdata med den betroede afsender efter skærmvalg. Den sender ikke HA-inlogning, tokens, stier fra Ingress eller entitets-ID'er. Viser værdierne følsomme oplysninger, så opret et særskilt panel uden dem. Der er ingen styring af enheder fra Cast, ingen automatisk genstart og ingen offentliggørelse af display-API'et.
+An authorized experimental live sender can forward only the selected panel's display data. It does not send Home Assistant credentials, access tokens, Ingress paths, or entity IDs. Do not share sensitive values. The experimental receiver is read-only, does not reconnect automatically, and does not expose a Home Assistant API.
 
-Receiveren kvitterer for hver visning og fjerner indholdet ved afbrydelse eller efter 45 sekunder uden en gyldig opdatering. Senderen starter aldrig cast automatisk. Til produktion mangler en registreret standardreceiver og fysisk afprøvning, herunder tabte forbindelser og skærme, der er optaget af anden afspilning.
+The receiver acknowledges displayed data and clears it when the sender disconnects or after 45 seconds without a valid update. The sender does not start casting automatically.

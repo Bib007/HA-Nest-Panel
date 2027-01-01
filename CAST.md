@@ -1,26 +1,27 @@
-# Nest Panel: lokal skærm og DashCast
+# Nest Panel: local screens and DashCast
 
-**Indstillinger** styrer casting. **Panelbygger** styrer, hvad skærmen viser.
+Use **Settings** to configure casting and the **Panel builder** to choose what the screen shows. English is the default app language; Danish is optional.
 
-1. Aktivér `lan_display` i appens konfiguration i Home Assistant. Under **Netværk** vælger du en værtsport til `8100/tcp`. Gem og genstart appen.
-2. Åbn **Nest Panel → Indstillinger**, indtast Home Assistants private IPv4-adresse og den valgte værtsport, og gem. **Test skærmport i ny fane** skal vise, at porten svarer. Hvis den ikke svarer, kontrollér adressen og porten inden casting.
-3. Vælg et gemt panel. **Opret skærmlink → Åbn panelet i ny fane** tester det faktiske panel via det lokale link.
-4. Til Nest Hub: Tryk **Find skærme**. Skærmvalget åbner først, når mindst én ledig skærm er indlæst. Vælg en ledig skærm, og tryk **Cast panel**. Brug [Home Assistants Google Cast-integration](https://www.home-assistant.io/integrations/cast/) og [DashCast](https://github.com/AlexxIT/DashCast). Du skal ikke registrere en modtager hos Google.
+1. Enable `lan_display` in the app's Home Assistant configuration. Under **Network**, assign a host port to `8100/tcp`. Save and restart the app.
+2. Open **Nest Panel → Settings**. Enter Home Assistant's private IPv4 address and the chosen host port. Save, then open the screen-port test in a new tab. If it does not respond, check the address and port before trying to cast.
+3. Select a saved panel. Create a screen link and open it in a new tab to test the actual panel on your local network.
+4. For Nest Hub, use the app's screen discovery, choose an available screen, then cast the panel. Install [Home Assistant's Google Cast integration](https://www.home-assistant.io/integrations/cast/) and [DashCast](https://github.com/AlexxIT/DashCast). No Google Cast developer registration or custom receiver is needed for this route.
 
-## Hvis Nest Hub kun viser DashCast-logoet eller ikke reagerer på tryk
+## If Nest Hub only shows the DashCast logo or does not respond to touch
 
-- Hvis skærmporten eller det lokale link heller ikke åbner på din telefon, er det ikke bekræftet, at skærmen kan nå appen. Brug et betroet lokalnet og den samme korrekte adresse.
-- Hvis det lokale panel åbner i browseren, så afslut den gamle DashCast-session. Under **Indstillinger** kan du vælge **Åbn siden direkte på skærmen**. Det bruger DashCasts alternative visning i stedet for den normale indlejring. Brug også direkte visning, hvis panelet vises, men lysknappen ikke reagerer på touch. Vælg så den ledige skærm igen. Appen forsøger aldrig automatisk at tage skærmen tilbage.
-- Et pling er kun tegn på, at modtageren startede. Status i indstillingerne skelner mellem modtaget skærmside, hentede paneldata og bekræftet visning.
+- Try the local screen link on a phone on the same trusted network. If it does not open there either, verify the local address and port.
+- If the link works in a browser, end the old DashCast session. In **Settings**, choose to open the page directly on the screen before casting again. This uses DashCast's alternate display mode. It is also worth trying when the panel shows up but touches do not work.
+- A chime only means that the receiver started. The app reports separately whether the screen reached the page, loaded the panel data, and confirmed the display.
+- Automatic reconnection is opt-in. It respects the configured quiet hours and does not take over a screen showing another app. A separate opt-in lets Nest Panel close a stalled receiver it recognizes as DashCast.
 
-Når panelet vises, kan du lukke byggeren. **Luk skærmlink** tilbagekalder adgangen og rydder panelet ved næste opdatering; stop selve Cast-sessionen i Google Home. Linket udløber efter 24 timer og ved genstart, sletning eller ændring af panelet. Et nyt link til samme panel erstatter det gamle.
+You can close the builder once the panel is showing. **Close screen link** revokes access and clears the display on its next update. To end the Cast session itself, use Google Home. A screen link expires after 24 hours, after an app restart, or if you edit or delete the panel. A new link for the same panel replaces the old one.
 
-HTTP er ukrypteret. Brug ikke følsomme værdier, gæstenet, port forwarding eller en offentlig proxy. Kun de valgte paneldata kan vises; administrationen forbliver bag Ingress. Den alternative Cast-visning skal stadig afprøves på fysisk Nest Hub.
+Local screen links use unencrypted HTTP. Do not expose them with port forwarding or a public proxy, share them, or show sensitive values. Use a trusted local network. Administration stays behind Home Assistant Ingress. Browser tests do not verify operation on your physical Nest Hub.
 
-## Betjen lys og trykknapper fra skærmen
+## Control devices from a screen
 
-1. Vælg et understøttet felt i **Panelbygger**. Sæt korttypen til **Tænd / sluk** for lys, kontakter, ventilatorer eller tænd/sluk-hjælpere, eller **Trykknap** for knapper og knaphjælpere. Gem.
-2. Vælg samme panel i **Indstillinger**. Vælg en Cast-skærm, markér **Tillad betjening fra denne skærm**, og start Cast. Den aktuelle browser husker dit valg for netop panelet og skærmen. Ved almindelige skærmlinks skal du i stedet vælge **Tillad betjening via skærmlink** for det enkelte nye link. Uden markering kan skærmen kun vise data.
-3. Fjern adgangen igen med **Luk skærmlink**. Opret et nyt link, hvis du ændrer panelet, genstarter appen, eller linket udløber.
+1. In the **Panel builder**, choose a toggle card for a light, switch, fan, or input boolean, or a push button card for a button or input button. Save the panel.
+2. In **Settings**, select that panel and screen and choose to allow controls before casting. The current browser remembers the Cast choice for this panel and screen. For an ordinary screen link, allow controls when creating that link. A link without permission is read-only.
+3. Revoke access by closing the screen link. Create a new link after the current link expires, after restarting the app, or after editing the panel.
 
-Åbn ikke betjeningslinks på et gæstenet, og del dem ikke. HTTP er ikke krypteret. Brug kun enheder, du vil kunne styre fra netværket; en trykknap kan udløse en eksisterende Home Assistant-automation. Skærmen får kun adgang til at betjene de valgte kort, ikke andre enheder eller Home Assistant-administrationen. Betjening på en fysisk Nest Hub er endnu ikke verificeret.
+A push button card may trigger a Home Assistant automation. Grant access only to controls you want available from that screen. The link cannot administer Home Assistant or control devices that are not configured on its panel.

@@ -1,6 +1,6 @@
 import {render} from "./display.js";
 const status = document.getElementById("status");
-status.textContent = "Venter på en afsender…";
+status.textContent = "Waiting for a sender…";
 const namespace = "urn:x-cast:dk.hanestpanel.display";
 if (window.cast?.framework) {
   const context = cast.framework.CastReceiverContext.getInstance();
@@ -13,7 +13,7 @@ if (window.cast?.framework) {
     document.getElementById("title").textContent = "Nest Panel";
     document.getElementById("cards").replaceChildren();
     document.getElementById("tabs").replaceChildren();
-    status.textContent = "Venter på en afsender…";
+    status.textContent = "Waiting for a sender…";
   }
   context.addCustomMessageListener(namespace, event => {
     if (!event.senderId || (activeSender && event.senderId !== activeSender)) return;
@@ -31,4 +31,4 @@ if (window.cast?.framework) {
     clearScreen();
   });
   context.start(options);
-} else status.textContent = "Denne side startes af en Google Cast-modtager.";
+} else status.textContent = "This page is started by a Google Cast receiver.";

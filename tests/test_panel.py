@@ -17,7 +17,8 @@ class PanelTest(unittest.TestCase):
         options = Path(temp.name) / "options.json"
         options.write_text(json.dumps({"entities": ["light.bedroom"], "control_key": "test-key-not-a-secret"}))
         for name, value in {"OPTIONS": options, "SETTINGS": options.with_name("panel.json"),
-                            "PROFILES": options.with_name("panels.json")}.items():
+                            "PROFILES": options.with_name("panels.json"),
+                            "LANGUAGE_SETTINGS": options.with_name("language.json")}.items():
             self.enterContext(patch.object(server, name, value))
         self.ha = self.enterContext(patch.object(server, "ha", return_value=[
             {"entity_id": "light.bedroom", "state": "on", "attributes": {"friendly_name": "Bedroom"}},
@@ -73,6 +74,17 @@ class PanelTest(unittest.TestCase):
                                    {"X-Panel-CSRF": server.CSRF})[0], 400)
         self.assertFalse(server.SETTINGS.exists())
 
+    def test_locale_defaults_to_english_and_rejects_untrusted_writes(self):
+        self.ingress()
+        self.assertIn(b'<html lang="en">',self.call("GET","/builder.html")[1])
+        self.assertEqual(self.call("POST","/api/language",{"language":"da"})[0],403)
+        headers = {"X-Panel-CSRF":server.CSRF,"Sec-Fetch-Site":"same-origin"}
+        self.assertEqual(self.call("POST","/api/language",{"language":"fr"},headers)[0],400)
+        self.assertEqual(self.call("POST","/api/language",{"language":"da"},headers)[0],200)
+        self.assertIn(b'<html lang="da">',self.call("GET","/settings.html")[1])
+        self.assertEqual(self.call("POST","/api/language",{"language":"en"},headers)[0],200)
+        self.assertIn(b'<html lang="en">',self.call("GET","/display.html")[1])
+
     def test_control_requires_both_key_and_configured_entity(self):
         self.ingress()
         self.ha.reset_mock()
@@ -104,7 +116,7 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/cast.html")[0], 404)
         status, response = self.call("GET", "/api/display?panel=air")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(response), {"version":1,"name":"Air","theme":"night","tiles":[
+        self.assertEqual(json.loads(response), {"version":1,"name":"Air","theme":"night","lang":"en","tiles":[
             {"label":"Fan","section":"Klima","value":"off","unit":""}]})
         self.assertNotIn(b"fan.bedroom", response)
 
