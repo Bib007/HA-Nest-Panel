@@ -33,3 +33,20 @@ class GridPlacementTest(unittest.TestCase):
                 self.card["placement"] = value
                 with self.assertRaisesRegex(ValueError, "Invalid card placement"):
                     clean_panels([self.panel], self.pattern)
+
+    def test_fractional_rows_round_trip_and_reject_other_fractions(self):
+        for rows in (.25, .5, .75, 4):
+            self.card["appearance"]["rows"] = rows
+            self.card["placement"]["row"] = 1.75
+            [profile] = clean_panels([self.panel], self.pattern)
+            tile = display_payload(profile, {}, "Test")["tiles"][0]
+            self.assertEqual(tile["appearance"]["rows"], rows)
+            self.assertEqual(tile["placement"]["row"], 1.75)
+        for rows in (.1, 1.25, 4.5, True, "0.5"):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "Card appearance"):
+                self.card["appearance"]["rows"] = rows
+                clean_panels([self.panel], self.pattern)
+        self.card["appearance"]["rows"] = .25
+        self.card["placement"]["row"] = 1.4
+        with self.assertRaisesRegex(ValueError, "Invalid card placement"):
+            clean_panels([self.panel], self.pattern)

@@ -23,3 +23,20 @@ test("reducing column count makes a formerly valid pin flow instead of overflowi
   assert.deepEqual(planCardGrid(entries,6).get(0),{row:2,column:3,width:4,height:6});
   assert.deepEqual(planCardGrid(entries,2).get(0),{row:1,column:1,width:2,height:6});
 });
+
+test("four quarter-height cards share one slot without blocking its neighbor",()=>{
+  const entries=[
+    {index:0,tile:{placement:{row:1,column:2}}},
+    ...[1,2,3,4].map(index=>({index,tile:{appearance:{rows:.25}}})),
+    {index:5,tile:{appearance:{rows:.75}}},
+    {index:6,tile:{appearance:{rows:.5},placement:{row:2.25,column:1}}}
+  ];
+  const planned=planCardGrid(entries,2);
+  for(const [offset,index] of [1,2,3,4].entries())
+    assert.deepEqual(planned.get(index),{row:1+offset/4,column:1,width:1,height:.25});
+  assert.deepEqual(planned.get(5),{row:2,column:2,width:1,height:.75});
+  assert.deepEqual(planned.get(6),{row:2.25,column:1,width:1,height:.5});
+  assert.equal(canPlaceCard(entries,2,1,{row:2.75,column:1},planned),true);
+  assert.equal(canPlaceCard(entries,2,1,{row:2.6,column:1},planned),false);
+  assert.equal(canPlaceCard(entries,2,1,{row:2.5,column:1},planned),false);
+});

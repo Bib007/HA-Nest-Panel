@@ -1,3 +1,15 @@
+# 0.12.0-beta.4
+
+## English
+
+- Choose ¼, ½ or ¾ row from the same card-height picker as the larger sizes. Four quarter-height buttons can stack inside one regular row slot.
+- Use quarter-row positions when dragging or placing cards in a fixed-column grid. The builder and display use the same layout.
+
+## Dansk
+
+- Vælg 0,25, 0,5 eller 0,75 række i den almindelige højdevælger. Op til fire kvarthøje knapper kan stables i ét almindeligt felt.
+- Placér kort i kvarte rækker med træk og slip eller via kortindstillingerne, når panelet har faste kolonner. Byggeren og visningen bruger samme gitter.
+
 # 0.12.0-beta.3
 
 ## English

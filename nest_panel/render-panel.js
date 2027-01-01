@@ -201,6 +201,7 @@ function valid(payload) {
       (tile.card_style===undefined || ["outline","tinted","minimal","accent"].includes(tile.card_style)) &&
       (tile.appearance===undefined || (tile.appearance && !Array.isArray(tile.appearance) &&
        Object.entries(tile.appearance).every(([key,n])=>{
+         if(key==="rows"&&[.25,.5,.75].includes(n))return true;
          const bounds={rows:[2,6],width:[120,1024],height:[tile.panelAction?30:52,600],text:[12,40],button:[44,100],graph:[48,240]}[key];
          return (key!=="graph"||Array.isArray(tile.graph))&&Array.isArray(bounds)&&Number.isInteger(n)&&n>=bounds[0]&&n<=bounds[1];
        }))) &&
@@ -290,18 +291,22 @@ function setPreviewDragImage(transfer, card, label) {
 function validCardPlacement(pos) {
   return pos && typeof pos==="object" && Object.keys(pos).length===2 &&
     Number.isInteger(pos.column) && pos.column>=1 && pos.column<=6 &&
-    Number.isInteger(pos.row) && pos.row>=1 && pos.row<=24;
+    typeof pos.row==="number" && Number.isInteger(pos.row*4) && pos.row>=1 && pos.row<=24;
 }
 function cardGridSize(tile, columns) {
   const width=tile.size==="full"?columns:tile.size==="wide"?2:Number(tile.size?.match(/^span([3-6])$/)?.[1])||1;
   return {width:Math.min(columns,width),height:tile.appearance?.rows||1};
+}
+function usesQuarterRows(entries) {
+  return entries.some(({tile})=>tile.appearance?.rows<1 ||
+    (validCardPlacement(tile.placement) && !Number.isInteger(tile.placement.row)));
 }
 function intersects(a,b) {
   return a.column < b.column+b.width && b.column < a.column+a.width &&
     a.row < b.row+b.height && b.row < a.row+a.height;
 }
 export function planCardGrid(entries, columns, ignored) {
-  const assigned=new Map();
+  const assigned=new Map(), units=usesQuarterRows(entries)?4:1;
   const fits=rect=>rect.column>=1 && rect.column+rect.width-1<=columns &&
     ![...assigned.values()].some(other=>intersects(rect,other));
   for(const {tile,index} of entries) {
@@ -312,8 +317,8 @@ export function planCardGrid(entries, columns, ignored) {
   for(const {tile,index} of entries) {
     if(index===ignored || assigned.has(index))continue;
     const size=cardGridSize(tile,columns);
-    for(let n=0; n<columns*(24+24*6); n++){
-      const rect={column:n%columns+1,row:Math.floor(n/columns)+1,...size};
+    for(let n=0; n<columns*units*(24+24*6); n++){
+      const rect={column:n%columns+1,row:Math.floor(n/columns)/units+1,...size};
       if(fits(rect)){assigned.set(index,rect);break;}
     }
   }
@@ -368,7 +373,10 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
     const entries=payload.tiles.map((tile,index)=>({tile,index})).filter(({tile})=>tile.section===active);
     const columns=payload.layout?.columns||0;
     const gridEditing=!!(columns && place && edit?.enabled());
-    const positioned=!!(columns && entries.length && (gridEditing || entries.some(({tile})=>tile.placement)));
+    const units=usesQuarterRows(entries)?4:1;
+    const positioned=!!(columns && entries.length && (units===4 || gridEditing || entries.some(({tile})=>tile.placement)));
+    const gridLine=row=>(row-1)*units+1;
+    cards.toggleAttribute("data-quarter-grid",units===4);
     const assigned=positioned?planCardGrid(entries,columns):new Map();
     cards.toggleAttribute("data-positioned-grid",positioned);
     cards.toggleAttribute("data-edit-grid",gridEditing);
@@ -405,15 +413,18 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
       if (tile.size) card.dataset.size = tile.size;
       if (/^span[3-6]$/.test(tile.size||""))card.style.setProperty("--tile-cols",cardGridSize(tile,columns||2).width);
       const rect=assigned.get(index);
+      const span=(tile.appearance?.rows||1)*units;
+      if(units===4)card.style.setProperty("--grid-height",span);
       if(rect){
         card.dataset.gridTile="";
         card.style.setProperty("--grid-column",rect.column);
-        card.style.setProperty("--grid-row",rect.row);
+        card.style.setProperty("--grid-row",gridLine(rect.row));
         card.style.setProperty("--grid-width",rect.width);
-        card.style.setProperty("--grid-height",rect.height);
+        card.style.setProperty("--grid-height",span);
       }
       if (tile.card_style) card.dataset.cardStyle = tile.card_style;
       if (tile.appearance?.rows) card.dataset.cardRows = String(tile.appearance.rows);
+      if(tile.appearance?.rows<1)card.dataset.shortCard="";
       for(const [key,n] of Object.entries(tile.appearance||{}))if(key!=="rows")card.style.setProperty("--tile-"+key,n+"px");
       const names = {unavailable:t("Ikke tilgængelig","Unavailable"),unknown:t("Ukendt","Unknown"),on:t("Tændt","On"),off:t("Slukket","Off")};
       number.textContent = Object.prototype.hasOwnProperty.call(names,tile.value) ? names[tile.value] : [tile.value,tile.unit].filter(Boolean).join(" ");
@@ -437,7 +448,7 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
         const names=tile.panelAction==="night"?payload.night?.names:payload.lightsOff;
         button.disabled=!performPanel||!Array.isArray(names)||(!names.length&&!(tile.panelAction==="night"&&payload.night?.mode==="notice"));
         card.dataset.panelAction=tile.panelAction;
-        if(tile.appearance?.height && tile.appearance.height<52 && !tile.appearance.rows)card.dataset.slimAction="";
+        if(tile.appearance?.rows<1 || tile.appearance?.height && tile.appearance.height<52 && !tile.appearance.rows)card.dataset.slimAction="";
         if(edit?.enabled()){
           button.disabled=false;
           button.setAttribute("aria-label",t("Redigér ","Edit ")+label);
@@ -569,15 +580,15 @@ export function createPanelRenderer({frame,title,tabs,cards,status,perform,perfo
     });
     const cells=[];
     if(gridEditing && entries.length) {
-      const bottom=Math.max(1,...[...assigned.values()].map(rect=>rect.row+rect.height-1));
-      const limit=Math.min(24,Math.max(payload.layout.rows||3,bottom+1));
-      for(let row=1;row<=limit;row++)for(let column=1;column<=columns;column++){
-        if([...assigned.values()].some(rect=>intersects({row,column,width:1,height:1},rect)))continue;
+      const bottom=Math.max(1,...[...assigned.values()].map(rect=>rect.row+rect.height));
+      const limit=Math.min(24,Math.max(payload.layout.rows||3,Math.floor(bottom)));
+      for(let row=1;row<=limit;row+=1/units)for(let column=1;column<=columns;column++){
+        if([...assigned.values()].some(rect=>intersects({row,column,width:1,height:1/units},rect)))continue;
         const cell=document.createElement("span"), coords={row,column};
         cell.className="visual-grid-cell";
         cell.dataset.gridCell=row+":"+column;
         cell.setAttribute("aria-hidden","true");
-        cell.style.gridArea=row+" / "+column;
+        cell.style.gridArea=gridLine(row)+" / "+column;
         cell.ondragover=event=>{
           if(dragged?.payload!==payload || !canPlaceCard(entries,columns,dragged.index,coords,assigned))return;
           event.preventDefault();event.dataTransfer.dropEffect="move";cell.classList.add("preview-drop");

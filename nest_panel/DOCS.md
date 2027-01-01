@@ -10,6 +10,7 @@ Nest Panel does not edit your Home Assistant dashboards. Existing saved panels a
 - Set card rows and columns independently under **Screen layout**. A fixed number of rows fits the screen height; extra cards scroll inside the panel. Compact controls can be set to **22–44 px** without changing regular mode.
 - The builder previews the **1024 × 600** Nest layout at a scale that fits the browser. Move cards within a tab by dragging in the preview or using the arrows in the numbered card list. Expand a card to edit it, or collapse it to see the list.
 - Set card width, minimum height, text size, or button size. Blank fields use the defaults, and a card cannot exceed the screen width. Graph cards also have an adjustable graph height.
+- For compact controls, choose **¼, ½ or ¾ row** under the card's **Size and text** settings. Four quarter-height buttons, or two half-height buttons, can stack in one regular slot. With fixed columns, drag them into the smaller slots or set the row in quarter increments (for example 1, 1.25, 1.5, 1.75).
 - Choose a theme or up to four daily theme changes, based on the screen's local time.
 - Set different clock styles for the normal screen and the night screen. With night mode enabled, the screen shows only the clock during the chosen hours. Tap the screen to see the panel. The countdown shows when it will return to the clock.
 - Sensor graphs use the last six hours of recorded values. Open a graph for timestamps, values, and units. If there are too few samples, the card still shows the current value.
