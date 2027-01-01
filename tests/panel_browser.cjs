@@ -670,7 +670,8 @@ async function openCard(page, name) {
    await admin.locator('#preview-tabs').getByRole('button',{name:'Hjem',exact:true}).click();
    await admin.locator('#preview-cards').getByRole('button',{name:'Redigér Godnat',exact:true}).click();
    const editGoodnight=admin.getByRole('dialog',{name:'Redigér kort: Godnat'});
-   await editGoodnight.getByRole('checkbox',{name:/kompakt/i}).check();
+   const goodnightHeight=editGoodnight.getByLabel('Korthøjde i rækker · Godnat',{exact:true});
+   await goodnightHeight.selectOption({label:'0,25 række'});
    await editGoodnight.getByLabel('Når du trykker Godnat').selectOption('custom');
    await admin.getByLabel('Søg efter Godnat-lamper').fill('Testlampe');
    await admin.locator('#night-light-options').getByRole('checkbox',{name:'Testlampe'}).check();
@@ -694,7 +695,9 @@ async function openCard(page, name) {
    await screen.goto(customNightURL.href);
    const compactGoodnight=screen.locator('.tile[data-panel-action="night"][data-slim-action]');
    await compactGoodnight.waitFor();
-   assert.equal(await compactGoodnight.evaluate(el=>el.offsetHeight),34);
+   assert.equal(await compactGoodnight.getAttribute('data-card-rows'),'0.25');
+   const compactPixels=await compactGoodnight.evaluate(el=>el.offsetHeight);
+   assert.ok(compactPixels>=22&&compactPixels<52, String(compactPixels));
    await compactGoodnight.getByRole('button',{name:'Godnat',exact:true}).click();
    const customConfirm=screen.getByRole('dialog',{name:'Start Godnat?'});
    await customConfirm.getByText('Stuevindue: Åben',{exact:false}).waitFor();
