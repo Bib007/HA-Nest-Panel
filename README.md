@@ -2,7 +2,7 @@
 
 # Nest Panel Beta for Home Assistant
 
-> **Preview channel: 0.12.0-beta.1.** Install **Nest Panel Beta** using the beta repository link below. [Go to the stable channel](https://github.com/Bib007/HA-Nest-Panel).
+> **Preview channel: 0.12.0-beta.2.** Install **Nest Panel Beta** using the beta repository link below. [Go to the stable channel](https://github.com/Bib007/HA-Nest-Panel).
 
 [Buy me a coffee](https://buymeacoffee.com/bib_007)
 

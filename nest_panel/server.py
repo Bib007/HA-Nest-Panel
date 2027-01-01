@@ -547,7 +547,7 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         static = {"/", "/index.html", "/setup.html", "/setup.js", "/builder.html", "/builder.js",
                   "/display.html", "/display.js", "/render-panel.js", "/panel.css", "/settings.html", "/settings.js", "/legacy.html",
-                  "/i18n.js", "/cast-link.js"}
+                  "/i18n.js", "/cast-link.js", "/panel-header.js"}
         if path in static:
             target = "builder.html" if path in ("/", "/index.html") else path.lstrip("/")
             kind = {".js": "text/javascript", ".css": "text/css"}.get(Path(target).suffix, "text/html")

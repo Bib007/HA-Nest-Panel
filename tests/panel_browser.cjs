@@ -1,5 +1,9 @@
 const { chromium }=require('playwright-core');
 const assert=require('node:assert/strict');
+async function openTools(page, control='#show-design') {
+  const drawer=page.locator('#builder-tools');
+  if(!await drawer.isVisible())await page.locator(control).click();
+}
 async function openCard(page, name) {
   const title=page.locator('#items summary').getByText(name,{exact:true});
   await title.waitFor();
@@ -26,7 +30,11 @@ async function openCard(page, name) {
    assert.equal(await page.locator('html').getAttribute('lang'),'da');
    await page.getByRole('link',{name:'Panelbygger',exact:true}).click();
    await page.getByRole('button',{name:'Nyt panel'}).click();
+   assert.equal(await page.locator('#visual-editor,#visual-open,#visual-close').count(),0);
+   await page.locator('#show-design').click();
    await page.getByLabel('Panelnavn').fill('Testværelse');
+   await page.locator('#show-add').click();
+   assert.equal(await page.locator('#find').evaluate(el=>el===document.activeElement),true);
    await page.getByLabel('Søg efter navn eller entitet').fill('TEMPERATUR');
    await page.getByRole('button',{name:'Tilføj Testtemperatur'}).click();
    await page.getByLabel('Navn for Testtemperatur').fill('Rumtemperatur');
@@ -42,17 +50,17 @@ async function openCard(page, name) {
    await graphEditor.getByLabel('Grafhøjde i px for Testtemperatur').press('Tab');
    const preview = page.getByRole('region',{name:'Forhåndsvisning'});
    await preview.getByText('21.2 °C').waitFor();
-   await preview.getByRole('img',{name:'Målinger de seneste 6 timer'}).waitFor();
+   await preview.locator('svg[aria-label="Målinger de seneste 6 timer"]').waitFor();
    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#preview-cards .spark svg')).height==='126px');
    assert.equal(await preview.locator('.spark-grid').count(),3);
    assert.equal(await preview.locator('#preview-frame').getAttribute('data-theme'),'night');
    assert.equal(await preview.locator('.cards').getAttribute('data-columns'),'4');
    assert.equal(await preview.locator('.cards').getAttribute('data-gap'),'spacious');
    await preview.locator('.tile[data-size="wide"]').waitFor();
-   await page.getByRole('button',{name:'Redigér i fuld skærm',exact:true}).click();
-   const visual=page.getByRole('dialog',{name:'Visuel panelredigering'});
+   await page.locator('#hide-tools').click();
+   const visual=preview;
    const visualGraph=visual.getByRole('button',{name:'Redigér Rumtemperatur',exact:true});
-   const beforeChart=await visualGraph.locator('svg').boundingBox();
+   const beforeChart=await visual.locator('.graph-card .spark svg').boundingBox();
    await visualGraph.press('Enter');
    const visualEdit=page.getByRole('dialog',{name:'Redigér kort: Rumtemperatur'});
    await visualEdit.getByLabel('Størrelse for Testtemperatur').selectOption('full');
@@ -63,7 +71,7 @@ async function openCard(page, name) {
    await grown.waitFor();
    const afterChart=await grown.locator('svg').boundingBox();
    assert.ok(afterChart.width>beforeChart.width*1.5 && afterChart.height>beforeChart.height, JSON.stringify({beforeChart,afterChart}));
-   await visual.getByRole('button',{name:'Tilbage til byggeren',exact:true}).click();
+   await openTools(page);
    await page.getByText('Ur og natvisning',{exact:true}).click();
    await page.getByLabel('Ur på natskærmen').selectOption('analog');
    assert.equal(await page.getByLabel('Vis kun uret om natten').isChecked(),false);
@@ -86,6 +94,7 @@ async function openCard(page, name) {
    await expanded.waitFor({state:'detached'});
    assert.equal(await page.getByRole('button',{name:'Klima'}).getAttribute('aria-pressed'),'true');
    await page.goto('http://127.0.0.1:17843/builder.html');
+   await openTools(page);
    await page.getByText('Ur og natvisning',{exact:true}).click();
    assert.equal(await page.getByLabel('Ur på normal skærm').inputValue(),'digital');
    assert.equal(await page.getByLabel('Ur på natskærmen').inputValue(),'analog');
@@ -129,7 +138,7 @@ async function openCard(page, name) {
    await screen.getByText('23.4 °C').waitFor();
    const admin = await browser.newPage({viewport:{width:1280,height:1100}});
    await admin.goto('http://127.0.0.1:17843/settings.html');
-   await admin.locator('.app-brand').waitFor();
+   await admin.getByRole('heading',{name:'Indstillinger',exact:true}).waitFor();
    await admin.getByRole('region',{name:'Cast til Nest Hub'}).getByRole('button',{name:'Find skærme'}).waitFor();
    await admin.getByRole('region',{name:'Skærmlink i browseren'}).getByRole('button',{name:'Opret skærmlink'}).waitFor();
    await admin.getByLabel('Panel',{exact:true}).selectOption({label:'Testværelse'});
@@ -194,7 +203,8 @@ async function openCard(page, name) {
    await admin.reload();
    assert.equal(await admin.getByLabel('Åbn siden direkte på skærmen', {exact:false}).isChecked(),true);
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
-   await admin.locator('.app-brand').waitFor();
+   await openTools(admin);
+   await admin.getByRole('heading',{name:'Byg dit panel',exact:true}).waitFor();
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByLabel('Søg efter navn eller entitet').fill('Testlampe');
    await admin.getByRole('button',{name:'Tilføj Testlampe'}).click();
@@ -202,7 +212,7 @@ async function openCard(page, name) {
    await admin.getByLabel('Søg efter navn eller entitet').fill('Testkontakt');
    await admin.getByRole('button',{name:'Tilføj Testkontakt'}).click();
    await admin.getByLabel('Visning for Testkontakt').selectOption('toggle');
-   const contact = admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('button',{name:'Tænd Testkontakt'});
+   const contact = admin.getByRole('region',{name:'Forhåndsvisning'}).locator('button[aria-label="Tænd Testkontakt"]');
    await contact.waitFor();
    assert.equal(await contact.getAttribute('data-icon'),'switch');
    await admin.getByLabel('Ikon for Testkontakt').selectOption('bulb');
@@ -228,7 +238,7 @@ async function openCard(page, name) {
    await admin.getByLabel('Søg i lamper').fill('test');
    await admin.getByRole('checkbox',{name:'Testlampe',exact:true}).check();
    await admin.getByRole('region',{name:'Forhåndsvisning'}).getByText('1 lys mangler').waitFor();
-   const onList=admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('list',{name:'Lys der er tændt'});
+   const onList=admin.getByRole('region',{name:'Forhåndsvisning'}).locator('ul[aria-label="Lys der er tændt"]');
    await onList.getByText('Stue væg').waitFor();
    const limit=admin.getByLabel('Vis navne ved højst så mange tændte lys');
    await limit.fill('0');
@@ -245,9 +255,9 @@ async function openCard(page, name) {
    await groupEditor.getByRole('checkbox',{name:'Testkontakt',exact:true}).check();
    const groupPreview=admin.getByRole('region',{name:'Forhåndsvisning'}).locator('.tile').filter({hasText:'Aftenlys'});
    await groupPreview.getByText('1 af 3 tændt',{exact:true}).waitFor();
-   assert.equal(await groupPreview.getByRole('button',{name:'Tænd Aftenlys',exact:true}).count(),1);
-   assert.equal(await groupPreview.getByRole('button',{name:'Indstil lysstyrke for Aftenlys',exact:true}).count(),1);
-   assert.equal(await groupPreview.getByRole('list').count(),0);
+   assert.equal(await groupPreview.locator('button[aria-label="Tænd Aftenlys"]').count(),1);
+   assert.equal(await groupPreview.locator('button[aria-label="Indstil lysstyrke for Aftenlys"]').count(),1);
+   assert.equal(await groupPreview.locator('ul').count(),0);
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.getByRole('link',{name:'Indstillinger',exact:true}).click();
@@ -328,6 +338,7 @@ async function openCard(page, name) {
    });
    assert.deepEqual(themeUnit,['dim','dim','day','dim','forest']);
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByRole('button',{name:'Tilføj tidspunkt'}).click();
    await admin.getByRole('button',{name:'Tilføj tidspunkt'}).click();
@@ -338,6 +349,7 @@ async function openCard(page, name) {
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.reload();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    assert.equal(await admin.getByLabel('Starttid 1').inputValue(),'07:00');
    assert.equal(await admin.getByLabel('Starttid 2').inputValue(),'21:00');
@@ -356,6 +368,7 @@ async function openCard(page, name) {
    await admin.getByRole('button',{name:'Gem valg for Sluk alt'}).click();
    await admin.getByText('Gemt. Start Cast igen for at bruge det nye valg.').waitFor();
    await admin.reload();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByText('Sluk alt',{exact:true}).click();
    await admin.locator('#off-picked').getByRole('button',{name:'Stue væg ×'}).waitFor();
@@ -381,6 +394,7 @@ async function openCard(page, name) {
    await screen.getByText('Sluk sendt til 1 lampe.').waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.off','utf8')),['light.wall']);
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByText('Godnat på dette panel',{exact:true}).click();
    await admin.getByLabel('Når du trykker Godnat').selectOption('automation');
@@ -452,6 +466,7 @@ async function openCard(page, name) {
    await admin.getByText('Venter på kvittering fra skærmen.').waitFor();
    assert.equal(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.stale','utf8'),'stopped');
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByRole('button',{name:'Kopiér panel',exact:true}).click();
    assert.equal(await admin.getByLabel('Panelnavn').inputValue(),'Kopi af Testværelse');
@@ -463,6 +478,7 @@ async function openCard(page, name) {
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.reload();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Kopi af Testværelse'});
    await openCard(admin,'Kopiens lys');
    assert.equal(await admin.getByLabel('Navn på lysgruppe').inputValue(),'Kopiens lys');
@@ -511,6 +527,7 @@ async function openCard(page, name) {
    await admin.getByRole('button',{name:'Gem paneler'}).click();
    await admin.getByText('Panelerne er gemt.').waitFor();
    await admin.reload();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Import af Testværelse'});
    const finalPreview=admin.getByRole('region',{name:'Forhåndsvisning'});
    await finalPreview.getByRole('button',{name:'Aften · 1 advarsel'}).click();
@@ -592,14 +609,14 @@ async function openCard(page, name) {
    await finalPreview.locator('.preview-drag-image').waitFor({state:'detached'});
    await previewTiles.first().getByText(movedText.split('\n')[0]).waitFor();
    assert.notEqual(await previewTiles.first().innerText(),originalFirst);
-   await admin.getByRole('button',{name:'Redigér i fuld skærm',exact:true}).click();
-   const visualOrder=admin.getByRole('dialog',{name:'Visuel panelredigering'});
+   await admin.locator('#hide-tools').click();
+   const visualOrder=finalPreview;
    await visualOrder.getByRole('button',{name:/^Aften/}).click();
    const movingCards=visualOrder.locator('.tile[data-edit-index]');
    const secondCard=await movingCards.nth(1).getAttribute('aria-label');
-   await movingCards.nth(1).dragTo(movingCards.first(),{targetPosition:{x:12,y:12}});
+   await movingCards.nth(1).dragTo(movingCards.first(),{sourcePosition:{x:12,y:12},targetPosition:{x:12,y:12}});
    await admin.waitForFunction(label=>document.querySelector('#visual-stage .tile')?.getAttribute('aria-label')===label,secondCard);
-   await visualOrder.getByRole('button',{name:'Tilbage til byggeren',exact:true}).click();
+   await openTools(admin);
    await admin.getByRole('button',{name:'Kortindstillinger for Hjem',exact:true}).click();
    await openCard(admin,'Aftenlys');
    const groupProps=admin.locator('.lights-editor').filter({has:admin.getByLabel('Navn på lysgruppe')});
@@ -648,6 +665,7 @@ async function openCard(page, name) {
    assert.equal(await screen.locator('#lights-off').isVisible(),false);
    assert.equal(await screen.locator('#night-action').isVisible(),false);
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByText('Godnat på dette panel',{exact:true}).click();
    await admin.getByLabel('Når du trykker Godnat').selectOption('custom');
@@ -677,13 +695,14 @@ async function openCard(page, name) {
    await screen.locator('body[data-theme="ocean"]').waitFor();
    assert.deepEqual(JSON.parse(fs.readFileSync(process.env.NEST_FIXTURE_STATE+'.off','utf8')),['light.test']);
    await admin.getByRole('link',{name:'Panelbygger',exact:true}).click();
+   await openTools(admin);
    await admin.getByLabel('Gemt panel').selectOption({label:'Testværelse'});
    await admin.getByLabel('Vis kun lysgrupper fra Home Assistant').check();
    await admin.getByRole('button',{name:'Tilføj HA køkkengruppe',exact:true}).waitFor();
    assert.equal(await admin.locator('#entities li').count(),1);
    await admin.getByRole('button',{name:'Tilføj HA køkkengruppe',exact:true}).click();
    await admin.getByLabel('Visning for HA køkkengruppe').selectOption('toggle');
-   await admin.getByRole('region',{name:'Forhåndsvisning'}).getByRole('button',{name:'Tænd HA køkkengruppe'}).waitFor();
+   await admin.getByRole('region',{name:'Forhåndsvisning'}).locator('button[aria-label="Tænd HA køkkengruppe"]').waitFor();
    await admin.getByRole('button',{name:'Nyt panel',exact:true}).click();
    await admin.getByLabel('Panelnavn').fill('Rækker på én skærm');
    await admin.getByLabel('Kort i bredden').selectOption('2');
@@ -721,10 +740,13 @@ async function openCard(page, name) {
    await admin.getByRole('heading',{name:'Settings',exact:true}).waitFor();
    assert.equal(await admin.locator('html').getAttribute('lang'),'en');
    await admin.getByRole('link',{name:'Panel Builder',exact:true}).click();
+   await openTools(admin);
    await admin.getByRole('heading',{name:'Build your panel',exact:true}).waitFor();
    assert.equal(await admin.getByLabel('Language',{exact:true}).inputValue(),'en');
    await admin.getByRole('button',{name:'Card settings for Home',exact:true}).waitFor();
    assert.deepEqual(errors,[]);
    console.log('PASS 1024 × 600: create profile, label, assign tab, theme, save, open live display, switch profiles, update a LAN screen, revoke access, gate screen selection, and verify that the light overview counts live changes.');
  } finally {await browser.close();}
-})().catch(err=>{console.error(err);process.exitCode=1;});
+})().then(()=>{
+  require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'panel_grid_browser.cjs')],{stdio:'inherit'});
+}).catch(err=>{console.error(err);process.exitCode=1;});

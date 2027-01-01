@@ -72,7 +72,7 @@ class GraphHistoryTest(unittest.TestCase):
         self.assertEqual(parsed,profile)
         tile = display_payload(parsed,{},lambda _,e:e)["tiles"][0]
         self.assertEqual((tile["size"],tile["appearance"]["rows"],tile["card_style"]),("wide",3,"tinted"))
-        for invalid in (1,4,True,"2"):
+        for invalid in (1,7,True,"2"):
             item["appearance"]["rows"] = invalid
             with self.assertRaises(ValueError):
                 clean_panels([profile],pattern)

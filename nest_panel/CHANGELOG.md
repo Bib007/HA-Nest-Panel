@@ -1,3 +1,17 @@
+# 0.12.0-beta.2
+
+## English
+
+- Build and edit panels in one full-screen workspace. Add cards from the toolbar, edit them directly on the canvas, and open the tools for design, tabs and actions without leaving the builder.
+- With a fixed column count, drop cards onto empty grid cells or set their row and column in card settings. Choose more widths and heights, or return a card to automatic placement.
+- Move the clock to the left, centre or right, or hide it on the normal screen. Add a local date, weekday or short note to the top bar. Existing panels keep their default layout.
+
+## Dansk
+
+- Byg og redigér i én fuldskærmsbygger. Tilføj kort fra værktøjslinjen, redigér direkte på panelet, og åbn design, faner og handlinger uden at forlade byggeren.
+- Med et fast antal kolonner kan du slippe kort på ledige felter eller vælge række og kolonne i kortindstillingerne. Vælg flere bredder og højder, eller slå automatisk placering til igen.
+- Flyt uret til venstre, midten eller højre, eller skjul det på den normale skærm. Tilføj lokal dato, ugedag eller en kort tekst i toplinjen. Eksisterende paneler bevarer deres standardlayout.
+
 # 0.12.0-beta.1
 
 ## English
