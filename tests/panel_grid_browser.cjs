@@ -60,6 +60,37 @@ const {chromium}=require("playwright-core");
   assert.deepEqual(await live.evaluate(el=>["--grid-row","--grid-column","--grid-width","--grid-height"].map(key=>el.style.getPropertyValue(key))),["2","2","4","4"]);
   await screen.setViewportSize({width:390,height:600});
   assert.equal(await live.evaluate(el=>getComputedStyle(el).gridColumnStart),"1");
+  await page.locator("#show-add").click();
+  for(const name of ["Stepped fixture fan","Continuous fixture fan"]){
+    await page.locator("#find").fill(name);
+    await page.getByRole("button",{name:"Add "+name,exact:true}).click();
+    await page.locator("#items").getByRole("combobox",{name:new RegExp(name)}).filter({has:page.locator('option[value="toggle"]')}).selectOption("toggle");
+  }
+  await page.getByRole("button",{name:"Save panels",exact:true}).click();
+  await page.getByText("Panels saved.").waitFor();
+  await page.getByRole("link",{name:"Settings",exact:true}).click();
+  await page.getByLabel("Panel",{exact:true}).selectOption({label:"Pinned test"});
+  await page.locator("#lan-address").fill("192.168.1.10:"+(Number(new URL(page.url()).port)+1));
+  await page.locator("#save-cast").click();
+  await page.locator("#allow-link-controls").check();
+  await page.locator("#make-link").click();
+  await page.locator("#lan-link").waitFor();
+  await screen.setViewportSize({width:1024,height:600});
+  const link=new URL(await page.locator("#lan-link").inputValue());
+  link.hostname="127.0.0.1";
+  await screen.goto(link.href);
+  const stepButton=screen.getByRole("button",{name:"Set speed for Stepped fixture fan",exact:true});
+  await stepButton.waitFor();
+  assert.equal(await stepButton.innerText(),"Step 1");
+  assert.equal(await screen.getByRole("button",{name:"Set speed for Continuous fixture fan",exact:true}).innerText(),"47 %");
+  await stepButton.click();
+  const speed=screen.getByRole("slider",{name:"Speed in steps",exact:true});
+  assert.equal(await speed.getAttribute("max"),"3");
+  await speed.press("ArrowRight");
+  assert.equal(await speed.getAttribute("aria-valuetext"),"Step 2");
+  await screen.getByRole("button",{name:"Apply",exact:true}).click();
+  await screen.waitForFunction(()=>document.querySelector('button[aria-label="Set speed for Stepped fixture fan"]')?.textContent==="Step 2");
+  assert.equal(require("node:fs").readFileSync(process.env.NEST_FIXTURE_STATE+".fan","utf8"),"66");
   assert.deepEqual(errors,[]);
   console.log("PASS free card placement, resize, overlap guard and mobile fallback");
  }finally{await browser.close();}

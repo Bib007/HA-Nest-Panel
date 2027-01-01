@@ -1,3 +1,4 @@
+import {createGoodnightMessage} from "./goodnight-message.js";
 import {mountHeaderFields,paintPanelHeader} from "./panel-header.js";
 import {t, locale} from "./i18n.js";
 import {createPanelRenderer, sections, themes, themeAt, updatePanelClock, sectionText, canPlaceCard} from "./render-panel.js";
@@ -74,6 +75,7 @@ get("visual-card-close").onclick=()=>visualCardDialog.close();
 visualCardDialog.onclose=()=>{
   const index=current()?.tiles.indexOf(visualTile);
   visualTile=undefined;
+  get("night-form-home").append(get("night-form"));
   get("visual-card-fields").replaceChildren();
   if(index>=0)get("preview-cards").querySelector('[data-edit-index="'+index+'"] .visual-edit-chip')?.focus();
 };
@@ -92,6 +94,11 @@ function renderVisualCard(){
   fields.querySelector(".appearance-editor").open=true;
   fields.querySelector(".drag-handle")?.remove();
   get("visual-card-fields").replaceChildren(fields);
+  if(visualTile.kind==="panel_action"&&visualTile.action==="night"){
+    const high=get("visual-action-fields"), nightForm=get("night-form");
+    if(nightForm.parentElement!==high)high.append(nightForm);
+    nightUI();
+  }
 }
 const previewViewport=get("preview-viewport");
 function fitPreview(){
@@ -307,12 +314,28 @@ function appearanceEditor(tile,label) {
     changed();
   };
   heightField.append(heightText,height);box.append(heightField);
-  const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),52,600],
+  let compactPreset;
+  if(tile.kind==="panel_action"){
+    compactPreset=document.createElement("input");
+    const wrapper=document.createElement("label");
+    wrapper.className="inline";
+    compactPreset.type="checkbox";compactPreset.checked=tile.appearance?.height===34;compactPreset.disabled=busy;
+    compactPreset.onchange=()=>{
+      const appearance={...tile.appearance};
+      if(compactPreset.checked){appearance.height=34;delete appearance.rows;height.value="";}
+      else delete appearance.height;
+      if(Object.keys(appearance).length)tile.appearance=appearance;else delete tile.appearance;
+      box.querySelector("[data-dimension=height]").value=appearance.height??"";
+      changed();
+    };
+    wrapper.append(compactPreset,t("Kompakt knaphøjde (34 px)","Compact button height (34 px)"));box.append(wrapper);
+  }
+  const fields=[["width",t("Kortbredde","Card width"),120,1024],["height",t("Mindste korthøjde","Minimum card height"),tile.kind==="panel_action"?30:52,600],
                 ["text",t("Tekststørrelse","Text size"),12,40],["button",t("Knapstørrelse","Button size"),44,100]];
   if(tile.kind==="graph")fields.push(["graph",t("Grafhøjde","Chart height"),48,240]);
   for(const [key,text,min,max] of fields){
     const wrapper=document.createElement("label"), input=document.createElement("input");
-    input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";
+    input.type="number";input.min=min;input.max=max;input.step=1;input.placeholder="Auto";input.dataset.dimension=key;
     input.value=tile.appearance?.[key]??"";input.disabled=busy;
     input.setAttribute("aria-label",text+t(" i px for "," in px for ")+label);
     input.onchange=()=>{
@@ -321,6 +344,7 @@ function appearanceEditor(tile,label) {
       else if(Number.isInteger(n)&&n>=min&&n<=max)next[key]=n;
       else{input.value=tile.appearance?.[key]??"";message(t("Brug ","Use ")+min+"–"+max+" px for "+text.toLocaleLowerCase(locale())+".");return;}
       if(Object.keys(next).length)tile.appearance=next;else delete tile.appearance;
+      if(key==="height"&&compactPreset)compactPreset.checked=next.height===34;
       changed();
     };
     wrapper.append(text+" (px)",input);box.append(wrapper);
@@ -561,7 +585,7 @@ function panelActionEditor(tile,index,profile){
   block.append(heading,name,section,selectSize(tile,label),appearanceEditor(tile,label),...reorder(block,profile,index,label),remove);
   return block;
 }
-let nightPlans={}, nightPanel, nightBusy=false, nightLights=[], nightSensors=[];
+let nightPlans={}, nightPanel, nightBusy=false, nightLights=[], nightSensors=[], nightPreviewStep="confirm";
 const nightMode=get("night-mode"), nightAutomation=get("night-automation"), nightStatus=get("night-status");
 const nightNote=get("night-note"), nightTheme=get("night-theme");
 nightTheme.replaceChildren(new Option(t("Behold temaet","Keep current theme"),""),...Object.entries(themes).map(([id,name])=>new Option(name,id)));
@@ -578,9 +602,42 @@ function nightOptions(id,selected,domain,update){
     row.append(nameFor(entity),box);return row;
   }));
 }
+function validNightNote(){
+  return nightNote.value.split("\n").length<=5 && nightNote.value.length<=240;
+}
+function renderNightPreview(){
+  const body=get("night-preview-body"), preview=get("night-preview");
+  get("night-note-count").textContent=nightNote.value.length+" / "+nightNote.maxLength;
+  preview.hidden=nightMode.value==="off";
+  get("night-preview-confirm").setAttribute("aria-pressed",String(nightPreviewStep==="confirm"));
+  get("night-preview-message").setAttribute("aria-pressed",String(nightPreviewStep==="message"));
+  if(preview.hidden){body.replaceChildren();return;}
+  if(nightPreviewStep==="message"){
+    body.dataset.theme=nightTheme.value||get("preview-frame").dataset.theme||"warm";
+    if(nightNote.value.trim()){
+      body.replaceChildren(createGoodnightMessage(nightNote.value,{preview:true}));
+    }else{
+      const empty=document.createElement("p");
+      empty.textContent=t("Ingen besked endnu. Skriv en ovenfor, så vises den her.","No message yet. Write one above to preview it here.");
+      body.replaceChildren(empty);
+    }
+    return;
+  }
+  body.dataset.theme=get("preview-frame").dataset.theme||"warm";
+  const heading=document.createElement("h4"), action=document.createElement("p"), checks=document.createElement("p"), list=document.createElement("ul");
+  heading.textContent=t("Start Godnat?","Start Goodnight?");
+  action.textContent=nightMode.value==="notice"?t("Viser kun Godnatbeskeden.","Only displays the Goodnight message."):
+    nightMode.value==="automation"?t("Kører: ","Runs: ")+(nightAutomation.value?nightAutomation.selectedOptions[0]?.textContent:t("Ingen automation valgt","No automation selected")):
+    (nightMode.value==="lights"?offSaved[active]?.length||0:nightLights.length)+t(" valgte lys slukkes."," selected lights turn off.");
+  checks.textContent=nightSensors.length?t("Skærmen tjekker disse vinduer og døre:","The screen checks these windows and doors:"):
+    t("Der er ikke valgt vinduer eller døre til kontrol.","No windows or doors are selected for checking.");
+  list.className="goodnight-preview-checks";
+  list.replaceChildren(...nightSensors.map(id=>{const item=document.createElement("li");item.textContent=nameFor(id);return item;}));
+  body.replaceChildren(heading,action,checks,...(nightSensors.length?[list]:[]));
+}
 function nightUI(){
   if(nightPanel!==active){
-    nightPanel=active;
+    nightPanel=active;nightPreviewStep="confirm";
     const plan=nightPlans[active];
     nightMode.value=plan?.mode||"off";nightNote.value=plan?.note||"";nightTheme.value=plan?.theme||"";
     nightLights=[...(plan?.light_ids||[])];nightSensors=[...(plan?.sensors||[])];
@@ -590,17 +647,32 @@ function nightUI(){
     nightStatus.textContent="";
   }
   const enabled=saved.has(active)&&offReady&&!busy&&!nightBusy;
+  get("night-prerequisite").hidden=!current()||saved.has(active)||!offReady;
+  get("night-save-panel").disabled=busy||get("save").disabled;
+  nightNote.setCustomValidity(validNightNote()?"":t("Brug højst 5 linjer og 240 tegn.","Use no more than 5 lines and 240 characters."));
   nightMode.disabled=nightNote.disabled=nightTheme.disabled=nightAutomation.disabled=!enabled;
   get("find-automations").disabled=!enabled;
   get("night-picker").hidden=nightMode.value!=="automation";get("night-custom").hidden=nightMode.value!=="custom";
   get("night-extras").hidden=nightMode.value==="off";
   get("night-light-find").disabled=get("night-sensor-find").disabled=!enabled;
-  get("save-night").disabled=!enabled || (nightMode.value==="automation"&&!nightAutomation.value) ||
+  get("save-night").disabled=!enabled || !validNightNote() || (nightMode.value==="automation"&&!nightAutomation.value) ||
     (nightMode.value==="lights"&&!offSaved[active]?.length)||(nightMode.value==="custom"&&!nightLights.length);
   nightOptions("night-light",nightLights,"light.",ids=>{nightLights=ids;});
   nightOptions("night-sensor",nightSensors,"binary_sensor.",ids=>{nightSensors=ids;});
+  renderNightPreview();
 }
 nightMode.onchange=nightAutomation.onchange=get("night-light-find").oninput=get("night-sensor-find").oninput=nightUI;
+nightNote.oninput=()=>{
+  nightUI();
+  if(nightPreviewStep!=="message"){nightPreviewStep="message";renderNightPreview();}
+};
+nightTheme.onchange=()=>{nightPreviewStep="message";renderNightPreview();};
+for(const step of ["confirm","message"])get("night-preview-"+step).onclick=()=>{nightPreviewStep=step;renderNightPreview();};
+get("night-save-panel").onclick=async()=>{
+  if(get("save").disabled)return;
+  await get("save").onclick();
+  if(!saved.has(active))nightStatus.textContent=get("status").textContent;
+};
 get("find-automations").onclick=async()=>{
   const panel=active,previous=nightAutomation.value;
   nightBusy=true;nightUI();
@@ -613,7 +685,7 @@ get("find-automations").onclick=async()=>{
   finally{nightBusy=false;nightUI();}
 };
 get("save-night").onclick=async()=>{
-  if(nightBusy||!saved.has(active))return;
+  if(get("save-night").disabled)return;
   const panel=active, data={panel,mode:nightMode.value,automation:nightAutomation.value,
     note:nightNote.value,theme:nightTheme.value,sensors:nightSensors,light_ids:nightLights};
   nightBusy=true;nightUI();

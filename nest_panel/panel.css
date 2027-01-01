@@ -211,3 +211,22 @@ header[data-clock-position=right]>.panel-header-meta{justify-self:start;text-ali
 @media(max-width:700px){.builder-toolbar{gap:5px}.builder-toolbar .editor-save{margin-inline-start:0}.builder-tools{position:absolute;inset:0 0 0 auto;z-index:1;width:min(410px,94%);box-shadow:-12px 0 36px #0008}.builder-canvas .preview-bar small{display:none}}
 
 .builder-canvas .tile button:disabled{pointer-events:none}
+
+/* A compact action card negotiates height independently of the panel-wide button setting. */
+.cards .tile[data-slim-action]{padding:2px 3px;min-height:var(--tile-height);height:var(--tile-height);align-self:start;display:grid;align-content:stretch;overflow:hidden}
+.cards .tile[data-slim-action]>.screen-action:not([hidden]){width:100%;height:auto;min-height:0;margin:0;padding:0 6px;font-size:clamp(.7rem,2vw,.86rem);overflow:hidden}
+.cards .tile[data-slim-action] .screen-action-icon{font-size:1.12em}
+.goodnight-message-dialog{color-scheme:dark;width:min(460px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:0 0 16px;border:1px solid #53617b;border-radius:22px;background:#141d2e;color:#edf2ff;text-align:center;box-shadow:0 24px 85px #0009}
+.goodnight-message-dialog::backdrop{background:#050916cc}
+.goodnight-message-card{display:grid;justify-items:center;gap:8px;padding:20px 16px 16px;border-radius:16px;background:radial-gradient(ellipse at 50% 16%,#303f5e,#172138 72%);color:#edf2ff;text-align:center}
+.goodnight-message-dialog .goodnight-message-card{border-radius:0}
+.goodnight-message-moon{display:grid;place-items:center;width:44px;height:44px;border:1px solid #7183a5;border-radius:50%;background:#16233a;color:#ffdea4;font:1.95rem/1 system-ui}
+.goodnight-message-card :is(h2,h4){margin:0;color:#fff4db;font-size:clamp(1.05rem,3vw,1.35rem)}
+.goodnight-message-text{max-width:34ch;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;color:#dbe5f9}
+.goodnight-message-done{margin:12px auto 0;background:#26344d;color:#eef3ff;border:1px solid #687c9d;min-height:40px;padding:8px 17px}
+.goodnight-message-done:focus-visible{outline:2px solid #ffdea4;outline-offset:2px}
+.goodnight-note-preview{margin:.65rem 0;padding:12px;border:1px solid #665443;border-radius:12px;min-width:0}
+.goodnight-note-preview .goodnight-message-card{margin:.5rem 0 0}
+.goodnight-preview-checks{margin:.45rem 0;padding-inline-start:1.2rem;color:var(--muted)}
+.goodnight-preview-note{padding:9px;border-radius:12px}
+.goodnight-preview-note[data-theme]{background:var(--card);color:var(--cream)}

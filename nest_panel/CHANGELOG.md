@@ -1,3 +1,19 @@
+# 0.12.0-beta.3
+
+## English
+
+- Click Goodnight in the builder to edit its card, message and action without leaving the canvas.
+- Choose a compact 34 px card height or set a custom action-card height down to 30 px.
+- Preview a Goodnight message before saving. Messages support five lines, and the live panel shows a dedicated night-style message after confirmation.
+- Fans with fixed speeds show numbered steps in the card and speed picker; continuously variable fans and lights still use percent.
+
+## Dansk
+
+- Tryk på Godnat i byggeren for at redigere kort, besked og handling direkte på panelet.
+- Vælg et kompakt kort på 34 px, eller justér højden ned til 30 px.
+- Se Godnat-beskeden før du gemmer. Beskeder kan have op til fem linjer og vises i en særskilt mørk besked efter bekræftelse.
+- Ventilatorer med faste hastigheder viser nummererede trin på kort og i vælgeren; trinløse ventilatorer og lys bruger stadig procent.
+
 # 0.12.0-beta.2
 
 ## English

@@ -110,7 +110,7 @@ def clean_panels(raw, entity_pattern):
                 appearance=tile["appearance"]
                 if not isinstance(appearance,dict) or not appearance.keys() <= APPEARANCE_LIMITS.keys():
                     raise ValueError("Invalid card appearance")
-                if any(type(n) is not int or not APPEARANCE_LIMITS[key][0] <= n <= APPEARANCE_LIMITS[key][1]
+                if any(type(n) is not int or not (30 if key == "height" and tile.get("kind") == "panel_action" else APPEARANCE_LIMITS[key][0]) <= n <= APPEARANCE_LIMITS[key][1]
                        for key,n in appearance.items()):
                     raise ValueError("Card appearance outside limits")
                 if "graph" in appearance and tile.get("kind")!="graph":
@@ -269,6 +269,16 @@ def level_for(tile, row):
             return None
         raw = attrs.get("percentage")
         value = raw if type(raw) is int and 0 <= raw <= 100 else None
+        # HA publishes percentage_step for a fan with a fixed speed count;
+        # normal 1% resolution and estimates without metadata stay in percent.
+        count = attrs.get("speed_count")
+        step = attrs.get("percentage_step")
+        if type(count) is not int and type(step) in (int, float) and 1 < step <= 50:
+            inferred = round(100 / step)
+            if abs(step - 100 / inferred) <= 0.051:
+                count = inferred
+        if type(count) is int and 2 <= count < 100:
+            return {"kind":"fan","value":0 if row["state"]=="off" else value,"speed_count":count}
     else:
         return None
     return {"kind":domain,"value":0 if row["state"]=="off" else value}

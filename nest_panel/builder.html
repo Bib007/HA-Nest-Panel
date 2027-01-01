@@ -59,17 +59,17 @@
 <button id="add-night-card" type="button" disabled>Placér Godnat</button></div></section>
 <section tabindex="-1" class="editor-section" id="edit-cards"><h2>Redigér kort</h2><p>Vælg en fane for kun at se indstillingerne for dens kort. Ændr rækkefølgen med pilene eller i forhåndsvisningen.</p><nav id="editor-tabs" class="editor-tabs" aria-label="Vælg fane til kortindstillinger"></nav><div id="items"></div></section>
 <section tabindex="-1" class="editor-section" id="panel-actions"><h2>Handlinger og overførsel</h2><p>Godnat og Sluk alt gemmes hver for sig.</p>
-<details><summary>Godnat på dette panel</summary>
-<p>Vælg en Godnat-handling og eventuelt en besked, et tema og hvilke vinduer og døre, der skal tjekkes.</p>
+<details id="night-settings"><summary>Godnat på dette panel</summary><div id="night-form-home"><section id="night-form" class="goodnight-editor" aria-labelledby="night-settings-title">
+<h3 id="night-settings-title">Godnat-rutine</h3><p>Vælg handling, hvad der tjekkes, og hvad skærmen viser.</p><p id="night-prerequisite" hidden>Gem panelet først for at aktivere Godnat-indstillingerne. <button id="night-save-panel" type="button">Gem paneler</button></p>
 <label for="night-mode">Når du trykker Godnat</label><select id="night-mode"><option value="off">Ingen Godnat-knap</option><option value="notice">Vis kun Godnat</option><option value="lights">Sluk lamperne valgt under Sluk alt</option><option value="custom">Sluk særskilt valgte lamper</option><option value="automation">Kør en eksisterende automation</option></select>
 <div id="night-picker" hidden><label for="night-automation">Godnat-automation</label><select id="night-automation"></select><button id="find-automations" type="button">Find automationer</button></div>
 <div id="night-custom" hidden><label for="night-light-find">Søg efter Godnat-lamper</label><input id="night-light-find" type="search"><div id="night-light-options" class="lights-options"></div></div>
 <div id="night-extras" hidden>
-<label for="night-note">Godnatbesked</label><input id="night-note" maxlength="180" placeholder="F.eks. Sov godt!">
+<label for="night-note">Godnatbesked</label><textarea id="night-note" rows="3" maxlength="240" placeholder="F.eks. Sov godt!" aria-describedby="night-note-help"></textarea><small id="night-note-help">Valgfrit. Op til 5 linjer og 240 tegn. <output id="night-note-count" for="night-note"></output></small>
 <label for="night-theme">Tema efter Godnat</label><select id="night-theme"></select>
 <label for="night-sensor-find">Søg efter vinduer og døre til Godnat</label><input id="night-sensor-find" type="search"><div id="night-sensor-options" class="lights-options"></div>
 </div>
-<button id="save-night" type="button">Gem Godnat</button><p id="night-status" role="status"></p></details>
+<section class="goodnight-note-preview" id="night-preview" aria-labelledby="night-preview-title" hidden><h4 id="night-preview-title">Se Godnat på forhånd</h4><p>Kun eksempel. Ingen lamper eller automationer aktiveres.</p><div class="bar" role="group" aria-label="Trin i forhåndsvisning"><button type="button" id="night-preview-confirm" aria-pressed="true">Før Godnat</button><button type="button" id="night-preview-message" aria-pressed="false">Godnatbeskeden</button></div><div class="goodnight-preview-body" id="night-preview-body"></div></section><button id="save-night" type="button">Gem Godnat</button><p id="night-status" role="status"></p></section></div></details>
 <details><summary>Eksportér eller importér opsætning</summary>
 <p>Flyt felter, layout og design mellem udgaver, der har import. Opsætningen indeholder entitetsnavne, men ingen betjeningsnøgler eller skærmlink. Import opretter et nyt panel i kladden.</p>
 <label for="panel-transfer">Panelopsætning som tekst</label>
@@ -86,5 +86,5 @@
 <div id="preview-viewport"><div class="screen-preview" id="preview-frame"><header><span id="preview-clock" class="clock"></span><h2 id="preview-title">Nyt panel</h2></header><nav id="preview-tabs" aria-label="Vis faner"></nav><div class="cards" id="preview-cards"></div><p id="preview-status"></p></div></div>
 </div></section></div>
 <dialog id="visual-card-editor" class="visual-card-editor" aria-labelledby="visual-card-title">
-<header><h2 id="visual-card-title"></h2><button type="button" id="visual-card-close"></button></header><div id="visual-card-fields"></div></dialog>
+<header><h2 id="visual-card-title"></h2><button type="button" id="visual-card-close"></button></header><div id="visual-card-fields"></div><div id="visual-action-fields"></div></dialog>
 </main><script type="module" src="builder.js"></script></html>
